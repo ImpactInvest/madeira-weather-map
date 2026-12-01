@@ -1,0 +1,19 @@
+name: Hourly data pipeline
+
+# Vercel's free plan only allows one scheduled run per day, so this free GitHub Action
+# asks the deployed site to run its pipeline every hour (forecast, airport reports,
+# webcam frames, verification). The site also triggers a run itself when a visitor
+# arrives and the last run is older than 15 minutes.
+on:
+  schedule:
+    - cron: "12 * * * *"
+  workflow_dispatch:
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger pipeline
+        run: |
+          curl --fail --silent --show-error --max-time 90 \
+            "${{ vars.SITE_URL || 'https://madeira-weather-map.vercel.app' }}/api/run?trigger=github-hourly"

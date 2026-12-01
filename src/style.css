@@ -151,3 +151,10 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
   #banner { top: 70px; max-width: 86vw; }
   #credits { display: none; }
 }
+
+/* webcam markers coloured by what the camera currently shows */
+.lab.cam[data-sky="incloud"] .b { background: #fff; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.35), 0 1px 5px rgba(0, 0, 0, 0.5); }
+.lab.cam[data-sky="cloudy"] .b { background: #aeb4bd; }
+.lab.cam[data-sky="partly"] .b { background: #9fd0ee; }
+.lab.cam[data-sky="clear"] .b { background: #4aa8ff; }
+.lab.cam.mismatch .b { outline: 2px solid var(--bad); outline-offset: 2px; }

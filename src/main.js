@@ -3,12 +3,13 @@ import {
 } from './config.js';
 import { THREE, loadTerrain, createScene } from './scene.js';
 import { loadForecast, validate } from './weather.js';
-import { buildVolume, terrainGrid, sampleVolume, lowLevelWind, gridPointWorld } from './cloudfield.js';
+import { buildVolume, terrainGrid, sampleVolume, lowLevelWind, steeringWinds, deckAt } from './cloudfield.js';
 import { sunPosition, sunVector, sunEvents } from './sun.js';
 import { scoreSpot, hourIndex } from './sunset.js';
 import * as pipe from './pipeline.js';
 import { createWind } from './wind.js';
 import { VOL } from './cloudfield.js';
+import { modelSkyCover, modelInCloud } from './compare.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -43,25 +44,36 @@ $('pipeClose').onclick = () => { $('pipeModal').hidden = true; };
 $('pipeModal').onclick = (e) => { if (e.target === $('pipeModal')) $('pipeModal').hidden = true; };
 
 // ---------- cloud volumes
+// How much of the observed cloud-height correction applies to forecast hour i:
+// full at the time of the observations, fading to nothing four hours either side.
+function shiftFor(i) {
+  const a = S.state?.analysis;
+  if (!a || !$('lObs').checked || S.data.model === 'demo') return 0;
+  const dtH = Math.abs(S.data.times[i] - Date.parse(a.at)) / 3600000;
+  return a.cloud_base.shift_km * Math.max(0, 1 - dtH / 4);
+}
 function volumeAt(i) {
   let v = S.volumes.get(i);
   if (!v) {
-    const r = buildVolume(S.data, i, S.tgrid, { orographic: S.orographic && S.windOk });
+    const r = buildVolume(S.data, i, S.tgrid, { orographic: S.orographic && S.windOk, baseShiftKm: shiftFor(i) });
     v = r.data; S.volumes.set(i, v); S.lastBuild = r;
     if (S.volumes.size > 16) S.volumes.delete(S.volumes.keys().next().value);
   }
   return v;
 }
+const m = (km) => `${Math.round((km * 1000) / 50) * 50} m`;
 function reportModels() {
   const r = S.lastBuild;
   if (!r) return;
-  if (r.usedRH === r.columns) pipe.report('cloud3d', 'ok', `humidity profiles in ${r.columns}/${r.columns} columns`);
-  else if (r.usedRH > 0) pipe.report('cloud3d', 'warn', `humidity profile only in ${r.usedRH}/${r.columns} columns`);
-  else pipe.report('cloud3d', 'warn', 'no humidity profile → fixed-height slabs');
+  const g = r.diag;
+  const where = [g.lclKm != null ? `base ~${m(g.lclKm)}` : null, g.inversionKm != null ? `inversion ~${m(g.inversionKm)}` : 'no inversion found'].filter(Boolean).join(', ');
+  if (r.usedRH === r.columns) pipe.report('cloud3d', g.inversionColumns ? 'ok' : 'warn', where);
+  else pipe.report('cloud3d', 'warn', r.usedRH > 0 ? `humidity profile only in ${r.usedRH}/${r.columns} columns` : 'no humidity profile → fixed-height slabs');
   if (!S.orographic) pipe.report('oro', 'skipped', 'switched off in Layers');
   else if (!S.windOk) pipe.report('oro', 'fail', 'no wind data in this model');
-  else pipe.report('oro', 'ok', 'using 925 hPa wind × terrain slope');
-  pipe.report('windviz', S.windOk ? 'ok' : 'fail', S.windOk ? '2,200 streaks from 925 hPa wind' : 'no wind data in this model');
+  else pipe.report('oro', 'ok', `Froude ${g.Fr.toFixed(2)}: air below ${m(g.Hc)} goes around`);
+  pipe.report('windviz', S.windOk ? 'ok' : 'fail', S.windOk ? `${g.U.toFixed(1)} m/s low-level wind moves the clouds` : 'no wind data in this model');
+  S.deck = g;
 }
 
 // ---------- time
@@ -74,6 +86,8 @@ function setTime(t, fromSlider) {
   if (S.pair[0] !== i0) {
     S.view.setVolumes(volumeAt(i0), volumeAt(i0 + 1));
     S.pair = [i0, i0 + 1];
+    const wa = steeringWinds(d, i0), wb = steeringWinds(d, i0 + 1);
+    S.view.setWinds(wa.map((w, k) => [(w[0] + wb[k][0]) / 2, (w[1] + wb[k][1]) / 2]), S.windOk ? 1 : 0);
     reportModels();
   }
   S.view.cloudMat.uniforms.uMix.value = mix;
@@ -86,7 +100,7 @@ function setTime(t, fromSlider) {
   S.view.setRain(rain);
   const sp = sunPosition(S.t, ISLAND.lat, ISLAND.lon);
   S.view.setSun(sunVector(sp), sp.altitude);
-  // clouds drift with the low-level wind between model hours (visual only)
+  // fine cloud texture slides along with the low-level wind
   const w = lowLevelWind(d.points[Math.floor((GRID_NX * GRID_NY) / 2)], i0);
   const hours = (S.t - d.times[0]) / 3600000;
   S.view.cloudMat.uniforms.uDrift.value.set(-w[0] * 3.6 * hours * 0.085, 0, w[1] * 3.6 * hours * 0.085);
@@ -242,37 +256,24 @@ function embedHtml(c, big) {
   if (c.embed?.type === 'iframe') return `<div class="nm ${big ? 'big' : ''}"><iframe loading="lazy" scrolling="no" width="208" height="156" src="${esc(c.embed.url)}"></iframe></div>`;
   return '<img alt="">';
 }
-// Model sky cover in the direction a camera looks (0..1), at time index i.
-function modelSkyCover(c, i) {
-  if (c.bearing_deg == null) return null;
-  const vol = volumeAt(i), w = lonLatToWorld(c.lon, c.lat), b = (c.bearing_deg * Math.PI) / 180;
-  const h0 = Math.max(S.terrain.heightAt(w.x, w.z), c.elevation_m / 1000);
-  let sum = 0, n = 0;
-  for (const elev of [4, 10, 18, 28]) {
-    let clear = 1;
-    for (let d = 0.5; d < 25; d += 0.5) {
-      const h = h0 + d * Math.tan((elev * Math.PI) / 180);
-      clear *= 1 - Math.min(1, sampleVolume(vol, w.x + Math.sin(b) * d, w.z - Math.cos(b) * d, h) * 0.5);
-    }
-    sum += 1 - clear; n++;
-  }
-  return sum / n;
-}
+function camEvidence(c) { return S.state?.analysis?.cams?.[c.id] || null; }
 function selectCam(c) {
   S.selCam = c;
   for (const L of S.labels) if (L.kind === 'cam') L.el.classList.toggle('sel', L.ref === c);
   if (!c) { $('camCard').hidden = true; $('camCard').innerHTML = ''; return; }
   $('lCams').checked = true; camGroup.visible = true;
-  const i = hourIndex(S.data, Date.now());
-  const model = i >= 0 ? modelSkyCover(c, i) : null;
-  const ob = S.obs?.cams?.[c.id];
-  const parts = [];
-  if (ob && ob.status === 'ok') parts.push(`Camera sees <b>${Math.round(ob.cloud_fraction * 100)}% cloud</b> (${fmtHM.format(Date.parse(ob.time))})`);
-  else if (ob) parts.push(`Camera frame: ${esc(ob.status)}`);
-  if (model != null) parts.push(`Forecast says <b>${Math.round(model * 100)}%</b> in this direction`);
+  const ob = camEvidence(c), parts = [];
+  if (ob) {
+    const when = fmtHM.format(Date.parse(ob.time));
+    if (ob.in_cloud) parts.push(`<b>Inside cloud</b> at ${Math.round(c.elevation_m)} m (${when})`);
+    else if (ob.status === 'ok') parts.push(`Camera sees <b>${Math.round(ob.cloud_fraction * 100)}% cloud</b> (${when})${ob.calibrated ? '' : ', rough'}`);
+    else parts.push(`Frame not usable: ${esc(ob.status)}`);
+    if (ob.in_cloud != null) parts.push(ob.agrees ? 'forecast agrees' : `<b>forecast disagrees</b> (${ob.model_in_cloud > 0.45 ? 'has cloud here' : 'has clear air here'})`);
+    if (ob.status === 'ok' && ob.model_sky != null) parts.push(`forecast ${Math.round(ob.model_sky * 100)}% in this direction`);
+  }
   $('camCard').hidden = false;
   $('camCard').innerHTML = `<div class="head"><span class="title">${esc(c.name)}</span><button class="x" id="camClose" aria-label="Close">×</button></div>${embedHtml(c, true)}
-    ${parts.length ? `<div class="meta">${parts.join(' · ')}</div>` : ''}
+    <div class="meta">${parts.length ? parts.join(' · ') : 'No analysed frame yet (night, or the pipeline has not run).'}</div>
     <div class="meta">${c.bearing_deg != null ? `Facing ${Math.round(c.bearing_deg)}°${c.bearing_confidence === 'low' ? ' (rough estimate)' : ''}` : 'Direction unknown'} · ${Math.round(c.elevation_m)} m · <a href="${esc(c.page_url)}" target="_blank" rel="noopener">${esc(c.source)}</a></div>`;
   $('camClose').onclick = () => selectCam(null);
   flyTo(c.lon, c.lat, 12);
@@ -281,41 +282,89 @@ function buildFeeds() {
   $('feedGrid').innerHTML = S.cams.map((c) => `<div class="feed" data-id="${esc(c.id)}">${embedHtml(c, false)}<div class="capt">${esc(c.name)}</div></div>`).join('');
   $('feedGrid').querySelectorAll('.feed').forEach((el) => { el.onclick = () => selectCam(S.cams.find((c) => c.id === el.dataset.id)); });
 }
-function compareWithObs() {
-  if (!S.obs) return;
-  if (S.data.source === 'demo') { pipe.report('camcheck', 'skipped', 'demo data — nothing real to compare'); return; }
-  const i = hourIndex(S.data, Date.parse(S.obs.generated));
-  const ageH = (Date.now() - Date.parse(S.obs.generated)) / 3600000;
-  if (i < 0 || ageH > 3) { pipe.report('camcheck', 'warn', `webcam analysis is ${ageH.toFixed(1)} h old — not compared`); return; }
-  let n = 0, err = 0;
-  for (const c of S.cams) {
-    const ob = S.obs.cams[c.id], m = modelSkyCover(c, i);
-    if (!ob || ob.status !== 'ok' || m == null) continue;
-    err += Math.abs(m - ob.cloud_fraction); n++;
+// ---------- server pipeline state: what ran, what the cameras and airports saw
+const STAGE_NODE = { forecast: 'src_openmeteo', metar: 'src_metar', webcams: 'src_cams', verify: 'verify' };
+async function loadState(allowTrigger = true) {
+  if (params.has('demo')) { ['src_openmeteo', 'src_metar', 'src_cams', 'verify', 'db', 'obsfix'].forEach((n) => pipe.report(n, 'skipped', 'demo mode')); return; }
+  let st;
+  try {
+    const r = await fetch('/api/state');
+    st = await r.json();
+    if (!r.ok) throw new Error(st.error || `HTTP ${r.status}`);
+  } catch (e) {
+    pipe.report('db', 'fail', `server pipeline unreachable: ${e.message}`);
+    ['src_metar', 'src_cams', 'verify'].forEach((n) => pipe.report(n, 'idle'));
+    pipe.report('obsfix', 'skipped', 'no observations');
+    return;
   }
-  if (!n) pipe.report('camcheck', 'warn', 'no usable camera frames (night / fog / unknown bearing)');
-  else pipe.report('camcheck', err / n > 0.4 ? 'warn' : 'ok', `${n} cams, mean |model − camera| = ${Math.round((err / n) * 100)}%`);
+  S.state = st;
+  if (pipe.get('db').status !== 'ok') pipe.report('db', 'ok', `${st.counts.forecasts} forecasts, ${st.counts.observations} observations stored`);
+  const ageMin = st.last ? (Date.now() - Date.parse(st.last.started_at)) / 60000 : Infinity;
+  for (const sg of st.last?.stages || []) {
+    const node = STAGE_NODE[sg.id];
+    if (node) pipe.report(node, sg.status === 'skipped' ? 'ok' : sg.status, `${sg.detail}${ageMin > 20 ? ` (${Math.round(ageMin)} min ago)` : ''}`, sg.ms);
+  }
+  const a = st.analysis, fresh = a && Date.now() - Date.parse(a.at) < 3 * 3600000;
+  if (!fresh) { S.state.analysis = null; pipe.report('obsfix', 'skipped', a ? 'observations older than 3 h' : 'no observations yet'); }
+  else {
+    const cb = a.cloud_base, n = cb.evidence.length;
+    pipe.report('obsfix', $('lObs').checked ? 'ok' : 'skipped', !$('lObs').checked ? 'switched off in Layers'
+      : n ? `deck moved ${cb.shift_km >= 0 ? 'up' : 'down'} ${Math.abs(Math.round(cb.shift_km * 1000))} m (${n} clues)` : 'forecast height matches observations');
+  }
+  for (const L of S.labels) if (L.kind === 'cam') {
+    const o = fresh ? a.cams[L.ref.id] : null;
+    L.el.dataset.sky = !o ? '' : o.in_cloud ? 'incloud' : o.status !== 'ok' ? '' : o.cloud_fraction > 0.6 ? 'cloudy' : o.cloud_fraction < 0.3 ? 'clear' : 'partly';
+    L.el.classList.toggle('mismatch', !!o && o.agrees === false);
+  }
+  const sk = Object.fromEntries((a?.skill || []).map((k) => [k.kind, k]));
+  const bits = [];
+  if (sk.in_cloud) bits.push(`cameras and forecast agree on "inside cloud" ${Math.round(sk.in_cloud.hit_rate * 100)}% of the time (${sk.in_cloud.n} checks)`);
+  if (sk.cloud_base) bits.push(`cloud base off by ${Math.round(sk.cloud_base.mae * 1000)} m on average (${sk.cloud_base.n} airport reports)`);
+  if (sk.sky_cover) bits.push(`sky cover off by ${Math.round(sk.sky_cover.mae * 100)} points (${sk.sky_cover.n} frames)`);
+  $('pipeSkill').textContent = bits.length ? `Forecast against reality, last 7 days: ${bits.join(' · ')}. ${st.counts.forecasts} forecasts and ${st.counts.observations} observations stored.` : '';
+  const usable = fresh ? Object.values(a.cams).filter((o) => o.in_cloud != null).length : 0;
+  pipe.report('camlayer', 'ok', `${S.cams.length} cameras, ${usable} confirming right now`);
+  // keep the pipeline moving while people are looking: ask the server for a fresh run when stale
+  if (allowTrigger && ageMin > 15 && !st.running) {
+    fetch('/api/run?trigger=visitor').then(() => loadState(false)).then(refreshAfterState).catch(() => {});
+  }
+}
+function refreshAfterState() {
+  S.volumes.clear(); S.pair = [-1, -1];
+  if (S.data) { setTime(S.t); computeScores(); renderSunset(); updateStatus(); }
+  if (S.selCam) selectCam(S.selCam);
+}
+function updateStatus() {
+  const g = S.deck, bits = [];
+  if (S.data.model === 'demo') bits.push('Demo data');
+  else bits.push(`${(MODELS[S.data.model] || S.data.model).split(' (')[0].replace(/^(DWD|NOAA) /, '')} · ${fmtHM.format(S.data.generated)}`);
+  if (g && g.lclKm != null && g.inversionKm != null && g.inversionKm > g.lclKm) bits.push(`cloud layer ${m(g.lclKm)} – ${m(g.inversionKm)}`);
+  $('status').textContent = bits.join(' · ');
 }
 
 // ---------- data (re)load
-async function loadData(forceLive) {
+async function loadData() {
   $('status').textContent = 'Loading forecast…';
-  S.data = await loadForecast({ model: S.model, forceDemo: params.has('demo'), forceLive });
+  try {
+    S.data = await loadForecast({ model: S.model, forceDemo: params.has('demo') });
+  } catch (e) {
+    $('banner').hidden = false; $('banner').className = ''; $('banner').textContent = e.message;
+    $('status').textContent = '';
+    throw e;
+  }
   const v = validate(S.data);
   S.windOk = v.cov.wind >= 0.5;
   if (S.wind) S.wind.mesh.visible = $('lWind').checked && S.windOk;
   S.volumes.clear(); S.pair = [-1, -1]; S.sunsetIdx = -1;
   buildTimeline();
-  const isDemo = S.data.source === 'demo', src = S.data.source;
-  $('banner').hidden = !(isDemo || src.startsWith('stale'));
-  $('banner').className = isDemo ? '' : 'warn';
-  $('banner').textContent = isDemo ? 'Demo data — not a real forecast. See why'
-    : `Live forecast unavailable — showing data from ${fmtHM.format(S.data.generated)}`;
-  $('status').textContent = isDemo ? 'Demo data' : `${(MODELS[S.data.model] || S.data.model).split(' (')[0]} · updated ${fmtHM.format(S.data.generated)}`;
+  const isDemo = S.data.model === 'demo', stale = String(S.data.source).startsWith('stale');
+  $('banner').hidden = !(isDemo || stale);
+  $('banner').className = 'warn';
+  $('banner').textContent = isDemo ? 'Demo mode — synthetic weather, not a forecast' : `Live sources unreachable — showing the forecast from ${fmtHM.format(S.data.generated)}`;
   setTime(Math.min(Math.max(Date.now(), S.data.times[0]), S.data.times[S.data.times.length - 1]));
   computeScores();
   S.sunsetIdx = nearestSunset(); renderSunset();
-  compareWithObs();
+  updateStatus();
 }
 
 async function init() {
@@ -343,15 +392,9 @@ async function init() {
     const withDir = S.cams.filter((c) => c.bearing_deg != null).length;
     pipe.report('src_webcams', 'ok', `${S.cams.length} cams, ${withDir} with view direction`, pipe.get('src_webcams').ms);
     buildCams(); buildFeeds();
-    pipe.report('camlayer', 'ok', `${S.cams.length} cameras, embeds load on demand`);
   } catch { pipe.report('camlayer', 'fail', 'webcam registry missing'); }
-  try {
-    S.obs = await pipe.run('src_obs', () => getJson(`data/webcam_obs.json?t=${Math.floor(Date.now() / 600000)}`));
-    const ok = Object.values(S.obs.cams).filter((c) => c.status === 'ok').length;
-    pipe.report('src_obs', 'ok', `${ok}/${Object.keys(S.obs.cams).length} frames usable, ${fmtHM.format(Date.parse(S.obs.generated))}`);
-  } catch { pipe.report('camcheck', 'skipped', 'no webcam analysis published'); }
-
-  await loadData(false);
+  await loadState().catch(console.error);
+  await loadData();
 
   $('lClouds').onchange = (e) => { S.view.cloudMat.uniforms.uClouds.value = e.target.checked ? 1 : 0; };
   $('lHigh').onchange = (e) => { S.view.cloudMat.uniforms.uHigh.value = e.target.checked ? 1 : 0; };
@@ -362,9 +405,14 @@ async function init() {
   $('lCams').onchange = (e) => { camGroup.visible = e.target.checked; if (!e.target.checked) selectCam(null); };
   $('lFeeds').onchange = (e) => { $('feeds').hidden = !e.target.checked; };
   $('feedsClose').onclick = () => { $('lFeeds').checked = false; $('feeds').hidden = true; };
-  $('model').onchange = (e) => { S.model = e.target.value; loadData(true).catch(console.error); };
-  $('reload').onclick = () => loadData(true).catch(console.error);
-  setInterval(() => { if (!S.playing && Date.now() - S.data.generated > 65 * 60000) loadData(false).catch(console.error); }, 5 * 60000);
+  $('lObs').onchange = () => { loadState(false).then(refreshAfterState); };
+  $('model').onchange = (e) => { S.model = e.target.value; loadData().catch(console.error); };
+  $('reload').onclick = () => loadData().then(() => loadState()).then(refreshAfterState).catch(console.error);
+  setInterval(() => {
+    if (S.playing) return;
+    loadState().then(refreshAfterState).catch(console.error);
+    if (Date.now() - S.data.generated > 65 * 60000) loadData().catch(console.error);
+  }, 10 * 60000);
 
   let last = performance.now(), frames = 0, slow = 0;
   const { renderer, scene, camera, controls, cloudMat } = S.view;

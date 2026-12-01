@@ -1,0 +1,20 @@
+{
+  "name": "madeira-weather-map",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "3D map of Madeira's clouds, rain, wind and sunset spots",
+  "scripts": {
+    "dev": "vercel dev",
+    "pipeline": "node scripts/run_pipeline.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "pg": "^8.13.1",
+    "sharp": "^0.33.5"
+  }
+}

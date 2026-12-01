@@ -37,6 +37,7 @@
   <label class="sw"><span>Webcam feeds</span><input type="checkbox" id="lFeeds"><i></i></label>
   <hr>
   <label class="sw"><span>Terrain effect</span><input type="checkbox" id="lOro" checked><i></i></label>
+  <label class="sw"><span>Use observations</span><input type="checkbox" id="lObs" checked><i></i></label>
   <div class="rowline"><span>Model</span><select id="model"></select></div>
   <button id="reload" class="text">Refresh forecast</button>
 </section>
@@ -80,11 +81,12 @@
   <div class="modalBox glass">
     <div class="head"><span class="title">Data pipeline</span><button id="pipeClose" class="x" aria-label="Close">×</button></div>
     <p class="hint">Sources on the left, what you see on the right. Green is working, amber is a fallback, red is broken, grey is unused.</p>
+    <p id="pipeSkill" class="hint"></p>
     <div id="pipeGraph"></div>
   </div>
 </div>
 
-<div id="credits">Weather <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> · Terrain Mapzen · Webcams NetMadeira, Madeira-Web</div>
+<div id="credits">Forecast <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> · Airport reports NOAA AWC · Terrain Mapzen · Webcams NetMadeira, Madeira-Web</div>
 
 <script type="module" src="src/main.js"></script>
 </body>

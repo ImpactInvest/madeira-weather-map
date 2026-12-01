@@ -1,103 +1,118 @@
 # madeira-weather-map
 
-A free, open-source 3D map of **Madeira** that shows where the clouds, rain and wind are now and over the next two days — so you can find the best place to watch the sunset.
+A free, open-source 3D map of **Madeira** showing where the clouds, rain and wind are now and over the next two days — so you can find the best place to watch the sunset, and know whether you will be under, inside or above the clouds.
 
-![Madeira with the ICON-EU forecast of 1 Dec 2026](docs/screenshot.png)
+**Live:** https://madeira-weather-map.vercel.app
 
-| Sunset view | Data pipeline view |
-| --- | --- |
-| ![Sunset](docs/screenshot-sunset.png) | ![Pipeline](docs/screenshot-pipeline.png) |
+![Madeira with the ICON-EU forecast](docs/screenshot.png)
 
 ## What it does
 
-- **3D island** you can orbit, pan and zoom (30 m-class terrain, 2× vertical exaggeration).
-- **Volumetric clouds** built from the forecast's humidity profile, so you can see whether a viewpoint is *under*, *inside* or *above* the cloud deck.
-- **Timeline** along the bottom: drag it or press play, from 6 hours ago to 48 hours ahead. The sun moves and the light changes with it.
-- **Sunset score (0–100)** for 22 viewpoints, for today and tomorrow.
-- **Wind** as animated streaks, **rain** as shafts under the cloud.
-- **Webcams**: 57 public cameras placed on the map with their view direction, with a toggle to open the live feeds.
-- **Data pipeline view**: a live diagram of every source, check and model, coloured by status, so you can see exactly what is working, what fell back and what broke.
+- **3D island** you can orbit, pan and zoom.
+- **Volumetric clouds at the right height.** Cloud base comes from the lifting condensation level, cloud top from the trade-wind inversion, and both are corrected with what airports and mountain webcams actually report.
+- **Clouds that move with the wind.** Between forecast hours each cloud layer travels with the wind at its own height, while cap and upslope clouds stay attached to the terrain that creates them.
+- **Timeline**: drag or play from 6 hours ago to 48 hours ahead; sun and light follow.
+- **Sunset score (0–100)** for 22 viewpoints, today and tomorrow, each with a reason.
+- **Wind** as animated streaks that bend around the island, **rain** as shafts under cloud.
+- **Webcams as ground truth**: 57 cameras with live feeds. Every run, each frame is analysed: is the camera inside cloud, and how cloudy is its sky? Markers show what each camera sees and whether the forecast agrees.
+- **Data pipeline view**: a live diagram of every source, store, check and model with its status and the reason when something breaks.
 
-## Cost
-
-Zero. It is a static site (GitHub Pages), the weather API needs no key, and the hourly refresh runs on free GitHub Actions minutes for public repos. There is no server and no database.
-
-## Run it locally
-
-```bash
-python3 -m http.server 8000
-```
-
-Then open `http://localhost:8000`. Add `?demo=1` to force the synthetic dataset. No build step, no dependencies to install (three.js is vendored).
-
-## Deploy your own
-
-1. Fork or push this repo to GitHub.
-2. Repo **Settings → Pages → Source: GitHub Actions**.
-3. The workflow in `.github/workflows/deploy.yml` publishes on every push and refreshes data hourly.
+Only real data is shown. If every source fails the app says so; synthetic weather exists only behind `?demo=1` for development.
 
 ## How the data flows
 
 ```mermaid
 flowchart LR
-  B[Repo snapshot<br>hourly GitHub Action] --> I[Forecast ingest]
-  A[Open-Meteo API<br>live, from the browser] --> I
-  C[Browser cache] --> I
-  D[Demo generator<br>last resort, flagged] --> I
-  I --> V[Validation<br>coverage per variable group]
-  V --> M[3D cloud model]
-  T[Terrain DEM] --> O[Terrain effect] --> M
-  V --> O
-  M --> R[3D map]
-  V --> W[Wind flow]
-  M --> S[Sunset scores]
-  SUN[Sun position] --> S
-  WR[Webcam registry] --> L[Webcam layer]
-  WO[Webcam sky analysis<br>hourly GitHub Action] --> X[Model vs webcams] --> L
-  M --> X
+  OM[Open-Meteo forecast] --> DB[(Neon Postgres)]
+  ME[Airport reports - METAR] --> DB
+  WC[Webcam frames - analysed, not stored] --> DB
+  DB --> VF[Forecast vs reality]
+  DB --> IN[Forecast ingest]
+  OMB[Open-Meteo direct - browser fallback] --> IN
+  IN --> VA[Validation] --> CM[3D cloud model]
+  TE[Terrain DEM] --> TF[Terrain flow] --> CM
+  VF --> HC[Height correction] --> CM
+  CM --> MAP[3D map]
+  VA --> WIND[Wind flow]
+  CM --> SUN[Sunset scores]
+  VF --> CAM[Webcam layer]
 ```
 
-The same graph is drawn live inside the app (round button, top right). Ingest tries the sources in order (fresh browser cache, hourly snapshot, live API, stale copies) and says which one it used and why; if everything real fails, the app shows synthetic data under a visible "Demo data" banner rather than pretending.
+One server pipeline (`server/pipeline.js`) runs hourly: fetch forecast → fetch airport reports → fetch and analyse webcam frames → compare forecast with observations → store everything. The browser reads the result from two endpoints and builds the 3D clouds locally.
 
-Details of each step, the formulas and their limits are in [docs/METHOD.md](docs/METHOD.md).
+| Endpoint | Returns |
+| --- | --- |
+| `GET /api/forecast?model=icon_eu` | latest stored forecast (refreshed when older than ~1 h) |
+| `GET /api/state` | last pipeline run stage by stage, the forecast-vs-observation analysis, 7-day skill |
+| `GET /api/run` | runs the pipeline now (at most once every 10 minutes) |
 
-## Data sources and licences
+Database tables: `forecast_runs` (7 days), `observations` (90 days), `verification` (kept), `pipeline_runs` (30 days). The schema is created automatically on first use.
 
-| What | Source | Licence / terms |
+Method, formulas and sources: [docs/METHOD.md](docs/METHOD.md).
+
+## Cost
+
+Free tiers throughout: Vercel Hobby (static site + three small functions), Neon free plan, Open-Meteo without a key, NOAA aviation weather API, GitHub Actions for the hourly trigger.
+
+## Run it locally
+
+```bash
+npm install
+```
+
+```bash
+DATABASE_URL=postgres://user:pass@host/db node scripts/dev_server.mjs 8000
+```
+
+Open `http://localhost:8000`. Any Postgres works. Without a database the app still runs by fetching the forecast directly from the browser; add `?demo=1` for synthetic weather.
+
+```bash
+npm test
+```
+
+```bash
+DATABASE_URL=... npm run pipeline
+```
+
+## Deploy your own
+
+1. Import the repo in Vercel (no framework, no build step).
+2. Add a Postgres database (Vercel → Storage → Neon) so `DATABASE_URL` is set.
+3. Optional: set the repo variable `SITE_URL` so the hourly GitHub Action pings your deployment.
+
+## Data sources and terms
+
+| What | Source | Terms |
 | --- | --- | --- |
-| Forecast | [Open-Meteo](https://open-meteo.com/) (DWD ICON-EU by default; ECMWF, GFS selectable) | CC BY 4.0, free for non-commercial use |
-| Terrain | Mapzen Terrain Tiles on AWS Open Data | Open, attribution — see their notice |
-| Webcams | NetMadeira (official iframe embed), Madeira-Web / Webcamtaxi (YouTube embed) | Embeds only; images belong to the operators |
+| Forecast | [Open-Meteo](https://open-meteo.com/) (DWD ICON-EU default; ECMWF, GFS selectable) | CC BY 4.0, free for non-commercial use |
+| Cloud-base observations | NOAA Aviation Weather Center data API (METAR LPMA, LPPS) | public domain |
+| Terrain | Mapzen Terrain Tiles on AWS Open Data | open, attribution |
+| Webcams | NetMadeira, Madeira-Web / Webcamtaxi | embeds only; images belong to the operators |
 | 3D engine | three.js (vendored) | MIT |
 
-Webcam frames are never stored or redistributed. The optional sky analysis downloads public YouTube live thumbnails, keeps one number per camera and discards the image. If you are a camera operator and want a camera removed, open an issue.
+**Webcam frames are never stored or republished.** The pipeline downloads one frame per camera per run, reduces it to a handful of numbers and discards it. NetMadeira frames are read from its public embed page at low frequency. If you operate a camera and want it removed, open an issue.
 
 ## Known limits
 
-- The forecast grid is ~7 km. The island is 57 km long, so clouds are shaped by a handful of model columns plus a terrain correction. Treat it as "which side of the island, and how high is the deck", not "which street".
+- The forecast grid is ~7 km on a 57 km island. Placement is "which side, how high", not street level.
+- Webcam sky-cover percentages are rough until a camera has ~25 daytime frames of history to calibrate against; "inside cloud" detection is the reliable signal.
+- Webcam view directions are estimates. Corrections welcome in `data/webcams.json`.
 - The sunset score is a transparent heuristic, not a trained model.
-- Webcam view directions are estimates (each has a confidence). Corrections welcome in `data/webcams.json`.
-- No rain radar covers Madeira publicly, so rain is forecast-only.
+- No public rain radar covers Madeira; rain is forecast-only.
 
 ## Repo layout
 
 ```
-index.html            page shell
-src/                  app (ES modules, no build)
-  openmeteo.js        API request + normalisation (shared with the Node script)
-  weather.js          ingest fallbacks + validation
-  cloudfield.js       humidity profile -> 3D cloud volume, terrain effect
-  scene.js            three.js scene and the cloud/rain ray-marcher
-  wind.js             animated wind streaks
-  sunset.js           sunset scoring
-  pipeline.js         status registry + pipeline diagram
-data/                 heightmap, viewpoints, webcam registry
-scripts/              build_terrain.py, fetch_weather.mjs, analyze_webcams.py
-docs/                 method notes, webcam source notes
+index.html, src/       browser app (ES modules, no build)
+  cloudfield.js        forecast columns -> 3D cloud volume (shared with the server)
+  scene.js             three.js scene and the cloud ray-marcher
+  wind.js sunset.js    wind streaks, sunset scoring
+  compare.js           forecast-vs-observation helpers (shared with the server)
+  pipeline.js          pipeline status graph
+api/                   Vercel functions: forecast, state, run
+server/                pipeline, database, webcam frame analysis, sources
+data/                  heightmap, viewpoints, webcam registry
+test/                  model tests (node --test)
 ```
 
-## Contributing
-
-Good first contributions: correct a webcam bearing, add a viewpoint to `data/spots.json`, or compare scores against a real sunset and report back.
-
-MIT licensed.
+MIT licensed. Contributions welcome — good first ones: fix a webcam bearing, add a viewpoint, compare a score with a real sunset.

@@ -23,9 +23,9 @@ export function farPoints() {
 export function hourlyVariables() {
   const v = [
     'cloud_cover', 'cloud_cover_low', 'cloud_cover_mid', 'cloud_cover_high',
-    'precipitation', 'wind_speed_10m', 'wind_direction_10m',
+    'precipitation', 'wind_speed_10m', 'wind_direction_10m', 'temperature_2m', 'dew_point_2m',
   ];
-  for (const l of LEVELS) v.push(`relative_humidity_${l}hPa`, `geopotential_height_${l}hPa`);
+  for (const l of LEVELS) v.push(`relative_humidity_${l}hPa`, `geopotential_height_${l}hPa`, `temperature_${l}hPa`);
   for (const l of WIND_LEVELS) v.push(`wind_speed_${l}hPa`, `wind_direction_${l}hPa`);
   return v;
 }
@@ -56,7 +56,7 @@ export function normalise(raw, model, source) {
   const points = arr.map((loc) => {
     const h = { ...loc.hourly };
     delete h.time;
-    return { lat: loc.latitude, lon: loc.longitude, h };
+    return { lat: loc.latitude, lon: loc.longitude, elev: loc.elevation ?? 0, h };
   });
   return { model, source, generated: Date.now(), times, points };
 }

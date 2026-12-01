@@ -1,0 +1,67 @@
+// Postgres access (Neon in production). One pooled connection per function instance.
+import pg from 'pg';
+
+let pool = null, ready = null;
+export const hasDb = () => !!(process.env.DATABASE_URL || process.env.POSTGRES_URL);
+
+export function db() {
+  if (!pool) {
+    const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
+    if (!url) throw new Error('DATABASE_URL is not set');
+    const local = /localhost|127\.0\.0\.1/.test(url);
+    pool = new pg.Pool({ connectionString: url, max: 3, idleTimeoutMillis: 10000, ssl: local ? false : { rejectUnauthorized: true } });
+  }
+  return pool;
+}
+
+// Idempotent schema. Runs once per cold start; cheap when everything exists.
+const SCHEMA = [
+  `create table if not exists forecast_runs (
+     id bigserial primary key,
+     model text not null,
+     fetched_at timestamptz not null default now(),
+     valid_from timestamptz not null,
+     valid_to timestamptz not null,
+     payload jsonb not null)`,
+  `create index if not exists forecast_runs_model_time on forecast_runs (model, fetched_at desc)`,
+  `create table if not exists observations (
+     id bigserial primary key,
+     kind text not null,              -- 'webcam' | 'metar'
+     station text not null,           -- webcam id or ICAO code
+     observed_at timestamptz not null,
+     data jsonb not null,
+     unique (kind, station, observed_at))`,
+  `create index if not exists observations_recent on observations (kind, observed_at desc)`,
+  `create table if not exists verification (
+     id bigserial primary key,
+     at timestamptz not null,
+     kind text not null,              -- 'in_cloud' | 'sky_cover' | 'cloud_base'
+     station text not null,
+     observed double precision,
+     forecast double precision,
+     model text,
+     detail jsonb,
+     unique (kind, station, at))`,
+  `create table if not exists pipeline_runs (
+     id bigserial primary key,
+     started_at timestamptz not null default now(),
+     finished_at timestamptz,
+     trigger text,
+     ok boolean,
+     stages jsonb,
+     analysis jsonb)`,
+  `create index if not exists pipeline_runs_time on pipeline_runs (started_at desc)`,
+];
+export async function ensureSchema() {
+  if (!ready) {
+    ready = (async () => { for (const q of SCHEMA) await db().query(q); })();
+    ready.catch(() => { ready = null; });
+  }
+  return ready;
+}
+// Keep the database small: full forecast payloads for 7 days, raw observations for 90.
+export async function prune() {
+  await db().query(`delete from forecast_runs where fetched_at < now() - interval '7 days'`);
+  await db().query(`delete from observations where observed_at < now() - interval '90 days'`);
+  await db().query(`delete from pipeline_runs where started_at < now() - interval '30 days'`);
+}

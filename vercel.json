@@ -1,0 +1,32 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": null,
+  "outputDirectory": ".",
+  "functions": {
+    "api/*.js": {
+      "maxDuration": 60,
+      "includeFiles": "data/{heightmap.png,terrain.json,webcams.json}"
+    }
+  },
+  "crons": [
+    {
+      "path": "/api/run?trigger=daily",
+      "schedule": "40 5 * * *"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/data/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600"
+        }
+      ]
+    }
+  ],
+  "regions": [
+    "fra1"
+  ]
+}
