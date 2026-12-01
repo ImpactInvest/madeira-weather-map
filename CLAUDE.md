@@ -17,14 +17,16 @@ The front end has to feel like an Apple app: smooth, calm, and never janky. "It 
 
 1. Run the automated UI checks: `npm run test:ui`. These run in a phone-sized Chromium with real
    multi-touch input and check gestures (including shaky fingers, wrist turns, fingers reported one at
-   a time and slow frames), the compass, and marker smoothness. Also run `npm test`.
+   a time and slow frames), the compass, marker smoothness and hiding behind mountains, and a layout
+   sweep at 13 screen sizes. Also run `npm test`.
 2. Then use the app as a person would, in a headless browser, on a phone (390×760, touch) and a
    desktop (1280×800), and look at a screenshot of every state:
    - pan, twist, tilt, zoom in fully and out fully, tap the compass;
    - tap a marker, open and close every panel and popover, tap the map with a popover open;
    - hide and show the panels; turn the phone to landscape; open the pipeline view.
-   At each state, check in code that no text overlaps or leaves the screen. Prove the check works by
-   showing it catches a known overlap.
+   At each state, check in code that no text or icon overlaps or leaves the screen, and look at every
+   screenshot yourself after the last change (a log saying "no problems" is not enough). Prove each
+   check works by showing it catches a known bug.
 3. Hunt for edge cases instead of following the happy path: slow frames, taps landing on markers,
    things hidden under panels, the screen edges, the smallest and largest zoom.
 

@@ -365,8 +365,9 @@ body.settled #compass { animation: none; }
 .lab .n { transition: opacity 0.25s ease; }
 
 /* sunset header: title, time and chevron never shrink; the best-spot text gives way; the day tabs keep their size */
-#sunset { width: 300px; }
-#sunset .head { gap: 10px; }
+@media (min-width: 761px) { #sunset { width: 320px; } }
+#sunset .head { gap: 8px 10px; flex-wrap: wrap; }
+#sunset .fold { flex: 1 0 auto; max-width: 100%; }
 #sunset .fold > * { flex: none; }
 #sunset .fold #sunsetBest { flex: 0 1 auto; }
-#sunsetTabs { flex: none; }
+#sunsetTabs { flex: none; margin-left: auto; }
