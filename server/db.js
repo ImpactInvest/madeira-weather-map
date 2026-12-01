@@ -52,6 +52,9 @@ const SCHEMA = [
      model text,
      detail jsonb,
      unique (kind, station, at))`,
+  // one verification row per model, so models can be compared on the same observations
+  `alter table verification drop constraint if exists verification_kind_station_at_key`,
+  `create unique index if not exists verification_per_model on verification (kind, station, at, coalesce(model, ''))`,
   `create table if not exists pipeline_runs (
      id bigserial primary key,
      started_at timestamptz not null default now(),

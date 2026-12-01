@@ -22,9 +22,10 @@ const fmtDate = new Intl.DateTimeFormat('en-GB', { timeZone: TIMEZONE, weekday: 
 const dayKey = (t) => fmtDate.format(t);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+function savedModel() { try { const k = localStorage.getItem('mwm-model'); return MODELS[k] ? k : null; } catch { return null; } }
 const S = {
   data: null, terrain: null, tgrid: null, view: null,
-  t: Date.now(), playing: false, model: params.get('model') || DEFAULT_MODEL,
+  t: Date.now(), playing: false, modelPick: params.get('model') || savedModel() || 'auto',
   orographic: true, volumes: new Map(), pair: [-1, -1],
   spots: [], cams: [], obs: null, labels: [], selCam: null,
   events: [], sunsetIdx: 0, scores: new Map(),
@@ -37,25 +38,78 @@ function refreshPipeUI() {
   if (!$('pipeModal').hidden) pipe.renderGraph($('pipeGraph'));
 }
 pipe.onChange(refreshPipeUI);
-$('pipeBtn').onclick = $('banner').onclick = () => { $('pipeModal').hidden = false; pipe.renderGraph($('pipeGraph')); };
-$('layersBtn').onclick = (e) => { e.stopPropagation(); $('layers').hidden = !$('layers').hidden; $('layersBtn').setAttribute('aria-expanded', String(!$('layers').hidden)); };
-document.addEventListener('pointerdown', (e) => { if (!$('layers').hidden && !$('layers').contains(e.target) && !$('layersBtn').contains(e.target)) { $('layers').hidden = true; $('layersBtn').setAttribute('aria-expanded', 'false'); } });
+// panels and the pipeline sheet ease out instead of vanishing
+const isOpen = (el) => !el.hidden && !el.classList.contains('leaving');
+function show(el) { clearTimeout(el._leave); el.classList.remove('leaving'); el.hidden = false; }
+function hide(el) {
+  if (!isOpen(el)) return;
+  el.classList.add('leaving');
+  el._leave = setTimeout(() => { el.hidden = true; el.classList.remove('leaving'); }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 240);
+}
+const openPipe = () => { hide($('info')); show($('pipeModal')); pipe.renderGraph($('pipeGraph')); };
+$('pipeBtn').onclick = $('banner').onclick = openPipe;
+const setPopover = (id, btn, open) => { (open ? show : hide)($(id)); $(btn).setAttribute('aria-expanded', String(open)); };
+$('layersBtn').onclick = (e) => { e.stopPropagation(); setPopover('info', 'infoBtn', false); setPopover('layers', 'layersBtn', !isOpen($('layers'))); };
+$('infoBtn').onclick = (e) => { e.stopPropagation(); setPopover('layers', 'layersBtn', false); if (!isOpen($('info'))) renderInfo(); setPopover('info', 'infoBtn', !isOpen($('info'))); };
+document.addEventListener('pointerdown', (e) => {
+  if (isOpen($('layers')) && !$('layers').contains(e.target) && !$('layersBtn').contains(e.target)) setPopover('layers', 'layersBtn', false);
+  if (isOpen($('info')) && !$('info').contains(e.target) && !$('infoBtn').contains(e.target)) setPopover('info', 'infoBtn', false);
+});
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { // closes the top-most thing that is open
-    if (!$('pipeModal').hidden) $('pipeModal').hidden = true;
-    else if (!$('layers').hidden) $('layers').hidden = true;
+    if (isOpen($('pipeModal'))) hide($('pipeModal'));
+    else if (isOpen($('info'))) setPopover('info', 'infoBtn', false);
+    else if (isOpen($('layers'))) setPopover('layers', 'layersBtn', false);
     else if (S.selCam) selectCam(null);
     else if (!$('feeds').hidden) $('feedsClose').click();
     return;
   }
-  if (!S.data || !$('pipeModal').hidden || /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(e.target.tagName) && e.key === ' ') return;
+  if (!S.data || isOpen($('pipeModal')) || /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(e.target.tagName) && e.key === ' ') return;
   if (e.key === ' ') { e.preventDefault(); setPlaying(!S.playing); }
   else if (e.target.id !== 'time' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { setPlaying(false); setTime(S.t + (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 60 : 15) * 60000); }
   else if (e.key === '+' || e.key === '=') S.rig.zoom(-3.2);
   else if (e.key === '-' || e.key === '_') S.rig.zoom(3.2);
 });
-$('pipeClose').onclick = () => { $('pipeModal').hidden = true; };
-$('pipeModal').onclick = (e) => { if (e.target === $('pipeModal')) $('pipeModal').hidden = true; };
+$('pipeClose').onclick = () => hide($('pipeModal'));
+$('pipeModal').onclick = (e) => { if (e.target === $('pipeModal')) hide($('pipeModal')); };
+
+// ---------- forecast model: picked automatically from how well each one matched the webcams
+const modelName = (k) => (MODELS[k] || k).split(' (')[0].replace(/^(DWD|NOAA|Open-Meteo) /, '').replace(/^best match$/, 'Best match');
+const autoModel = () => S.state?.best_model || DEFAULT_MODEL;
+const pickedModel = () => (S.modelPick === 'auto' ? autoModel() : S.modelPick);
+function renderInfo() {
+  const ranked = S.state?.models || [], auto = S.modelPick === 'auto', cur = S.data?.model || pickedModel();
+  const byModel = new Map(ranked.map((m) => [m.model, m]));
+  const learned = ranked.some((m) => m.eligible);
+  const why = S.data?.model === 'demo' ? 'Demo mode — synthetic weather, not a forecast.'
+    : auto ? (learned ? `Chosen automatically: it has matched the webcams and airport reports best over the last 7 days.` : 'Chosen by default until there are enough webcam checks to compare models.')
+      : 'Chosen by you. Automatic picks the model that matches the webcams best.';
+  const row = (key, label, note, on) => `<li><button data-m="${key}" class="${on ? 'on' : ''}" aria-pressed="${on}"><span class="mn">${esc(label)}</span><span class="mv">${note}</span><svg class="ck" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li>`;
+  const note = (k) => {
+    const m = byModel.get(k);
+    if (!m || m.score == null) return '<span class="dim">not checked yet</span>';
+    if (!m.eligible) return `<span class="dim">learning · ${m.checks} checks</span>`;
+    return `<span class="meter"><i style="width:${Math.round(m.score * 100)}%"></i></span>${Math.round(m.score * 100)}%`;
+  };
+  const g = S.deck;
+  const facts = [];
+  if (S.data && S.data.model !== 'demo') facts.push(`Forecast run from ${fmtHM.format(S.data.generated)}`);
+  if (g && g.lclKm != null && g.inversionKm != null && g.inversionKm > g.lclKm) facts.push(`cloud layer ${m(g.lclKm)} – ${m(g.inversionKm)}`);
+  $('info').innerHTML = `<div class="head"><span class="cap">Forecast model</span><button class="x" aria-label="Close">×</button></div>
+    <p class="lede"><b>${esc(S.data?.model === 'demo' ? 'Demo' : modelName(cur))}</b> · ${why}</p>
+    <ul class="mlist">${row('auto', 'Automatic', `<span class="dim">${esc(modelName(autoModel()))}</span>`, auto)}${Object.keys(MODELS).sort((x, y) => (byModel.get(y)?.score ?? -1) - (byModel.get(x)?.score ?? -1)).map((k) => row(k, modelName(k), note(k), !auto && S.modelPick === k)).join('')}</ul>
+    <p class="foot">${facts.join(' · ')}${facts.length ? ' · ' : ''}<button class="link" id="infoPipe">How this works</button></p>`;
+  $('info').querySelector('.x').onclick = () => setPopover('info', 'infoBtn', false);
+  $('infoPipe').onclick = openPipe;
+  $('info').querySelectorAll('[data-m]').forEach((b) => {
+    b.onclick = () => {
+      S.modelPick = b.dataset.m;
+      try { if (S.modelPick === 'auto') localStorage.removeItem('mwm-model'); else localStorage.setItem('mwm-model', S.modelPick); } catch { /* private mode */ }
+      renderInfo();
+      if (pickedModel() !== S.data?.model) loadData().then(renderInfo).catch(console.error);
+    };
+  });
+}
 
 // ---------- cloud volumes
 // How much of the observed cloud-height correction applies to forecast hour i:
@@ -63,6 +117,7 @@ $('pipeModal').onclick = (e) => { if (e.target === $('pipeModal')) $('pipeModal'
 function shiftFor(i) {
   const a = S.state?.analysis;
   if (!a || !$('lObs').checked || S.data.model === 'demo') return 0;
+  if (a.model && a.model !== S.data.model) return 0; // the correction was measured against another model
   const dtH = Math.abs(S.data.times[i] - Date.parse(a.at)) / 3600000;
   return a.cloud_base.shift_km * Math.max(0, 1 - dtH / 4);
 }
@@ -380,17 +435,19 @@ function refreshAfterState() {
 }
 function updateStatus() {
   const g = S.deck, bits = [];
+  // only what matters at a glance; model and run details live behind the info button
   if (S.data.model === 'demo') bits.push('Demo data');
-  else bits.push(`${(MODELS[S.data.model] || S.data.model).split(' (')[0].replace(/^(DWD|NOAA) /, '')} · ${fmtHM.format(S.data.generated)}`);
-  if (g && g.lclKm != null && g.inversionKm != null && g.inversionKm > g.lclKm) bits.push(`cloud layer ${m(g.lclKm)} – ${m(g.inversionKm)}`);
+  else if (g && g.lclKm != null && g.inversionKm != null && g.inversionKm > g.lclKm) bits.push(`Clouds ${m(g.lclKm)} – ${m(g.inversionKm)}`);
+  else bits.push(`Updated ${fmtHM.format(S.data.generated)}`);
   $('status').textContent = bits.join(' · ');
+  if (isOpen($('info'))) renderInfo();
 }
 
 // ---------- data (re)load
 async function loadData() {
   $('status').textContent = 'Loading forecast…';
   try {
-    S.data = await loadForecast({ model: S.model, forceDemo: params.has('demo') });
+    S.data = await loadForecast({ model: pickedModel(), forceDemo: params.has('demo') });
   } catch (e) {
     $('banner').hidden = false; $('banner').className = ''; $('banner').textContent = e.message;
     $('status').textContent = '';
@@ -413,7 +470,6 @@ async function loadData() {
 }
 
 async function init() {
-  $('model').innerHTML = Object.entries(MODELS).map(([k, v]) => `<option value="${k}" ${k === S.model ? 'selected' : ''}>${v.split(' (')[0].replace(/^(DWD|NOAA) /, '')}</option>`).join('');
   try {
     S.terrain = await pipe.run('src_terrain', loadTerrain);
     pipe.report('src_terrain', 'ok', `${S.terrain.W}×${S.terrain.H}, max ${Math.round(S.terrain.max * 1000)} m`, pipe.get('src_terrain').ms);
@@ -452,7 +508,6 @@ async function init() {
   $('lFeeds').onchange = (e) => { $('feeds').hidden = !e.target.checked; document.body.classList.toggle('feeds-open', e.target.checked); };
   $('feedsClose').onclick = () => { $('lFeeds').checked = false; $('feeds').hidden = true; document.body.classList.remove('feeds-open'); };
   $('lObs').onchange = () => { loadState(false).then(refreshAfterState); };
-  $('model').onchange = (e) => { S.model = e.target.value; loadData().catch(console.error); };
   $('reload').onclick = () => loadData().then(() => loadState()).then(refreshAfterState).catch(console.error);
   setInterval(() => {
     if (S.playing) return;
@@ -490,7 +545,7 @@ async function init() {
     S.rig.update(dt);
     renderer.render(scene, camera);
     updateLabels();
-    if (shown < 3 && ++shown === 3) $('veil').classList.add('gone'); // lift the veil once real frames are on screen
+    if (shown < 8 && ++shown === 8) liftVeil(); // lift the veil once real frames are flowing steadily
     // adapt resolution if the volume render is too heavy for this GPU
     frames++; if (dt > 45) slow++;
     if (frames === 90) { if (slow > 60 && renderer.getPixelRatio() > 0.6) { renderer.setPixelRatio(renderer.getPixelRatio() * 0.7); pipe.report('render', 'warn', `slow GPU → resolution scaled to ${renderer.getPixelRatio().toFixed(2)}×`); } frames = 0; slow = 0; }
@@ -500,4 +555,9 @@ async function init() {
   pipe.report('render', 'ok', 'WebGL2 ray-marched volume');
 }
 
-init().catch((e) => { console.error(e); $('veilMsg').textContent = 'Something went wrong'; $('veil').classList.add('gone'); if ($('banner').hidden) { $('banner').hidden = false; $('banner').textContent = `Error: ${e.message}`; } });
+function liftVeil() {
+  // the veil's words drift away first, then the colour dissolves into the map and the panels follow
+  $('veil').classList.add('gone');
+  document.body.classList.add('ready');
+}
+init().catch((e) => { console.error(e); $('veilMsg').textContent = 'Something went wrong'; liftVeil(); if ($('banner').hidden) { $('banner').hidden = false; $('banner').textContent = `Error: ${e.message}`; } });

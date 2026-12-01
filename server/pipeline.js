@@ -8,7 +8,7 @@ import { fetchMetars, fetchCamFrame, METAR_STATIONS } from './sources.js';
 import { analyseImage } from './skycam.js';
 import { loadTerrainServer } from './terrain.js';
 import { fetchLive } from '../src/openmeteo.js';
-import { DEFAULT_MODEL } from '../src/config.js';
+import { DEFAULT_MODEL, MODELS } from '../src/config.js';
 import { buildVolume, terrainGrid, deckAt } from '../src/cloudfield.js';
 import { sunPosition } from '../src/sun.js';
 import { modelSkyCover, modelInCloud, modelCloudBase, metarBase } from '../src/compare.js';
@@ -35,7 +35,7 @@ async function stage(stages, id, fn) {
 // cross 80 % of any limit, and (c) backing off for an hour after any 429.
 export const BUDGET = { minute: 480, hour: 4000, day: 8000 };
 const ASSUMED_COST = 360;              // used until a real cost has been measured
-const REFRESH_MIN = { default: 120, other: 360 }; // ICON-EU publishes a new run every 3 h
+const REFRESH_MIN = { default: 120, other: 360, background: 720 }; // ICON-EU publishes a new run every 3 h
 
 export async function openMeteoUsage() {
   const r = (await db().query(
@@ -59,11 +59,62 @@ export async function latestForecast(model = DEFAULT_MODEL) {
   return rows[0] ? { ...rows[0].payload, generated: +new Date(rows[0].fetched_at), source: 'database', run_id: rows[0].id } : null;
 }
 
-export async function refreshForecast(model = DEFAULT_MODEL, { force = false } = {}) {
+// ---- which model to show: the one that has matched the webcams and airports best ----------------
+// Every pipeline run checks each stored model against the same observations. The score blends how
+// often a model got "camera inside cloud" right, how close its sky cover was to what cameras saw, and
+// how close its cloud base was to airport reports. A model needs enough checks before it can win, and
+// the default only gives way to a clearly better one, so the choice does not flip back and forth.
+const MIN_CAM_CHECKS = 30, SWITCH_MARGIN = 0.02;
+export function rankModels(rows, fallback = DEFAULT_MODEL) {
+  const by = new Map();
+  for (const r of rows) {
+    if (!r.model) continue;
+    if (!by.has(r.model)) by.set(r.model, { model: r.model });
+    by.get(r.model)[r.kind] = r;
+  }
+  const out = [...by.values()].map((m) => {
+    const parts = [];
+    if (m.in_cloud?.n >= 10 && m.in_cloud.hit_rate != null) parts.push([0.5, m.in_cloud.hit_rate]);
+    if (m.sky_cover?.n >= 10) parts.push([0.3, 1 - Math.min(1, m.sky_cover.mae)]);
+    if (m.cloud_base?.n >= 5) parts.push([0.2, 1 - Math.min(1, m.cloud_base.mae)]);
+    const wsum = parts.reduce((a, [w]) => a + w, 0);
+    const camChecks = (m.in_cloud?.n || 0) + (m.sky_cover?.n || 0);
+    return {
+      model: m.model,
+      score: wsum ? +(parts.reduce((a, [w, v]) => a + w * v, 0) / wsum).toFixed(3) : null,
+      checks: camChecks + (m.cloud_base?.n || 0),
+      cam_checks: camChecks,
+      hit_rate: m.in_cloud?.hit_rate ?? null,
+      sky_mae: m.sky_cover?.mae ?? null,
+      base_mae_km: m.cloud_base?.mae ?? null,
+      eligible: !!wsum && camChecks >= MIN_CAM_CHECKS,
+    };
+  }).sort((a, b) => (b.eligible - a.eligible) || ((b.score ?? -1) - (a.score ?? -1)));
+  const top = out.find((m) => m.eligible);
+  const base = out.find((m) => m.model === fallback && m.eligible);
+  const best = !top ? fallback : base && top.score - base.score < SWITCH_MARGIN ? fallback : top.model;
+  return { best, models: out };
+}
+export async function modelSkill() {
+  const { rows } = await db().query(
+    `select model, kind, count(*) n, avg(abs(observed - forecast)) mae,
+            avg(case when kind = 'in_cloud' then ((observed > 0.5) = (forecast > 0.45))::int end) hit_rate
+       from verification where at > now() - interval '7 days' and model is not null group by model, kind`);
+  return rankModels(rows.filter((r) => MODELS[r.model]).map((r) => ({ model: r.model, kind: r.kind, n: +r.n, mae: +(+r.mae).toFixed(3), hit_rate: r.hit_rate == null ? null : +(+r.hit_rate).toFixed(3) })));
+}
+let bestCache = { at: 0, model: null };
+export async function bestModel() {
+  if (Date.now() - bestCache.at > 10 * 60000) {
+    try { bestCache = { at: Date.now(), model: (await modelSkill()).best }; } catch { bestCache = { at: Date.now(), model: DEFAULT_MODEL }; }
+  }
+  return bestCache.model || DEFAULT_MODEL;
+}
+
+export async function refreshForecast(model = DEFAULT_MODEL, { force = false, maxAgeMin = null } = {}) {
   await ensureSchema();
   const cur = await latestForecast(model);
   const ageMin = cur ? (Date.now() - cur.generated) / 60000 : Infinity;
-  const maxAge = model === DEFAULT_MODEL ? REFRESH_MIN.default : REFRESH_MIN.other;
+  const maxAge = maxAgeMin ?? (model === await bestModel() ? REFRESH_MIN.default : REFRESH_MIN.other);
   const stillCovers = cur && cur.times[cur.times.length - 1] > Date.now() + 6 * 3600000;
   if (!force && ageMin < maxAge && stillCovers) return { data: cur, status: 'skipped', detail: `stored run is ${Math.round(ageMin)} min old (refreshed every ${maxAge} min)` };
   const usage = await openMeteoUsage();
@@ -111,14 +162,68 @@ async function pool(items, n, fn) {
   await Promise.all(Array.from({ length: n }, async () => { while (i < items.length) { const it = items[i++]; await fn(it); } }));
 }
 
-export async function runPipeline({ trigger = 'manual', model = DEFAULT_MODEL, forceForecast = false } = {}) {
+// Compare one forecast run with what the cameras and airports report right now.
+function checkModel(d, hi, { cams, camObs, metars, terrain, tgrid, now }) {
+  const built = buildVolume(d, hi, tgrid, {});
+  const vol = built.data;
+  const evidence = [], camOut = {}, rows = [], metarOut = [];
+  let agree = 0, compared = 0;
+  for (const cam of cams) {
+    const o = camObs[cam.id];
+    if (!o || o.in_cloud == null) continue;
+    const mIn = modelInCloud(cam, vol, terrain.heightAt), mSky = modelSkyCover(cam, vol, terrain.heightAt);
+    const entry = { ...o, model_in_cloud: +mIn.toFixed(2), model_sky: mSky == null ? null : +mSky.toFixed(2) };
+    const elev = cam.elevation_m / 1000, w = lonLatToWorld(cam.lon, cam.lat), deck = deckAt(vol, w.x, w.z, 0.2);
+    // in-cloud check: the strongest evidence a camera can give
+    const modelSaysIn = mIn > 0.45;
+    entry.agrees = o.in_cloud === modelSaysIn;
+    compared++; if (entry.agrees) agree++;
+    rows.push(['in_cloud', cam.id, o.in_cloud ? 1 : 0, mIn]);
+    if (elev < 0.4) { /* sea-level fog is rare here; low cameras are not used for deck height */ } else if (o.in_cloud && !modelSaysIn && deck) {
+      const diff = elev < deck.base ? elev - deck.base : elev > deck.top ? elev - deck.top : 0;
+      if (diff) evidence.push({ source: cam.id, kind: 'camera in cloud', shift_km: +diff.toFixed(2), weight: 1 });
+    } else if (!o.in_cloud && modelSaysIn && deck) {
+      const up = elev - deck.base + 0.05, down = -(deck.top - elev + 0.05);
+      evidence.push({ source: cam.id, kind: 'camera in clear air', shift_km: +(up < -down ? up : down).toFixed(2), weight: 1 });
+    }
+    if (o.status === 'ok' && mSky != null) rows.push(['sky_cover', cam.id, o.cloud_fraction, mSky]);
+    camOut[cam.id] = entry;
+  }
+  for (const m of metars) {
+    const st = METAR_STATIONS.find((s) => s.icao === m.icao);
+    if (!st || now - Date.parse(m.time) > 90 * 60000) continue;
+    const ob = metarBase(m), mb = modelCloudBase(st.lon, st.lat, vol);
+    metarOut.push({ icao: m.icao, name: st.name, time: m.time, raw: m.raw, base_km: ob ? +ob.km.toFixed(2) : null, cover: ob?.cover || null, model_base_km: mb == null ? null : +mb.toFixed(2) });
+    if (ob && mb != null) {
+      rows.push(['cloud_base', m.icao, ob.km, mb]);
+      evidence.push({ source: m.icao, kind: `airport report ${ob.cover}`, shift_km: +(ob.km - mb).toFixed(2), weight: ob.strong ? 2 : 0.5 });
+    }
+  }
+  return { built, evidence, camOut, rows, metarOut, agree, compared };
+}
+
+export async function runPipeline({ trigger = 'manual', model = null, forceForecast = false } = {}) {
   await ensureSchema();
+  model ||= await bestModel(); // the model people are shown gets the fast refresh cadence
   const stages = [], started = new Date();
   const run = await db().query('insert into pipeline_runs (trigger) values ($1) returning id', [trigger]);
   const runId = run.rows[0].id;
 
   // 1. forecast
   const fc = await stage(stages, 'forecast', () => refreshForecast(model, { force: forceForecast }));
+
+  // 1b. the other models, slowly and only with quota to spare, so they can be checked too
+  await stage(stages, 'models', async () => {
+    const notes = [];
+    for (const m of Object.keys(MODELS)) {
+      if (m === model) continue;
+      const u = await openMeteoUsage();
+      if (u.blocked || u.used.day + u.typical > BUDGET.day * 0.7) { notes.push(`${m}: saving quota`); continue; }
+      const r = await refreshForecast(m, { maxAgeMin: REFRESH_MIN.background });
+      notes.push(`${m}: ${r.status === 'skipped' ? 'stored run fresh' : r.status}`);
+    }
+    return { detail: notes.join(' · ') };
+  });
 
   // 2. airport reports
   const metars = (await stage(stages, 'metar', async () => {
@@ -152,54 +257,31 @@ export async function runPipeline({ trigger = 'manual', model = DEFAULT_MODEL, f
     return { status: failed > fetched ? 'warn' : 'ok', detail: `${fetched} frames analysed, ${inCloud} cameras inside cloud, ${failed} failed, ${calib.size} calibrated` };
   });
 
-  // 4. forecast vs observations
+  // 4. forecast vs observations, for every model with a stored run that covers the present
   let analysis = null;
   await stage(stages, 'verify', async () => {
-    if (!fc?.data) throw new Error('no forecast to verify');
-    const d = fc.data, now = Date.now();
-    const hi = Math.round((now - d.times[0]) / 3600000);
-    if (hi < 0 || hi >= d.times.length) throw new Error('forecast does not cover the present');
+    const now = Date.now();
+    const runs = [];
+    for (const m of Object.keys(MODELS)) {
+      const d = m === model && fc?.data ? fc.data : await latestForecast(m);
+      if (!d) continue;
+      const hi = Math.round((now - d.times[0]) / 3600000);
+      if (hi < 0 || hi >= d.times.length || now - d.generated > 18 * 3600000) continue;
+      runs.push({ m, d, hi });
+    }
+    if (!runs.length) throw new Error('no stored forecast covers the present');
     const terrain = await loadTerrainServer();
     const tgrid = terrainGrid(terrain.heightAt);
-    const built = buildVolume(d, hi, tgrid, {});
-    const vol = built.data, at = new Date(now).toISOString();
-    const evidence = [], camOut = {}, rows = [];
-    let agree = 0, compared = 0;
-    for (const cam of cams) {
-      const o = camObs[cam.id];
-      if (!o || o.in_cloud == null) continue;
-      const mIn = modelInCloud(cam, vol, terrain.heightAt), mSky = modelSkyCover(cam, vol, terrain.heightAt);
-      const entry = { ...o, model_in_cloud: +mIn.toFixed(2), model_sky: mSky == null ? null : +mSky.toFixed(2) };
-      const elev = cam.elevation_m / 1000, w = lonLatToWorld(cam.lon, cam.lat), deck = deckAt(vol, w.x, w.z, 0.2);
-      // in-cloud check: the strongest evidence a camera can give
-      const modelSaysIn = mIn > 0.45;
-      entry.agrees = o.in_cloud === modelSaysIn;
-      compared++; if (entry.agrees) agree++;
-      rows.push(['in_cloud', cam.id, o.in_cloud ? 1 : 0, mIn]);
-      if (elev < 0.4) { /* sea-level fog is rare here; low cameras are not used for deck height */ } else if (o.in_cloud && !modelSaysIn && deck) {
-        const diff = elev < deck.base ? elev - deck.base : elev > deck.top ? elev - deck.top : 0;
-        if (diff) evidence.push({ source: cam.id, kind: 'camera in cloud', shift_km: +diff.toFixed(2), weight: 1 });
-      } else if (!o.in_cloud && modelSaysIn && deck) {
-        const up = elev - deck.base + 0.05, down = -(deck.top - elev + 0.05);
-        evidence.push({ source: cam.id, kind: 'camera in clear air', shift_km: +(up < -down ? up : down).toFixed(2), weight: 1 });
-      }
-      if (o.status === 'ok' && mSky != null) rows.push(['sky_cover', cam.id, o.cloud_fraction, mSky]);
-      camOut[cam.id] = entry;
-    }
-    const metarOut = [];
-    for (const m of metars) {
-      const st = METAR_STATIONS.find((s) => s.icao === m.icao);
-      if (!st || now - Date.parse(m.time) > 90 * 60000) continue;
-      const ob = metarBase(m), mb = modelCloudBase(st.lon, st.lat, vol);
-      metarOut.push({ icao: m.icao, name: st.name, time: m.time, raw: m.raw, base_km: ob ? +ob.km.toFixed(2) : null, cover: ob?.cover || null, model_base_km: mb == null ? null : +mb.toFixed(2) });
-      if (ob && mb != null) {
-        rows.push(['cloud_base', m.icao, ob.km, mb]);
-        evidence.push({ source: m.icao, kind: `airport report ${ob.cover}`, shift_km: +(ob.km - mb).toFixed(2), weight: ob.strong ? 2 : 0.5 });
+    const at = new Date(now).toISOString();
+    const results = runs.map((r) => ({ ...r, ...checkModel(r.d, r.hi, { cams, camObs, metars, terrain, tgrid, now }) }));
+    for (const r of results) {
+      for (const [kind, station, observed, forecast] of r.rows) {
+        await db().query(`insert into verification (at, kind, station, observed, forecast, model) values ($1, $2, $3, $4, $5, $6) on conflict do nothing`, [at, kind, station, observed, forecast, r.d.model]);
       }
     }
-    for (const [kind, station, observed, forecast] of rows) {
-      await db().query(`insert into verification (at, kind, station, observed, forecast, model) values ($1, $2, $3, $4, $5, $6) on conflict do nothing`, [at, kind, station, observed, forecast, d.model]);
-    }
+    const ranking = await modelSkill();
+    const main = results.find((r) => r.m === ranking.best) || results.find((r) => r.m === model) || results[0];
+    const { evidence, camOut, metarOut, agree, compared, built } = main;
     // One height correction for the low deck: weighted median of what each instrument implies.
     const w = evidence.flatMap((e) => Array(Math.round(e.weight * 2)).fill(e.shift_km));
     const raw = w.length ? median(w) : 0;
@@ -208,16 +290,16 @@ export async function runPipeline({ trigger = 'manual', model = DEFAULT_MODEL, f
     const skill = (await db().query(
       `select kind, count(*) n, avg(abs(observed - forecast)) mae, avg(observed - forecast) bias,
               avg(case when kind = 'in_cloud' then ((observed > 0.5) = (forecast > 0.45))::int end) hit_rate
-         from verification where at > now() - interval '7 days' group by kind`)).rows
+         from verification where at > now() - interval '7 days' and model = $1 group by kind`, [main.d.model])).rows
       .map((r) => ({ kind: r.kind, n: +r.n, mae: +(+r.mae).toFixed(2), bias: +(+r.bias).toFixed(2), hit_rate: r.hit_rate == null ? null : +(+r.hit_rate).toFixed(2) }));
     analysis = {
-      at, model: d.model, forecast_run: d.run_id, flow: built.diag,
+      at, model: main.d.model, forecast_run: main.d.run_id, flow: built.diag,
       cams: camOut, metar: metarOut,
       cloud_base: { shift_km: +shift.toFixed(2), evidence, lowest_camera_in_cloud_m: inCams.length ? Math.min(...inCams) : null, highest_camera_in_clear_m: clearCams.length ? Math.max(...clearCams) : null },
-      skill,
+      skill, models: ranking.models, best_model: ranking.best,
     };
-    const tag = compared ? `${agree}/${compared} cameras agree with the forecast on in-cloud` : 'no camera evidence';
-    return { status: compared && agree / compared < 0.6 ? 'warn' : 'ok', detail: `${tag}; deck height correction ${shift >= 0 ? '+' : ''}${Math.round(shift * 1000)} m from ${evidence.length} clues` };
+    const tag = compared ? `${agree}/${compared} cameras agree with ${main.m} on in-cloud` : 'no camera evidence';
+    return { status: compared && agree / compared < 0.6 ? 'warn' : 'ok', detail: `${tag}; deck height correction ${shift >= 0 ? '+' : ''}${Math.round(shift * 1000)} m from ${evidence.length} clues; ${results.length} models checked` };
   });
 
   await stage(stages, 'prune', async () => { await prune(); return { detail: 'old rows removed' }; });
@@ -234,5 +316,6 @@ export async function latestState() {
   const running = (await db().query(`select count(*) n from pipeline_runs where finished_at is null and started_at > now() - interval '3 minutes'`)).rows[0].n > 0;
   const counts = (await db().query(`select (select count(*) from forecast_runs) forecasts, (select count(*) from observations) observations, (select count(*) from verification) verifications`)).rows[0];
   const usage = await openMeteoUsage();
-  return { last, analysis: withAnalysis?.analysis || null, analysis_at: withAnalysis?.started_at || null, history, running, counts, usage };
+  const ranking = await modelSkill();
+  return { last, analysis: withAnalysis?.analysis || null, analysis_at: withAnalysis?.started_at || null, history, running, counts, usage, models: ranking.models, best_model: ranking.best };
 }

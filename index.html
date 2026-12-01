@@ -22,7 +22,7 @@
 <header id="top">
   <div class="brand">
     <h1>Madeira</h1>
-    <p id="status">Loading…</p>
+    <p class="statusline"><span id="status">Loading…</span><button id="infoBtn" class="info" title="About this forecast" aria-label="About this forecast" aria-expanded="false" aria-controls="info"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="8" cy="8" r="7.1" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="8" cy="4.9" r="0.95" fill="currentColor"/><path d="M8 7.2v4.3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></p>
   </div>
   <div class="actions">
     <button id="pipeBtn" class="round" title="Data pipeline" aria-label="Data pipeline"><span id="pipeDot" class="dot"></span></button>
@@ -33,6 +33,8 @@
 </header>
 
 <div id="banner" hidden></div>
+
+<section id="info" class="glass" hidden aria-label="About this forecast"></section>
 
 <section id="layers" class="glass" hidden>
   <label class="sw"><span>Clouds</span><input type="checkbox" id="lClouds" checked><i></i></label>
@@ -45,7 +47,6 @@
   <hr>
   <label class="sw"><span>Terrain effect</span><input type="checkbox" id="lOro" checked><i></i></label>
   <label class="sw"><span>Use observations</span><input type="checkbox" id="lObs" checked><i></i></label>
-  <div class="rowline"><span>Model</span><select id="model"></select></div>
   <button id="reload" class="text">Refresh forecast</button>
 </section>
 
