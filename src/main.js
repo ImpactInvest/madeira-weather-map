@@ -3,7 +3,7 @@ import {
 } from './config.js';
 import { THREE, loadTerrain, createScene } from './scene.js';
 import { loadForecast, validate } from './weather.js';
-import { buildVolume, terrainGrid, sampleVolume, lowLevelWind, steeringWinds, deckAt } from './cloudfield.js';
+import { buildVolume, terrainGrid, sampleVolume, lowLevelWind, steeringWinds, deckAt, levelHeightKm } from './cloudfield.js';
 import { sunPosition, sunVector, sunEvents } from './sun.js';
 import { scoreSpot, hourIndex } from './sunset.js';
 import * as pipe from './pipeline.js';
@@ -121,10 +121,19 @@ function shiftFor(i) {
   const dtH = Math.abs(S.data.times[i] - Date.parse(a.at)) / 3600000;
   return a.cloud_base.shift_km * Math.max(0, 1 - dtH / 4);
 }
+// What the webcams saw (cloud map from the server): full weight at the time of the frames,
+// fading to nothing three hours either side.
+function obsFor(i) {
+  const cm = S.state?.analysis?.cloudmap;
+  if (!cm?.cells?.length || !$('lObs').checked || S.data.model === 'demo') return null;
+  const dtH = Math.abs(S.data.times[i] - Date.parse(cm.at)) / 3600000;
+  const weight = Math.max(0, 1 - dtH / 3);
+  return weight > 0 ? { cells: cm.cells, weight } : null;
+}
 function volumeAt(i) {
   let v = S.volumes.get(i);
   if (!v) {
-    const r = buildVolume(S.data, i, S.tgrid, { orographic: S.orographic && S.windOk, baseShiftKm: shiftFor(i) });
+    const r = buildVolume(S.data, i, S.tgrid, { orographic: S.orographic && S.windOk, baseShiftKm: shiftFor(i), obs: obsFor(i) });
     v = r.data; S.volumes.set(i, v); S.lastBuild = r;
     if (S.volumes.size > 64) S.volumes.delete(S.volumes.keys().next().value);
   }
@@ -321,23 +330,60 @@ function flyTo(lon, lat, dist) {
 let camGroup = null;
 function buildCams() {
   camGroup = new THREE.Group();
+  for (const c of S.cams) addLabel('cam', c, `<span class="b"></span><span class="n">${esc(c.name)}</span>`, () => selectCam(c));
+  camGroup.visible = false;
+  S.view.overlay.add(camGroup);
+  buildCones();
+}
+// Pose a camera is drawn with: the one fitted from its skyline when there is one, else the registry's.
+function camPose(c) {
+  const f = S.state?.cameras?.[c.id];
+  if (f?.status === 'ok' && f.pose) return { bearing: f.pose.bearing, hfov: f.pose.hfov, fitted: true, confidence: f.confidence };
+  if (c.bearing_deg == null) return null;
+  return { bearing: c.bearing_deg, hfov: c.fov_deg || 60, fitted: false, confidence: c.bearing_confidence };
+}
+function buildCones() {
+  if (!camGroup) return;
+  for (const m of [...camGroup.children]) { camGroup.remove(m); m.geometry.dispose(); m.material.dispose(); }
   for (const c of S.cams) {
-    addLabel('cam', c, `<span class="b"></span><span class="n">${esc(c.name)}</span>`, () => selectCam(c));
-    if (c.bearing_deg == null) continue;
+    const p = camPose(c);
+    if (!p) continue;
     const w = lonLatToWorld(c.lon, c.lat), y = Math.max(S.terrain.heightAt(w.x, w.z), c.elevation_m / 1000) * VEX + 0.12;
-    const fov = ((c.fov_deg || 60) * Math.PI) / 180, b = (c.bearing_deg * Math.PI) / 180, R = 3, n = 10;
+    const fov = (p.hfov * Math.PI) / 180, b = (p.bearing * Math.PI) / 180, R = p.fitted ? 4 : 3, n = 10;
     const pts = [w.x, y, w.z];
     for (let i = 0; i <= n; i++) { const a = b - fov / 2 + (fov * i) / n; pts.push(w.x + Math.sin(a) * R, y, w.z - Math.cos(a) * R); }
     const idx = [];
     for (let i = 1; i <= n; i++) idx.push(0, i, i + 1);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.setIndex(idx);
-    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffd257, transparent: true, opacity: c.bearing_confidence === 'low' ? 0.1 : 0.24, side: THREE.DoubleSide, depthTest: false }));
+    // fitted from the landscape: brighter; registry guesses: faint
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: p.fitted ? 0xffd257 : 0xffe6a8, transparent: true, opacity: p.fitted ? 0.3 : p.confidence === 'low' ? 0.08 : 0.16, side: THREE.DoubleSide, depthTest: false }));
     m.renderOrder = 20; m.userData.cam = c;
     camGroup.add(m);
   }
-  camGroup.visible = false;
-  S.view.overlay.add(camGroup);
+}
+// Webcam sightings: cells where oriented cameras saw cloud (white) or clear air (faint blue).
+let seenPts = null;
+function buildSightings() {
+  if (seenPts) { S.view.overlay.remove(seenPts); seenPts.geometry.dispose(); seenPts.material.dispose(); seenPts = null; }
+  const cm = S.state?.analysis?.cloudmap;
+  if (!cm?.cells?.length) return;
+  const pos = [], col = [];
+  for (const [ix, iz, k, l10] of cm.cells) {
+    const l = l10 / 10;
+    if (l < 0 && l > -1.5) continue; // only well-established clear air, or the map turns blue
+    const x = -HALF_X + ((ix + 0.5) / VOL.nx) * 2 * HALF_X, z = -HALF_Z + ((iz + 0.5) / VOL.nz) * 2 * HALF_Z;
+    pos.push(x, levelHeightKm(k) * VEX, z);
+    const a = Math.min(1, Math.abs(l) / 3);
+    if (l > 0) col.push(0.55 + 0.45 * a, 0.55 + 0.45 * a, 0.6 + 0.4 * a); else col.push(0.25, 0.55 * a + 0.2, 0.85 * a + 0.15);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  seenPts = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.9, vertexColors: true, transparent: true, opacity: 0.85, depthWrite: false }));
+  seenPts.renderOrder = 21;
+  seenPts.visible = $('lSeen').checked;
+  S.view.overlay.add(seenPts);
 }
 function embedHtml(c, big) {
   if (c.embed?.type === 'youtube') {
@@ -349,6 +395,13 @@ function embedHtml(c, big) {
   return '<img alt="">';
 }
 function camEvidence(c) { return S.state?.analysis?.cams?.[c.id] || null; }
+function facingText(c) {
+  const p = camPose(c), f = S.state?.cameras?.[c.id];
+  if (p?.fitted) return `Facing <b>${Math.round(p.bearing)}°</b>, ${Math.round(p.hfov)}° wide · measured from its skyline`;
+  if (f?.status === 'moved') return 'Camera has moved since it was oriented · not used for the cloud map';
+  if (p) return `Facing ${Math.round(p.bearing)}° (${p.confidence === 'low' ? 'rough estimate' : 'from the listing'})`;
+  return 'Direction unknown';
+}
 function selectCam(c) {
   S.selCam = c;
   for (const L of S.labels) if (L.kind === 'cam') L.el.classList.toggle('sel', L.ref === c);
@@ -367,7 +420,7 @@ function selectCam(c) {
   $('camCard').hidden = false;
   $('camCard').innerHTML = `<div class="head"><span class="title">${esc(c.name)}</span><button class="x" id="camClose" aria-label="Close">×</button></div>${embedHtml(c, true)}
     <div class="meta">${parts.length ? parts.join(' · ') : 'No analysed frame yet (night, or the pipeline has not run).'}</div>
-    <div class="meta">${c.bearing_deg != null ? `Facing ${Math.round(c.bearing_deg)}°${c.bearing_confidence === 'low' ? ' (rough estimate)' : ''}` : 'Direction unknown'} · ${Math.round(c.elevation_m)} m · <a href="${esc(c.page_url)}" target="_blank" rel="noopener">${esc(c.source)}</a></div>`;
+    <div class="meta">${facingText(c)} · ${Math.round(c.elevation_m)} m · <a href="${esc(c.page_url)}" target="_blank" rel="noopener">${esc(c.source)}</a></div>`;
   $('camClose').onclick = () => selectCam(null);
   flyTo(c.lon, c.lat, 12);
 }
@@ -376,9 +429,9 @@ function buildFeeds() {
   $('feedGrid').querySelectorAll('.feed').forEach((el) => { el.onclick = () => selectCam(S.cams.find((c) => c.id === el.dataset.id)); });
 }
 // ---------- server pipeline state: what ran, what the cameras and airports saw
-const STAGE_NODE = { forecast: 'src_openmeteo', metar: 'src_metar', webcams: 'src_cams', verify: 'verify' };
+const STAGE_NODE = { forecast: 'src_openmeteo', metar: 'src_metar', webcams: 'src_cams', verify: 'verify', orient: 'campose', cloudmap: 'cloudmap' };
 async function loadState(allowTrigger = true) {
-  if (params.has('demo')) { ['src_openmeteo', 'src_metar', 'src_cams', 'verify', 'db', 'obsfix'].forEach((n) => pipe.report(n, 'skipped', 'demo mode')); return; }
+  if (params.has('demo')) { ['src_openmeteo', 'src_metar', 'src_cams', 'verify', 'db', 'obsfix', 'campose', 'cloudmap'].forEach((n) => pipe.report(n, 'skipped', 'demo mode')); return; }
   let st;
   try {
     const r = await fetch('/api/state');
@@ -386,7 +439,7 @@ async function loadState(allowTrigger = true) {
     if (!r.ok) throw new Error(st.error || `HTTP ${r.status}`);
   } catch (e) {
     pipe.report('db', 'fail', `server pipeline unreachable: ${e.message}`);
-    ['src_metar', 'src_cams', 'verify'].forEach((n) => pipe.report(n, 'idle'));
+    ['src_metar', 'src_cams', 'verify', 'campose', 'cloudmap'].forEach((n) => pipe.report(n, 'idle'));
     pipe.report('obsfix', 'skipped', 'no observations');
     return;
   }
@@ -429,6 +482,7 @@ async function loadState(allowTrigger = true) {
   }
 }
 function refreshAfterState() {
+  buildCones(); buildSightings();
   S.volumes.clear(); S.pair = [-1, -1];
   if (S.data) { setTime(S.t); computeScores(); renderSunset(); updateStatus(); warmVolumes(); }
   if (S.selCam) selectCam(S.selCam);
@@ -497,6 +551,7 @@ async function init() {
   } catch { pipe.report('camlayer', 'fail', 'webcam registry missing'); }
   await loadState().catch(console.error);
   await loadData();
+  buildCones(); buildSightings();
 
   $('lClouds').onchange = (e) => { S.view.cloudMat.uniforms.uClouds.value = e.target.checked ? 1 : 0; };
   $('lHigh').onchange = (e) => { S.view.cloudMat.uniforms.uHigh.value = e.target.checked ? 1 : 0; };
@@ -508,6 +563,7 @@ async function init() {
   $('lFeeds').onchange = (e) => { $('feeds').hidden = !e.target.checked; document.body.classList.toggle('feeds-open', e.target.checked); };
   $('feedsClose').onclick = () => { $('lFeeds').checked = false; $('feeds').hidden = true; document.body.classList.remove('feeds-open'); };
   $('lObs').onchange = () => { loadState(false).then(refreshAfterState); };
+  $('lSeen').onchange = (e) => { if (seenPts) seenPts.visible = e.target.checked; };
   $('reload').onclick = () => loadData().then(() => loadState()).then(refreshAfterState).catch(console.error);
   setInterval(() => {
     if (S.playing) return;

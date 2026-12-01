@@ -55,6 +55,22 @@ const SCHEMA = [
   // one verification row per model, so models can be compared on the same observations
   `alter table verification drop constraint if exists verification_kind_station_at_key`,
   `create unique index if not exists verification_per_model on verification (kind, station, at, coalesce(model, ''))`,
+  // webcam orientation from the landscape: skyline points per frame (derived numbers only) and the fitted pose
+  `create table if not exists camera_skyline (
+     id bigserial primary key,
+     cam_id text not null,
+     at timestamptz not null,
+     aspect real not null,
+     pts jsonb not null)`,
+  `create index if not exists camera_skyline_cam on camera_skyline (cam_id, at desc)`,
+  `create table if not exists camera_pose (
+     cam_id text primary key,
+     pose jsonb,
+     fit jsonb,
+     status text not null,           -- 'ok' | 'moved' | 'failed'
+     ref jsonb,                      -- per-bin texture on clear days
+     updated_at timestamptz not null default now(),
+     checked_at timestamptz)`,
   `create table if not exists pipeline_runs (
      id bigserial primary key,
      started_at timestamptz not null default now(),

@@ -201,7 +201,8 @@ export function terrainGrid(heightAt) {
 // Two channels per voxel (Uint8, 0..255): [background cloud that travels with the wind,
 // final cloud including the stationary terrain-forced part].
 // Layout: index = 2 * (x + k * nx + z * nx * nv)  (x east, k vertical level, z south).
-// opts: { orographic: bool, baseShiftKm: number (observed minus model cloud base) }
+// opts: { orographic: bool, baseShiftKm: number (observed minus model cloud base),
+//         obs: { cells: [[ix, iz, k, logOdds*10]], weight: 0..1 } (webcam cloud map, see cloudmap.js) }
 export function buildVolume(data, i, terrain, opts = {}) {
   const { nx, nv, nz } = VOL;
   const orographic = opts.orographic !== false;
@@ -284,10 +285,28 @@ export function buildVolume(data, i, terrain, opts = {}) {
       }
     }
   }
+  if (opts.obs?.cells?.length && opts.obs.weight > 0) applyObservations(out, opts.obs, terrain);
   return {
     data: out, usedRH, columns: np,
     diag: { U, N, Fr, Hc, peak, inversionKm: ziMean, inversionColumns: ziN, lclKm: lclN ? lclSum / lclN : null },
   };
+}
+
+// Nudge the final cloud channel towards what the webcams saw. Each cell carries log-odds from the
+// cloud map; the nudge grows with how sure that evidence is and with opts.obs.weight (which the
+// caller fades with time since the observation). Only the final channel changes: the correction
+// stays where it was observed instead of drifting with the forecast wind, and fades out instead.
+function applyObservations(out, obs, terrain) {
+  const { nx, nv } = VOL;
+  for (const [ix, iz, k, l10] of obs.cells) {
+    if (ix < 0 || iz < 0 || ix >= nx || iz >= VOL.nz || k < 0 || k >= nv) continue;
+    if (HK[k] < terrain.hgt[iz * nx + ix]) continue;
+    const l = l10 / 10, p = 1 / (1 + Math.exp(-l));
+    const a = Math.min(1, Math.abs(l) / 3) * 0.85 * obs.weight;
+    const o = 2 * (ix + k * nx + iz * nx * nv) + 1;
+    const cf = out[o] / 255;
+    out[o] = Math.round((cf + a * (p - cf)) * 255);
+  }
 }
 
 // Final cloud fraction 0..1 at a world position (km) and height (km).

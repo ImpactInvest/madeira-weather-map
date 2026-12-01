@@ -6,6 +6,8 @@ import { readFile } from 'node:fs/promises';
 import { db, ensureSchema, prune } from './db.js';
 import { fetchMetars, fetchCamFrame, METAR_STATIONS } from './sources.js';
 import { analyseImage } from './skycam.js';
+import { decodeFrame, analyseFrame } from './skyline.js';
+import { orientCameras, mapClouds, loadPoses, poseSummary } from './webcamgeo.js';
 import { loadTerrainServer } from './terrain.js';
 import { fetchLive } from '../src/openmeteo.js';
 import { DEFAULT_MODEL, MODELS } from '../src/config.js';
@@ -236,7 +238,7 @@ export async function runPipeline({ trigger = 'manual', model = null, forceForec
 
   // 3. webcam frames
   const cams = await loadCams();
-  const camObs = {};
+  const camObs = {}, frames = {}; // frames: derived geometry per camera, for orientation and the cloud map
   await stage(stages, 'webcams', async () => {
     const calib = await calibration();
     const now = Date.now();
@@ -249,6 +251,11 @@ export async function runPipeline({ trigger = 'manual', model = null, forceForec
         const r = await analyseImage(buf, { nbrThreshold: calib.get(cam.id), noSky: cam.no_sky === true });
         r.time = new Date(now).toISOString();
         camObs[cam.id] = r; fetched++;
+        if (r.status === 'ok' || r.status === 'in cloud') {
+          const img = await decodeFrame(buf);
+          const a = analyseFrame(img, { nbrThreshold: calib.get(cam.id) });
+          frames[cam.id] = { skyline: a.skyline, aspect: +(img.w / img.h).toFixed(4), feat: a, inCloud: r.in_cloud === true };
+        }
         await db().query(`insert into observations (kind, station, observed_at, data) values ('webcam', $1, $2, $3) on conflict do nothing`, [cam.id, r.time, JSON.stringify(r)]);
       } catch (e) { failed++; camObs[cam.id] = { status: `fetch failed: ${String(e.message).slice(0, 60)}`, time: new Date(now).toISOString() }; }
     });
@@ -257,8 +264,18 @@ export async function runPipeline({ trigger = 'manual', model = null, forceForec
     return { status: failed > fetched ? 'warn' : 'ok', detail: `${fetched} frames analysed, ${inCloud} cameras inside cloud, ${failed} failed, ${calib.size} calibrated` };
   });
 
+  // 3b. which way is each camera looking? (from the skyline against the terrain model)
+  let terrainSrv = null, poses = null;
+  await stage(stages, 'orient', async () => {
+    if (!Object.keys(frames).length) return { status: 'skipped', detail: 'no frames this run' };
+    terrainSrv = await loadTerrainServer();
+    const r = await orientCameras(cams, frames, terrainSrv);
+    poses = r.poses;
+    return r;
+  });
+
   // 4. forecast vs observations, for every model with a stored run that covers the present
-  let analysis = null;
+  let analysis = null, mainBuilt = null;
   await stage(stages, 'verify', async () => {
     const now = Date.now();
     const runs = [];
@@ -282,6 +299,7 @@ export async function runPipeline({ trigger = 'manual', model = null, forceForec
     const ranking = await modelSkill();
     const main = results.find((r) => r.m === ranking.best) || results.find((r) => r.m === model) || results[0];
     const { evidence, camOut, metarOut, agree, compared, built } = main;
+    mainBuilt = built;
     // One height correction for the low deck: weighted median of what each instrument implies.
     const w = evidence.flatMap((e) => Array(Math.round(e.weight * 2)).fill(e.shift_km));
     const raw = w.length ? median(w) : 0;
@@ -302,6 +320,14 @@ export async function runPipeline({ trigger = 'manual', model = null, forceForec
     return { status: compared && agree / compared < 0.6 ? 'warn' : 'ok', detail: `${tag}; deck height correction ${shift >= 0 ? '+' : ''}${Math.round(shift * 1000)} m from ${evidence.length} clues; ${results.length} models checked` };
   });
 
+  // 5. where the cameras see cloud, in 3D (the forecast only breaks ties along a line of sight)
+  await stage(stages, 'cloudmap', async () => {
+    if (!poses || !mainBuilt) return { status: 'skipped', detail: !poses ? 'no camera orientation this run' : 'no forecast to use as a prior' };
+    const r = await mapClouds(cams, frames, poses, terrainSrv, mainBuilt.data);
+    if (analysis && r.cloudmap) analysis.cloudmap = r.cloudmap;
+    return r;
+  });
+
   await stage(stages, 'prune', async () => { await prune(); return { detail: 'old rows removed' }; });
   const ok = !stages.some((s) => s.status === 'fail');
   await db().query('update pipeline_runs set finished_at = now(), ok = $1, stages = $2, analysis = $3 where id = $4', [ok, JSON.stringify(stages), analysis ? JSON.stringify(analysis) : null, runId]);
@@ -317,5 +343,7 @@ export async function latestState() {
   const counts = (await db().query(`select (select count(*) from forecast_runs) forecasts, (select count(*) from observations) observations, (select count(*) from verification) verifications`)).rows[0];
   const usage = await openMeteoUsage();
   const ranking = await modelSkill();
-  return { last, analysis: withAnalysis?.analysis || null, analysis_at: withAnalysis?.started_at || null, history, running, counts, usage, models: ranking.models, best_model: ranking.best };
+  let cameras = {};
+  try { cameras = poseSummary(await loadCams(), await loadPoses(), (await loadTerrainServer()).heightAt); } catch { /* table may not exist yet */ }
+  return { cameras, last, analysis: withAnalysis?.analysis || null, analysis_at: withAnalysis?.started_at || null, history, running, counts, usage, models: ranking.models, best_model: ranking.best };
 }

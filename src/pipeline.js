@@ -9,11 +9,13 @@ export const NODES = [
   { id: 'src_live', col: 0, row: 3, kind: 'source', label: 'Open-Meteo direct', sub: 'browser fallback' },
   { id: 'src_cache', col: 0, row: 4, kind: 'source', label: 'Browser cache', sub: 'last good forecast' },
   { id: 'src_terrain', col: 0, row: 5.25, kind: 'source', label: 'Terrain DEM', sub: 'data/heightmap.png' },
-  { id: 'src_webcams', col: 0, row: 6.5, kind: 'source', label: 'Webcam registry', sub: 'data/webcams.json' },
+  { id: 'src_webcams', col: 0, row: 6.6, kind: 'source', label: 'Webcam registry', sub: 'positions, rough headings' },
   // column 1: storage and ingest
   { id: 'db', col: 1, row: 1, kind: 'step', label: 'Database', sub: 'Neon Postgres' },
   { id: 'ingest', col: 1, row: 3.15, kind: 'step', label: 'Forecast ingest', sub: 'first source that works' },
   { id: 'validate', col: 1, row: 4.4, kind: 'step', label: 'Validation', sub: 'coverage per variable group' },
+  { id: 'campose', col: 1, row: 5.85, kind: 'step', label: 'Camera orientation', sub: 'skyline vs terrain model' },
+  { id: 'cloudmap', col: 1, row: 7.05, kind: 'model', label: 'Webcam cloud map', sub: 'where cameras see cloud' },
   // column 2: checks and models
   { id: 'sun', col: 2, row: 0, kind: 'model', label: 'Sun position', sub: 'computed locally' },
   { id: 'verify', col: 2, row: 1, kind: 'step', label: 'Forecast vs reality', sub: 'cameras + airports' },
@@ -24,14 +26,15 @@ export const NODES = [
   { id: 'sunset', col: 3, row: 0.55, kind: 'out', label: 'Sunset scores', sub: 'ray to the sun per spot' },
   { id: 'render', col: 3, row: 3.2, kind: 'out', label: '3D map', sub: 'WebGL2 volume render' },
   { id: 'windviz', col: 3, row: 4.4, kind: 'out', label: 'Wind flow', sub: 'streaks + cloud travel' },
-  { id: 'camlayer', col: 3, row: 6.5, kind: 'out', label: 'Webcam layer', sub: 'feeds + confirmation' },
+  { id: 'camlayer', col: 3, row: 5.85, kind: 'out', label: 'Webcam layer', sub: 'feeds, cones, sightings' },
 ];
 export const EDGES = [
   ['src_openmeteo', 'db'], ['src_metar', 'db'], ['src_cams', 'db'], ['db', 'verify'], ['db', 'ingest'],
   ['src_live', 'ingest'], ['src_cache', 'ingest'], ['ingest', 'validate'],
   ['validate', 'cloud3d'], ['src_terrain', 'oro'], ['oro', 'cloud3d'], ['verify', 'obsfix'], ['obsfix', 'cloud3d'],
   ['cloud3d', 'render'], ['validate', 'windviz'], ['cloud3d', 'sunset'], ['sun', 'sunset'],
-  ['src_webcams', 'camlayer'], ['verify', 'camlayer'],
+  ['src_webcams', 'campose'], ['src_cams', 'campose'], ['src_terrain', 'campose'], ['campose', 'cloudmap'],
+  ['cloudmap', 'cloud3d'], ['campose', 'camlayer'], ['verify', 'camlayer'],
 ];
 
 const state = new Map(NODES.map((n) => [n.id, { status: 'idle', detail: '', at: 0, ms: null }]));

@@ -57,7 +57,36 @@ Each run downloads one frame from 52 of the 57 cameras (daylight only), analyses
 
 Checked by eye against nine NetMadeira and five YouTube frames on 1 Dec 2026: fog at Pico do Arieiro and Rabaçal detected, bright overcast at Eira do Serrado no longer mistaken for glare, a defocused camera correctly rejected. Partly cloudy scenes still read too cloudy before calibration.
 
-Not yet done: matching each camera's view to the terrain model so that the lowest hidden hillside gives a cloud-base height along the line of sight (the approach of the terrain-intersection and webcam-registration literature†); stereo cloud-base height needs two cameras with overlapping views.
+The geometry the line-of-sight methods need (which way each camera looks) is now measured from the landscape; see 4b.
+
+## 4b. Webcam cloud map — where the cameras see cloud, in 3D
+
+The registry lists rough headings, many marked low confidence. A cloud seen by a camera can only be placed on the map if the camera's direction, zoom and tilt are known to about a degree, so these are measured rather than assumed.
+
+**Camera geometry** (`src/camgeo.js`). From each camera's position the terrain model (Mapzen DEM, ~70 m) gives a horizon profile: for every 0.1° of azimuth, the elevation angle of the skyline and its distance, with earth curvature and standard refraction (k = 0.13). Where no land rises above it, the skyline is the sea horizon, computed analytically (dip ≈ √(2h(1−k)/R)), not the edge of the terrain data. A pinhole camera with one radial-distortion term maps every pixel to an azimuth and elevation and back; a ray marched from the camera gives the distance at which it meets terrain or sea.
+
+**Skyline and image regions** (`server/skyline.js`, 480 px wide). The sky is grown from the top of the frame through smooth pixels of sky colour (blue, or grey to white; never green or brown). Grey-white regions that touch it and are smooth inside are added as cloud; textured white things (buildings) are not. Per column, the skyline is where that region ends on a real edge, snapped to the strongest brightness step. The frame is also cut into 12 px bins with brightness, saturation, texture and sky / cloud share. Only these numbers are kept.
+
+**Orientation** (`src/campose.js`). The skyline seen is matched against the skyline the terrain predicts, in the spirit of horizon-based camera registration (Baatz et al. 2012‡):
+1. Coarse search over every bearing (1°), fields of view within ±30–40 % of the listed one, tilt and a little roll. Turning the camera only rotates azimuths, so each bearing is table lookups.
+2. The best distinct candidates are refined with Nelder–Mead on a robust (Cauchy) cost, from several starting zooms, because field of view, tilt and lens distortion all move the skyline up and down together.
+3. Confidence needs all of: relief in the view (a flat sea horizon fits every bearing and is reported as "too flat to orient"), most skyline points explained (median residual ≤ 0.35°), a clear margin over the best different bearing, tilt that stays put when the zoom is forced to other values, and no parameter pinned at its limit. Low-confidence fits are stored but never used.
+4. Columns whose skyline sits well above the terrain horizon are remembered as foreground (trees, roofs).
+
+The pipeline stores skyline points from clear frames and calibrates at most two cameras per run (about 2 s each), recalibrating every 14 days. Every frame is first checked against the stored pose: if the skyline no longer fits, the camera is marked "moved" and dropped until recalibrated. Skyline points well below the terrain horizon are summits hidden by cloud, so they are not counted as a mismatch.
+
+Tested on frames rendered from the real terrain (`test/synth.mjs`, `test/webcam.test.mjs`): bearing within 1°, field of view within 2°, tilt within 0.5°; a listed bearing that is 75° off does not trap the search; an open-sea view abstains; a camera turned by 25° is caught. In a sweep of 40 random cameras and poses, 20 fits were confident and correct, 19 abstained, and 1 medium-confidence fit had the bearing right but the field of view 7° off. None was confident and pointing the wrong way.
+
+**From pixels to 3D** (`src/cloudmap.js`). Each bin becomes a ray and one of: clear sky, visible terrain at distance D, terrain hidden by featureless grey (cloud before D), cloud in the sky (distance unknown), or no evidence (foreground, haze, within 15° of the sun, colour at sunrise / sunset). Evidence is fused on the cloud-volume grid (96 × 80 columns, ~1.2 km; levels to ~8 km) as log-odds, the occupancy-grid formulation of Elfes (1989)‡:
+1. Clear sky and visible terrain carve free space along their rays, weaker with distance (thin cloud far away goes unnoticed).
+2. Each "cloud somewhere on this ray" is shared out over the voxels that step 1 did not clear, weighted by the forecast's own cloud fraction (plus a floor, so cloud the forecast missed can still be placed). Part of the share goes "off the map" for rays that leave the domain.
+3. A few consensus rounds let each ray lean towards voxels that other cameras also put cloud in (multi-view consistency, as in space carving, Kutulakos & Seitz 2000‡). Where two views cross, cloud concentrates; a cloud seen by one camera stays spread along its line of sight.
+
+A camera inside cloud adds cloud at its own position. On rendered frames, two cameras put a cloud blob's strongest cell exactly in the true grid cell; one camera alone leaves it spread out; a clear frame produces no cloud cells.
+
+**Into the model.** The app nudges the final cloud channel towards the map (strength from the evidence, full at the frame time, fading to nothing three hours either side), behind "Use observations". The part of the cloud that travels with the wind is left alone, so a correction stays where it was observed. Model verification and the automatic model choice use the uncorrected forecast, so the frames are never used to grade the correction they produced. The map layer "Webcam sightings" shows the cells (white: cloud, blue: confirmed clear air); camera cones use the measured heading.
+
+**Not verified yet:** none of this has run on real frames; the camera hosts were not reachable from the development environment. Thresholds for real JPEG noise, haze and white balance will need tuning from the first live runs.
 
 ## 5. Forecast vs reality, and the height correction
 
@@ -85,6 +114,10 @@ For each viewpoint, at 35, 18 and 4 minutes before sea-level sunset, a ray is ma
 - Cloud shadows on the ground.
 
 ## References
+
+- Baatz, G., Saurer, O., Köser, K. & Pollefeys, M. (2012). Large scale visual geo-localization of images in mountainous terrain. *ECCV 2012*. ‡
+- Elfes, A. (1989). Using occupancy grids for mobile robot perception and navigation. *Computer* 22(6), 46–57. ‡
+- Kutulakos, K. N. & Seitz, S. M. (2000). A theory of shape by space carving. *IJCV* 38, 199–218. ‡
 
 - Bolton, D. (1980). The computation of equivalent potential temperature. *Mon. Wea. Rev.* 108, 1046–1053. ‡
 - Caldeira, R. & Tomé, R. Wake response to an ocean-feedback mechanism: Madeira Island case study. arXiv:1202.6362. †
