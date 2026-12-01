@@ -1,4 +1,4 @@
-# maderia-weather-map
+# madeira-weather-map
 
 A free, open-source 3D map of **Madeira** that shows where the clouds, rain and wind are now and over the next two days — so you can find the best place to watch the sunset.
 
