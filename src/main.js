@@ -51,10 +51,15 @@ $('pipeBtn').onclick = $('banner').onclick = openPipe;
 const setPopover = (id, btn, open) => { (open ? show : hide)($(id)); $(btn).setAttribute('aria-expanded', String(open)); };
 $('layersBtn').onclick = (e) => { e.stopPropagation(); setPopover('info', 'infoBtn', false); setPopover('layers', 'layersBtn', !isOpen($('layers'))); };
 $('infoBtn').onclick = (e) => { e.stopPropagation(); setPopover('layers', 'layersBtn', false); if (!isOpen($('info'))) renderInfo(); setPopover('info', 'infoBtn', !isOpen($('info'))); };
-document.addEventListener('pointerdown', (e) => {
-  if (isOpen($('layers')) && !$('layers').contains(e.target) && !$('layersBtn').contains(e.target)) setPopover('layers', 'layersBtn', false);
-  if (isOpen($('info')) && !$('info').contains(e.target) && !$('infoBtn').contains(e.target)) setPopover('info', 'infoBtn', false);
-});
+// Any touch or click outside an open popover closes it, the map included. Registered on window in
+// the capture phase, before the map's gesture handler, which keeps map touches to itself.
+let popClosedAt = -1e9;
+window.addEventListener('pointerdown', (e) => {
+  let closed = false;
+  if (isOpen($('layers')) && !$('layers').contains(e.target) && !$('layersBtn').contains(e.target)) { setPopover('layers', 'layersBtn', false); closed = true; }
+  if (isOpen($('info')) && !$('info').contains(e.target) && !$('infoBtn').contains(e.target)) { setPopover('info', 'infoBtn', false); closed = true; }
+  if (closed) popClosedAt = performance.now();
+}, { capture: true });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { // closes the top-most thing that is open
     if (isOpen($('pipeModal'))) hide($('pipeModal'));
@@ -282,6 +287,7 @@ function renderSunset() {
   });
   for (const L of S.labels) if (L.kind === 'spot') {
     const r = all.find((x) => x.spot.id === L.ref.id), b = L.el.querySelector('.b');
+    L.score = r ? r.score : -1;
     b.textContent = r ? r.score : '';
     L.el.classList.toggle('dim', !r || r.score < 10);
     b.style.setProperty('--c', r ? scoreColor(r.score) : '#8e8e93');
@@ -340,22 +346,94 @@ function addLabel(kind, ref, html, onclick) {
   $('labels').appendChild(el);
   const w = lonLatToWorld(ref.lon, ref.lat);
   const y = Math.max(S.terrain.heightAt(w.x, w.z), 0) * VEX + 0.25;
-  S.labels.push({ kind, ref, el, pos: new THREE.Vector3(w.x, y, w.z) });
+  const L = { kind, ref, el, pos: new THREE.Vector3(w.x, y, w.z) };
+  el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') L.hover = true; });
+  el.addEventListener('pointerleave', () => { L.hover = false; });
+  S.labels.push(L);
 }
 const v3 = new THREE.Vector3();
-function updateLabels() {
+// Markers glide with the map: positioned with GPU transforms at sub-pixel precision (no layout),
+// and they never pop. They fade at the screen edges, fade out behind mountains, and when two would
+// overlap the less important one steps back. All fades are eased here, per frame.
+const occluder = new THREE.Vector3();
+let labelFrame = 0;
+function occluded(L, cam) {
+  // walk the line of sight from the camera to the marker over the terrain
+  const n = 28, p = cam.position, q = L.pos;
+  for (let i = 2; i < n - 2; i++) {
+    occluder.lerpVectors(p, q, i / n);
+    if (Math.max(S.terrain.heightAt(occluder.x, occluder.z), 0) * VEX > occluder.y + 0.04) return true;
+  }
+  return false;
+}
+function updateLabels(dt = 16) {
   const cam = S.view.camera, W = window.innerWidth, H = window.innerHeight;
   const show = { spot: $('lSpots').checked, cam: $('lCams').checked };
+  const ease = 1 - Math.exp(-dt / 110); // ~0.3 s fades
+  const occludeNow = (labelFrame++ % 3) === 0;
+  const live = [];
   for (const L of S.labels) {
-    if (!show[L.kind]) { L.el.style.display = 'none'; continue; }
+    let want = show[L.kind] ? 1 : 0;
     v3.copy(L.pos).project(cam);
-    const dist = L.pos.distanceTo(cam.position);
-    if (v3.z > 1 || Math.abs(v3.x) > 1.05 || Math.abs(v3.y) > 1.05) { L.el.style.display = 'none'; continue; }
-    L.el.classList.toggle('near', dist < (L.kind === 'cam' ? 9 : 30));
-    L.el.style.display = '';
-    L.el.style.left = `${((v3.x + 1) / 2) * W}px`;
-    L.el.style.top = `${((1 - v3.y) / 2) * H}px`;
-    L.el.style.zIndex = String(100000 - Math.round(dist * 10));
+    const behind = v3.z > 1;
+    if (!behind) {
+      L.x = ((v3.x + 1) / 2) * W; L.y = ((1 - v3.y) / 2) * H;
+      // soft edges: fade over the last 28 px as a marker leaves the screen
+      const m = 28, edge = Math.min(L.x + m, W + m - L.x, L.y + m, H + m - L.y) / m;
+      want *= Math.min(1, Math.max(0, edge));
+    } else want = 0;
+    L.chosen = L.el.classList.contains('sel') || L.el.classList.contains('picked');
+    if (want > 0 && (occludeNow || L.hidden == null)) L.hidden = !L.chosen && occluded(L, cam); // a chosen marker always shows
+    if (L.hidden) want = 0;
+    L.dist = L.pos.distanceTo(cam.position);
+    L.want = want;
+    if (want > 0) live.push(L);
+  }
+  // declutter: the most important marker keeps its place, ones that would sit on it step back
+  // (with a little hysteresis so two markers at the threshold do not flicker)
+  const rank = (L) => (L.chosen ? 1000 : 0) + (L.hover ? 500 : 0) + (L.kind === 'spot' ? 100 + (L.score ?? -1) : 0) - L.dist * 0.01;
+  live.sort((a, b) => rank(b) - rank(a));
+  // Each marker is a dot and, when its name shows, a name box beside it. Names sit to the right
+  // unless that would run off the screen. A dot that would land on a more important dot or name
+  // steps back; a name that would land on one is left out, and the dot stays.
+  const kept = [], boxes = [];
+  const hit = (b) => boxes.some((k) => b.x0 < k.x1 && b.x1 > k.x0 && b.y0 < k.y1 && b.y1 > k.y0);
+  for (const L of live) {
+    const rd = (L.kind === 'cam' ? 7 : 12) + (L.crowded ? 4 : 1);
+    const dot = { x0: L.x - rd, x1: L.x + rd, y0: L.y - rd, y1: L.y + rd };
+    L.crowded = hit(dot);
+    if (L.crowded) { L.want = 0; continue; }
+    kept.push(L); boxes.push(dot);
+    L.named = L.dist < (L.kind === 'cam' ? 9 : 30) || L.chosen || L.hover;
+    if (L.named) {
+      if (L.nw == null) L.nw = L.el.querySelector('.n')?.offsetWidth || 80; // measured once
+      const flip = L.x + rd + 8 + L.nw > W - 6;
+      if (flip !== L.flip) { L.flip = flip; L.el.classList.toggle('flip', flip); }
+      const nb = flip ? { x0: L.x - rd - 8 - L.nw, x1: L.x - rd, y0: L.y - 8, y1: L.y + 8 } : { x0: L.x + rd, x1: L.x + rd + 8 + L.nw, y0: L.y - 8, y1: L.y + 8 };
+      const quiet = !L.chosen && !L.hover && hit(nb);
+      if (quiet !== L.quiet) { L.quiet = quiet; L.el.classList.toggle('quiet', quiet); }
+      if (!quiet) boxes.push(nb);
+    }
+  }
+  kept.forEach((L, i) => { if (L.z !== kept.length - i) { L.z = kept.length - i; L.el.style.zIndex = String(L.z); } });
+  for (const L of S.labels) {
+    const near = L.dist < (L.kind === 'cam' ? 9 : 30);
+    const focus = near || L.chosen || L.hover;
+    const target = L.want * (L.el.classList.contains('dim') && !focus ? 0.55 : 1);
+    const a = (L.a ?? 0) + (target - (L.a ?? 0)) * ease;
+    L.a = Math.abs(a - target) < 0.004 ? target : a;
+    if (L.a !== L.shownA) {
+      L.shownA = L.a;
+      L.el.style.opacity = L.a.toFixed(3);
+      const on = L.a > 0.35;
+      if (on !== L.on) { L.on = on; L.el.style.pointerEvents = on ? '' : 'none'; }
+      L.el.style.visibility = L.a === 0 ? 'hidden' : '';
+    }
+    if (L.a > 0 && L.x != null) {
+      const t = `translate3d(${L.x.toFixed(2)}px,${L.y.toFixed(2)}px,0) translate(-50%,-50%)`;
+      if (t !== L.t) { L.t = t; L.el.style.transform = t; }
+    }
+    if (near !== L.near) { L.near = near; L.el.classList.toggle('near', near); }
   }
 }
 function flyTo(lon, lat, dist) {
@@ -443,7 +521,12 @@ function selectCam(c) {
   S.selCam = c;
   for (const L of S.labels) if (L.kind === 'cam') L.el.classList.toggle('sel', L.ref === c);
   document.body.classList.toggle('cam-open', !!c);
-  if (!c) { $('camCard').hidden = true; $('camCard').innerHTML = ''; return; }
+  if (!c) { // ease out, then let go of the live feed
+    hide($('camCard'));
+    clearTimeout(selectCam.clear); selectCam.clear = setTimeout(() => { if ($('camCard').hidden) $('camCard').innerHTML = ''; }, 300);
+    return;
+  }
+  clearTimeout(selectCam.clear);
   $('lCams').checked = true; camGroup.visible = true;
   const ob = camEvidence(c), parts = [];
   if (ob) {
@@ -454,7 +537,7 @@ function selectCam(c) {
     if (ob.in_cloud != null) parts.push(ob.agrees ? 'forecast agrees' : `<b>forecast disagrees</b> (${ob.model_in_cloud > 0.45 ? 'has cloud here' : 'has clear air here'})`);
     if (ob.status === 'ok' && ob.model_sky != null) parts.push(`forecast ${Math.round(ob.model_sky * 100)}% in this direction`);
   }
-  $('camCard').hidden = false;
+  show($('camCard'));
   $('camCard').innerHTML = `<div class="head"><span class="title">${esc(c.name)}</span><button class="x" id="camClose" aria-label="Close">×</button></div>${embedHtml(c, true)}
     <div class="meta">${parts.length ? parts.join(' · ') : 'No analysed frame yet (night, or the pipeline has not run).'}</div>
     <div class="meta">${facingText(c)} · ${Math.round(c.elevation_m)} m · <a href="${esc(c.page_url)}" target="_blank" rel="noopener">${esc(c.source)}</a></div>`;
@@ -572,7 +655,8 @@ async function init() {
     throw e;
   }
   S.rig = createCameraRig(THREE, S.view, S.terrain);
-  S.rig.onTap = () => { if (document.body.classList.contains('ready')) setCalm(!document.body.classList.contains('calm')); };
+  // a tap that only closed a popover does not also hide the panels
+  S.rig.onTap = () => { if (document.body.classList.contains('ready') && performance.now() - popClosedAt > 700) setCalm(!document.body.classList.contains('calm')); };
   S.wind = createWind(THREE, S.terrain, S.tgrid, VOL.nx, VOL.nz);
   S.view.overlay.add(S.wind.mesh);
   pipe.report('sun', 'ok', 'NOAA solar position formulas');
@@ -642,7 +726,7 @@ async function init() {
     const h = S.rig.heading();
     if (Math.abs(h - lastHeading) > 0.15) { needle.style.transform = `rotate(${h.toFixed(1)}deg)`; lastHeading = h; }
     renderer.render(scene, camera);
-    updateLabels();
+    updateLabels(dt);
     if (shown < 8 && ++shown === 8) liftVeil(); // lift the veil once real frames are flowing steadily
     // adapt resolution if the volume render is too heavy for this GPU
     frames++; if (dt > 45) slow++;

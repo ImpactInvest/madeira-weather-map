@@ -96,7 +96,7 @@ export function createCameraRig(THREE, view, terrain) {
       const t = [...touches.values()][0];
       // sky or far horizon under the finger: drag as if the orbit centre had been grabbed
       sync();
-      gesture = { kind: 'pan', t: performance.now(), t0: performance.now(), x: t.x, y: t.y, x0: t.x, y0: t.y, onMap: t.onMap, moved: false, far: !groundAt(t.x, t.y, grab, controls.target.y, grabReach()) };
+      gesture = { kind: 'pan', t: performance.now(), t0: t.ts ?? performance.now(), x: t.x, y: t.y, x0: t.x, y0: t.y, onMap: t.onMap, moved: false, far: !groundAt(t.x, t.y, grab, controls.target.y, grabReach()) };
     } else if (touches.size === 2) {
       const g = two();
       sync();
@@ -114,11 +114,11 @@ export function createCameraRig(THREE, view, terrain) {
     if (!isTouch(ev) || !onMap(ev)) return;
     if (ev.target === el) { ev.stopImmediatePropagation(); ev.preventDefault(); }
     try { el.setPointerCapture(ev.pointerId); } catch { /* synthetic events */ }
-    touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, onMap: ev.target === el });
+    touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, onMap: ev.target === el, ts: ev.timeStamp });
     clearTimeout(tapTimer);
     if (touches.size > 1) lastTap = 0; // two fingers down is never a tap
     if (touches.size === 1) {
-      const now = performance.now();
+      const now = ev.timeStamp; // when the finger touched, not when a slow frame let us see it
       if (now - lastTap < 300) { pickAnchor(ev); zoomVel = -5.5; lastTap = 0; } else lastTap = now;
     }
     startGesture();
@@ -204,7 +204,7 @@ export function createCameraRig(THREE, view, terrain) {
     touches.delete(ev.pointerId);
     const was = gesture;
     // a quick, still, single tap on bare map (not the first half of a double tap)
-    if (!touches.size && was?.kind === 'pan' && !was.moved && was.onMap && performance.now() - was.t0 < 350 && lastTap) {
+    if (!touches.size && was?.kind === 'pan' && !was.moved && was.onMap && ev.timeStamp - was.t0 < 350 && lastTap) {
       tapTimer = setTimeout(() => api.onTap?.(), 310);
     }
     if (touches.size) { startGesture(); if (was?.kind === 'two') spinVel = 0; return; }

@@ -1,0 +1,38 @@
+# Working on this project
+
+## Front-end quality bar (the owner's standing instruction)
+
+The front end has to feel like an Apple app: smooth, calm, and never janky. "It works" is not done.
+
+- **Motion.** Nothing pops or jumps. Things fade, ease and glide (eased curves, about 0.2 to 0.45 s).
+  Move things on screen with GPU transforms (`translate3d`), never with `left`/`top` every frame.
+  Map markers fade at the screen edges, behind terrain and when crowded, and never overlap.
+- **Touch.** The page itself never moves: only the map and the lists inside panels do. Gestures
+  follow the fingers exactly, as in Google/Apple Maps: one-finger drag, pinch, twist to spin,
+  two-finger slide to tilt, double tap to zoom, single tap on the map to hide the panels.
+- **Layout.** No text overlaps or runs off the screen at any size: portrait phone, landscape
+  phone, small window, desktop.
+
+### Test like a user before calling front-end work done
+
+1. Run the automated UI checks: `npm run test:ui`. These run in a phone-sized Chromium with real
+   multi-touch input and check gestures (including shaky fingers, wrist turns, fingers reported one at
+   a time and slow frames), the compass, and marker smoothness. Also run `npm test`.
+2. Then use the app as a person would, in a headless browser, on a phone (390×760, touch) and a
+   desktop (1280×800), and look at a screenshot of every state:
+   - pan, twist, tilt, zoom in fully and out fully, tap the compass;
+   - tap a marker, open and close every panel and popover, tap the map with a popover open;
+   - hide and show the panels; turn the phone to landscape; open the pipeline view.
+   At each state, check in code that no text overlaps or leaves the screen. Prove the check works by
+   showing it catches a known overlap.
+3. Hunt for edge cases instead of following the happy path: slow frames, taps landing on markers,
+   things hidden under panels, the screen edges, the smallest and largest zoom.
+
+Software WebGL in the sandbox is slow. For timing-sensitive checks, swap `renderer.render` for a cheap
+`camera.updateMatrixWorld()`, or give synthetic input real timestamps. Say plainly what could not be
+tested on a real device (for example, iOS Safari's rubber-banding).
+
+## Conventions
+
+- World: x is km east, z is km south, bearing 0 points to −z, heights in km (VEX = 2 is for display only).
+- Develop on the session branch. Merge to `main` only when the owner asks.
