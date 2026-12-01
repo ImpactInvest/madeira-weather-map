@@ -50,7 +50,14 @@ export async function loadForecast({ model = DEFAULT_MODEL, forceDemo = false } 
     writeCache(d);
     return d;
   } catch { /* reported by run() */ }
-  // 2. Open-Meteo straight from the browser
+  // 2. Open-Meteo straight from the browser - but never more than once an hour per visitor
+  const recent = readCache(model);
+  if (recent && Date.now() - recent.generated < 60 * 60000) {
+    pipe.report('src_cache', 'ok', `fresh, ${age(recent.generated)}`);
+    pipe.report('src_live', 'skipped', 'cache is fresh (saves API quota)');
+    pipe.report('ingest', 'warn', `server unavailable — using this browser's copy, ${age(recent.generated)}`, performance.now() - t0);
+    return recent;
+  }
   try {
     const d = await pipe.run('src_live', () => fetchLive(model));
     pipe.report('src_live', 'ok', `${d.points.length} columns × ${d.times.length} h`, pipe.get('src_live').ms);

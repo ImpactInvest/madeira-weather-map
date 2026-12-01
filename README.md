@@ -38,15 +38,15 @@ flowchart LR
   VF --> CAM[Webcam layer]
 ```
 
-One server pipeline (`server/pipeline.js`) runs hourly: fetch forecast → fetch airport reports → fetch and analyse webcam frames → compare forecast with observations → store everything. The browser reads the result from two endpoints and builds the 3D clouds locally.
+One server pipeline (`server/pipeline.js`) runs hourly (the forecast itself is refreshed every two hours, within a hard call budget — see the method notes): fetch forecast → fetch airport reports → fetch and analyse webcam frames → compare forecast with observations → store everything. The browser reads the result from two endpoints and builds the 3D clouds locally.
 
 | Endpoint | Returns |
 | --- | --- |
 | `GET /api/forecast?model=icon_eu` | latest stored forecast (refreshed when older than ~1 h) |
 | `GET /api/state` | last pipeline run stage by stage, the forecast-vs-observation analysis, 7-day skill |
-| `GET /api/run` | runs the pipeline now (at most once every 10 minutes) |
+| `GET /api/run` | runs the pipeline now (at most once every 20 minutes) |
 
-Database tables: `forecast_runs` (7 days), `observations` (90 days), `verification` (kept), `pipeline_runs` (30 days). The schema is created automatically on first use.
+Database tables: `forecast_runs` (7 days), `observations` (90 days), `verification` (kept), `pipeline_runs` (30 days), `api_calls` (the rate-limit ledger, 7 days). The schema is created automatically on first use.
 
 Method, formulas and sources: [docs/METHOD.md](docs/METHOD.md).
 

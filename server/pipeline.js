@@ -14,7 +14,6 @@ import { sunPosition } from '../src/sun.js';
 import { modelSkyCover, modelInCloud, modelCloudBase, metarBase } from '../src/compare.js';
 import { lonLatToWorld } from '../src/config.js';
 
-const FORECAST_MAX_AGE_MIN = 55;
 const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2 : null; };
 
 async function stage(stages, id, fn) {
@@ -29,6 +28,32 @@ async function stage(stages, id, fn) {
   }
 }
 
+// ---- Open-Meteo rate-limit budget -------------------------------------------------------------
+// Free tier: 600 weighted calls / minute, 5,000 / hour, 10,000 / day per IP. One of our requests is
+// weighted ~350. We stay well inside by (a) refreshing no more often than the forecast models
+// actually update, (b) counting every request in the database and refusing to send one that would
+// cross 80 % of any limit, and (c) backing off for an hour after any 429.
+export const BUDGET = { minute: 480, hour: 4000, day: 8000 };
+const ASSUMED_COST = 360;              // used until a real cost has been measured
+const REFRESH_MIN = { default: 120, other: 360 }; // ICON-EU publishes a new run every 3 h
+
+export async function openMeteoUsage() {
+  const r = (await db().query(
+    `select coalesce(sum(cost) filter (where at > now() - interval '1 minute'), 0) used_minute,
+            coalesce(sum(cost) filter (where at > now() - interval '1 hour'), 0) used_hour,
+            coalesce(sum(cost) filter (where at > now() - interval '1 day'), 0) used_day,
+            max(at) filter (where status = 429) last_429,
+            (select avg(cost) from (select cost from api_calls where api = 'open-meteo' and status = 200 order by at desc limit 5) x) typical
+       from api_calls where api = 'open-meteo'`)).rows[0];
+  const typical = +r.typical || ASSUMED_COST;
+  const backoffUntil = r.last_429 ? +new Date(r.last_429) + 3600000 : 0;
+  const used = { minute: +r.used_minute, hour: +r.used_hour, day: +r.used_day };
+  let blocked = null;
+  if (Date.now() < backoffUntil) blocked = `backing off until ${new Date(backoffUntil).toISOString().slice(11, 16)} UTC after a rate-limit response`;
+  else for (const k of ['minute', 'hour', 'day']) if (used[k] + typical > BUDGET[k]) { blocked = `${k} budget reached (${Math.round(used[k])} of ${BUDGET[k]} calls)`; break; }
+  return { used, budget: BUDGET, typical: Math.round(typical), blocked };
+}
+
 export async function latestForecast(model = DEFAULT_MODEL) {
   const { rows } = await db().query('select id, fetched_at, payload from forecast_runs where model = $1 order by fetched_at desc limit 1', [model]);
   return rows[0] ? { ...rows[0].payload, generated: +new Date(rows[0].fetched_at), source: 'database', run_id: rows[0].id } : null;
@@ -38,15 +63,29 @@ export async function refreshForecast(model = DEFAULT_MODEL, { force = false } =
   await ensureSchema();
   const cur = await latestForecast(model);
   const ageMin = cur ? (Date.now() - cur.generated) / 60000 : Infinity;
-  if (!force && ageMin < FORECAST_MAX_AGE_MIN) return { data: cur, status: 'skipped', detail: `stored run is ${Math.round(ageMin)} min old` };
+  const maxAge = model === DEFAULT_MODEL ? REFRESH_MIN.default : REFRESH_MIN.other;
+  const stillCovers = cur && cur.times[cur.times.length - 1] > Date.now() + 6 * 3600000;
+  if (!force && ageMin < maxAge && stillCovers) return { data: cur, status: 'skipped', detail: `stored run is ${Math.round(ageMin)} min old (refreshed every ${maxAge} min)` };
+  const usage = await openMeteoUsage();
+  if (usage.blocked) {
+    if (cur) return { data: cur, status: 'warn', detail: `not fetching: ${usage.blocked}; serving stored run, ${Math.round(ageMin)} min old` };
+    throw new Error(`no stored forecast and not fetching: ${usage.blocked}`);
+  }
+  // reserve the budget before sending, so two simultaneous requests cannot both go out
+  const call = (await db().query(`insert into api_calls (api, cost, status, note) values ('open-meteo', $1, 0, $2) returning id`, [usage.typical, `${model} (in flight)`])).rows[0].id;
   try {
     const d = await fetchLive(model);
+    const cost = d.cost ?? usage.typical;
+    await db().query(`update api_calls set cost = $1, status = 200, note = $2 where id = $3`, [cost, model, call]);
     const payload = { model: d.model, times: d.times, points: d.points };
     const ins = await db().query(
-      'insert into forecast_runs (model, valid_from, valid_to, payload) values ($1, to_timestamp($2 / 1000.0), to_timestamp($3 / 1000.0), $4) returning id, fetched_at',
-      [model, d.times[0], d.times[d.times.length - 1], JSON.stringify(payload)]);
-    return { data: { ...payload, generated: +new Date(ins.rows[0].fetched_at), source: 'database', run_id: ins.rows[0].id }, status: 'ok', detail: `${d.points.length} columns × ${d.times.length} h stored` };
+      'insert into forecast_runs (model, valid_from, valid_to, payload, cost) values ($1, to_timestamp($2 / 1000.0), to_timestamp($3 / 1000.0), $4, $5) returning id, fetched_at',
+      [model, d.times[0], d.times[d.times.length - 1], JSON.stringify(payload), cost]);
+    return { data: { ...payload, generated: +new Date(ins.rows[0].fetched_at), source: 'database', run_id: ins.rows[0].id }, status: 'ok',
+      detail: `${d.points.length} columns × ${d.times.length} h stored; ${Math.round(usage.used.day + cost)} of ${BUDGET.day} daily calls used` };
   } catch (e) {
+    // a refused request still counts against us; a 429 starts the one-hour back-off
+    await db().query(`update api_calls set cost = $1, status = $2, note = $3 where id = $4`, [e.status === 429 ? 0 : usage.typical, e.status || -1, String(e.message).slice(0, 200), call]).catch(() => {});
     if (cur) return { data: cur, status: 'warn', detail: `${e.message}; serving stored run, ${Math.round(ageMin)} min old` };
     throw e;
   }
@@ -194,5 +233,6 @@ export async function latestState() {
   const history = (await db().query(`select started_at, ok, trigger from pipeline_runs where finished_at is not null order by started_at desc limit 48`)).rows;
   const running = (await db().query(`select count(*) n from pipeline_runs where finished_at is null and started_at > now() - interval '3 minutes'`)).rows[0].n > 0;
   const counts = (await db().query(`select (select count(*) from forecast_runs) forecasts, (select count(*) from observations) observations, (select count(*) from verification) verifications`)).rows[0];
-  return { last, analysis: withAnalysis?.analysis || null, analysis_at: withAnalysis?.started_at || null, history, running, counts };
+  const usage = await openMeteoUsage();
+  return { last, analysis: withAnalysis?.analysis || null, analysis_at: withAnalysis?.started_at || null, history, running, counts, usage };
 }

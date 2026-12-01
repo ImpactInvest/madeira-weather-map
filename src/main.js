@@ -304,6 +304,12 @@ async function loadState(allowTrigger = true) {
     const node = STAGE_NODE[sg.id];
     if (node) pipe.report(node, sg.status === 'skipped' ? 'ok' : sg.status, `${sg.detail}${ageMin > 20 ? ` (${Math.round(ageMin)} min ago)` : ''}`, sg.ms);
   }
+  if (st.usage) {
+    const u = st.usage, cur = pipe.get('src_openmeteo');
+    const line = `${Math.round(u.used.day)} of ${u.budget.day} daily calls used`;
+    if (u.blocked) pipe.report('src_openmeteo', 'warn', `paused: ${u.blocked}`);
+    else if (!/daily calls/.test(cur.detail)) pipe.report('src_openmeteo', cur.status === 'idle' ? 'ok' : cur.status, `${cur.detail ? cur.detail + ' · ' : ''}${line}`, cur.ms);
+  }
   const a = st.analysis, fresh = a && Date.now() - Date.parse(a.at) < 3 * 3600000;
   if (!fresh) { S.state.analysis = null; pipe.report('obsfix', 'skipped', a ? 'observations older than 3 h' : 'no observations yet'); }
   else {
@@ -325,7 +331,7 @@ async function loadState(allowTrigger = true) {
   const usable = fresh ? Object.values(a.cams).filter((o) => o.in_cloud != null).length : 0;
   pipe.report('camlayer', 'ok', `${S.cams.length} cameras, ${usable} confirming right now`);
   // keep the pipeline moving while people are looking: ask the server for a fresh run when stale
-  if (allowTrigger && ageMin > 15 && !st.running) {
+  if (allowTrigger && ageMin > 30 && !st.running) {
     fetch('/api/run?trigger=visitor').then(() => loadState(false)).then(refreshAfterState).catch(() => {});
   }
 }

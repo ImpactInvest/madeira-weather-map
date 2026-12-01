@@ -24,6 +24,16 @@ const SCHEMA = [
      valid_to timestamptz not null,
      payload jsonb not null)`,
   `create index if not exists forecast_runs_model_time on forecast_runs (model, fetched_at desc)`,
+  `alter table forecast_runs add column if not exists cost real`,
+  // every outbound Open-Meteo request, successful or not: the basis of the rate-limit budget
+  `create table if not exists api_calls (
+     id bigserial primary key,
+     at timestamptz not null default now(),
+     api text not null,
+     cost real not null,
+     status int,
+     note text)`,
+  `create index if not exists api_calls_time on api_calls (api, at desc)`,
   `create table if not exists observations (
      id bigserial primary key,
      kind text not null,              -- 'webcam' | 'metar'
@@ -64,4 +74,5 @@ export async function prune() {
   await db().query(`delete from forecast_runs where fetched_at < now() - interval '7 days'`);
   await db().query(`delete from observations where observed_at < now() - interval '90 days'`);
   await db().query(`delete from pipeline_runs where started_at < now() - interval '30 days'`);
+  await db().query(`delete from api_calls where at < now() - interval '7 days'`);
 }

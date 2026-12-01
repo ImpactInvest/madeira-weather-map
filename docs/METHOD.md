@@ -11,6 +11,17 @@ One request covers a 9×7 grid plus 6 points out to sea toward the sunset: low/m
 
 Verified live on 1 Dec 2026: `icon_eu` and `gfs_global` return every requested variable for Madeira; `ecmwf_ifs025` has no data on 950/900/800 hPa (8 levels remain). One full request is weighted by Open-Meteo at roughly 250–350 "calls"; the free tier allows 600 per minute, 5,000 per hour and 10,000 per day per IP, and shared cloud IPs can hit the hourly limit. That is why the server fetches once an hour and stores the result, and why the browser can fall back to fetching directly.
 
+### Staying inside the rate limits
+
+| Service | Limit | What the pipeline does |
+| --- | --- | --- |
+| Open-Meteo (free) | 600 weighted calls/min, 5,000/h, 10,000/day per IP | One request costs 345 (measured from the `x-ratelimit-cost` header). The default model is refreshed at most every 2 h, other models at most every 6 h and only when someone asks for them. Every request is logged in `api_calls`; a request that would pass 80 % of any limit (480 / 4,000 / 8,000) is not sent and the stored forecast is served instead. Budget is reserved before sending, so simultaneous visitors cannot both trigger a fetch. Any 429 response starts a one-hour back-off. |
+| Open-Meteo from the browser (fallback only) | same limits, per visitor IP | Used only when the server is unreachable, and at most once an hour per browser. |
+| NOAA aviation weather API | no key; they ask for moderate use | One request per pipeline run. |
+| Webcam hosts | none published | One frame per camera per run, daylight only; runs are at least 20 minutes apart. |
+
+Usage against the budget is shown on the "Open-Meteo forecast" box in the pipeline view and returned by `/api/state` (`usage`).
+
 ## 2. Cloud height
 
 The question that matters on Madeira is vertical: is a viewpoint under, in or above the deck.

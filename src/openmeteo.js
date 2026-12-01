@@ -65,7 +65,13 @@ export async function fetchLive(model, fetchImpl = fetch) {
   const res = await fetchImpl(buildUrl(model));
   const body = await res.json().catch(() => null);
   if (!res.ok || !body || body.error) {
-    throw new Error(`Open-Meteo ${res.status}: ${(body && body.reason) || res.statusText}`);
+    const err = new Error(`Open-Meteo ${res.status}: ${(body && body.reason) || res.statusText}`);
+    err.status = res.status;
+    throw err;
   }
-  return normalise(body, model, 'live');
+  const d = normalise(body, model, 'live');
+  // Open-Meteo reports how many "calls" this request was weighted as (null when the header is hidden, e.g. cross-origin)
+  const cost = parseFloat(res.headers.get('x-ratelimit-cost'));
+  d.cost = Number.isFinite(cost) ? cost : null;
+  return d;
 }
