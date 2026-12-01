@@ -8,7 +8,8 @@
   "scripts": {
     "dev": "vercel dev",
     "pipeline": "node scripts/run_pipeline.mjs",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "test:ui": "node test/ui/gestures.e2e.cjs"
   },
   "engines": {
     "node": ">=20"

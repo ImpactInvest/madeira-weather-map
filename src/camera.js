@@ -36,6 +36,7 @@ export function createCameraRig(THREE, view, terrain) {
   el.addEventListener('wheel', (ev) => {
     ev.preventDefault(); ev.stopImmediatePropagation();
     if (fly) return;
+    turnTo = null;
     pickAnchor(ev);
     const unit = ev.deltaMode === 1 ? 32 : ev.deltaMode === 2 ? 400 : 1;
     // pinch-zoom on a trackpad arrives as ctrl+wheel with small deltas: make it more responsive
@@ -63,6 +64,9 @@ export function createCameraRig(THREE, view, terrain) {
     ground.constant = -0.6;
     return !!hit && out.distanceTo(camera.position) < reach;
   };
+  const SPIN_START = 0.14; // radians of twist (8°) before the map starts to turn
+  // bring the camera's matrices up to date after moving it by hand (normally done at render time)
+  const sync = () => { camera.lookAt(controls.target); camera.updateMatrixWorld(); };
   const orbitDist = () => camera.position.distanceTo(controls.target);
   const grabReach = () => Math.min(600, orbitDist() * 4);
   // the most the map may move for a finger movement of `px` pixels: about what it would move if
@@ -87,15 +91,18 @@ export function createCameraRig(THREE, view, terrain) {
   };
   const grab = new THREE.Vector3(), cur = new THREE.Vector3();
   function startGesture() {
-    panVel.set(0, 0, 0); spinVel = 0; zoomVel = 0; fly = null;
+    panVel.set(0, 0, 0); spinVel = 0; zoomVel = 0; fly = null; turnTo = null;
     if (touches.size === 1) {
       const t = [...touches.values()][0];
       // sky or far horizon under the finger: drag as if the orbit centre had been grabbed
+      sync();
       gesture = { kind: 'pan', t: performance.now(), t0: performance.now(), x: t.x, y: t.y, x0: t.x, y0: t.y, onMap: t.onMap, moved: false, far: !groundAt(t.x, t.y, grab, controls.target.y, grabReach()) };
     } else if (touches.size === 2) {
       const g = two();
-      gesture = { kind: 'two', mode: null, d0: g.d, ang0: g.ang, cy0: g.cy, a0: { ...g.a }, b0: { ...g.b }, last: g };
-      if (!groundAt(g.cx, g.cy, anchor, controls.target.y)) anchor.copy(controls.target);
+      sync();
+      gesture = { kind: 'two', mode: null, d0: g.d, cy0: g.cy, a0: { ...g.a }, b0: { ...g.b }, lastAng: g.ang, rot: 0, turning: false, rotOff: 0, turn: 0,
+        P0: camera.position.clone(), T0: controls.target.clone(), dist0: orbitDist(), t: performance.now() };
+      if (!groundAt(g.cx, g.cy, anchor, controls.target.y, grabReach())) anchor.copy(controls.target);
     } else gesture = null;
   }
   // Fingers often land on a map marker rather than on bare map; those touches count too
@@ -128,6 +135,7 @@ export function createCameraRig(THREE, view, terrain) {
       if (!gesture.moved && Math.hypot(t.x - gesture.x0, t.y - gesture.y0) > 8) { gesture.moved = true; lastTap = 0; } // a drag, not a tap
       if (!gesture.moved) return;
       let dx, dz;
+      sync(); // an earlier event in this frame may have moved the camera already
       if (!gesture.far && groundAt(t.x, t.y, cur, controls.target.y, 1e9)) { dx = grab.x - cur.x; dz = grab.z - cur.z; }
       else { // screen-space drag, scaled by the distance to the orbit centre
         const k = (1.6 * orbitDist()) / Math.max(el.clientHeight, 1), mx = t.x - gesture.x, my = t.y - gesture.y;
@@ -145,35 +153,49 @@ export function createCameraRig(THREE, view, terrain) {
       const vmax = orbitDist() * 2.2, v = panVel.length();
       if (v > vmax) panVel.multiplyScalar(vmax / v);
     } else if (gesture.kind === 'two' && touches.size === 2) {
+      // Everything is worked out from where the fingers started, not added up event by event: on a
+      // phone each finger reports on its own and frames can be slow, and summing small steps drifts.
       const g = two(), G = gesture;
-      if (!G.mode) { // decide once what this gesture is
+      let da = g.ang - G.lastAng; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI;
+      G.rot += da; G.lastAng = g.ang; // unwrapped twist since the start, radians
+      if (!G.mode) { // what is this gesture? decided once, early, and nothing done so far is lost
         const ay = g.a.y - G.a0.y, by = g.b.y - G.b0.y, ax = g.a.x - G.a0.x, bx = g.b.x - G.b0.x;
         const ma = Math.hypot(ax, ay), mb = Math.hypot(bx, by);
-        // wait until both fingers have shown their intent (their move events arrive one at a time)
-        if (Math.min(ma, mb) > 6 || Math.max(ma, mb) > 30) {
-          const together = ay * by > 0 && Math.abs(ay) > 1.6 * Math.abs(ax) && Math.abs(by) > 1.6 * Math.abs(bx);
-          G.mode = together && Math.abs(g.d - G.d0) < 0.14 * G.d0 ? 'tilt' : 'pinch';
-          G.last = g;
-        }
-        return;
+        if (Math.min(ma, mb) < 10 && Math.max(ma, mb) < 24) return;
+        // Tilt only when both fingers slide up or down together by about the same amount, without
+        // turning or spreading. A hand turning about the wrist also sweeps both fingers the same
+        // way, but by different amounts and with the line between them turning: that is a spin.
+        const parallel = ay * by > 0 && Math.abs(ay) > 1.4 * Math.abs(ax) && Math.abs(by) > 1.4 * Math.abs(bx)
+          && Math.min(ma, mb) >= 10 && Math.min(ma, mb) / Math.max(ma, mb) > 0.6;
+        G.mode = parallel && Math.abs(g.d - G.d0) < 0.12 * G.d0 && Math.abs(G.rot) < 0.07 ? 'tilt' : 'pinch';
+      } else if (G.mode === 'tilt' && (Math.abs(G.rot) > 0.17 || Math.abs(g.d - G.d0) > 0.2 * G.d0)) {
+        // it turned out to be a twist or a pinch after all: carry on from here, without a jump
+        sync();
+        Object.assign(G, { mode: 'pinch', P0: camera.position.clone(), T0: controls.target.clone(), dist0: orbitDist(), d0: g.d, turning: true, rotOff: G.rot, turn: 0 });
+        if (!groundAt(g.cx, g.cy, anchor, controls.target.y, grabReach())) anchor.copy(controls.target);
       }
-      if (G.mode === 'tilt') tiltBy(-(g.cy - G.last.cy) * 0.0065);
+      camera.position.copy(G.P0); controls.target.copy(G.T0);
+      if (G.mode === 'tilt') tiltBy(-(g.cy - G.cy0) * 0.0065);
       else {
-        // zoom about the fingers' midpoint
-        const dist = camera.position.distanceTo(controls.target);
-        const sc = clamp(G.last.d / Math.max(g.d, 1), controls.minDistance / dist, controls.maxDistance / dist);
+        // zoom about the point between the fingers
+        const sc = clamp(G.d0 / Math.max(g.d, 1), controls.minDistance / G.dist0, controls.maxDistance / G.dist0);
         camera.position.sub(anchor).multiplyScalar(sc).add(anchor); controls.target.sub(anchor).multiplyScalar(sc).add(anchor);
-        // twist
-        let da = g.ang - G.last.ang; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI;
-        rotateAbout(anchor, -da); // the camera turns the other way so the map follows the fingers
-        spinVel = spinVel * 0.6 + (-da / Math.max(now - (G.t || now - 16), 1)) * 400;
-        // and let the map follow the midpoint as it moves
-        if (groundAt(g.cx, g.cy, cur, controls.target.y)) {
+        // turn, once the twist is clearly meant (so a plain pinch does not wobble the map)
+        if (!G.turning && Math.abs(G.rot) > SPIN_START) { G.turning = true; G.rotOff = Math.sign(G.rot) * SPIN_START; }
+        const turn = G.turning ? G.rot - G.rotOff : 0;
+        rotateAbout(anchor, -turn); // the camera turns the other way so the map follows the fingers
+        const dt = Math.max(now - G.t, 1);
+        spinVel = clamp(spinVel * 0.6 + ((G.turn - turn) / dt) * 400, -2.2, 2.2); // rad/s, smoothed
+        G.turn = turn;
+        // and keep the grabbed point under the fingers as they move
+        sync();
+        if (groundAt(g.cx, g.cy, cur, anchor.y, 1e9)) {
           const dx = anchor.x - cur.x, dz = anchor.z - cur.z;
           camera.position.x += dx; camera.position.z += dz; controls.target.x += dx; controls.target.z += dz;
         }
       }
-      G.last = g; G.t = now; lastTap = 0;
+      sync();
+      G.t = now; lastTap = 0;
     }
   }, { capture: true });
   const end = (ev) => {
@@ -197,6 +219,7 @@ export function createCameraRig(THREE, view, terrain) {
 
   // --- programmatic moves
   function flyTo(toTarget, toPos, ms = 1500) {
+    turnTo = null;
     fly = { t: 0, ms, fromT: controls.target.clone(), toT: toTarget.clone(), fromP: camera.position.clone(), toP: toPos.clone() };
     zoomVel = 0;
   }
@@ -208,7 +231,19 @@ export function createCameraRig(THREE, view, terrain) {
     off.y = Math.max(off.y, dist * 0.38);
     flyTo(t, t.clone().add(off), ms);
   }
-  const cancel = () => { fly = null; };
+  const cancel = () => { fly = null; turnTo = null; };
+  // --- compass: which way the view faces (0 = north up, degrees clockwise), and a gentle turn back to north
+  let turnTo = null;
+  const heading = () => {
+    const h = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z) * 180 / Math.PI;
+    return (h + 360) % 360;
+  };
+  function faceNorth(ms = 1100) {
+    let h = heading(); if (h > 180) h -= 360;
+    if (Math.abs(h) < 0.05) return;
+    fly = null; spinVel = 0; panVel.set(0, 0, 0);
+    turnTo = { from: h * Math.PI / 180, t: 0, ms: ms * Math.min(1, 0.45 + Math.abs(h) / 180), done: 0 };
+  }
   el.addEventListener('pointerdown', cancel);
 
   function keepSane() {
@@ -238,6 +273,13 @@ export function createCameraRig(THREE, view, terrain) {
       camera.position.x += panVel.x * dt; camera.position.z += panVel.z * dt; controls.target.x += panVel.x * dt; controls.target.z += panVel.z * dt;
       if (spinVel) rotateAbout(anchor, spinVel * dt);
       const k = Math.exp(-dt * 4.2); panVel.multiplyScalar(k); spinVel *= k;
+    }
+    if (turnTo) { // turn about the orbit centre: same place, same distance, same tilt
+      turnTo.t = Math.min(1, turnTo.t + Math.min(dtMs, 250) / turnTo.ms);
+      const want = turnTo.from * easeInOut(turnTo.t);
+      rotateAbout(controls.target, want - turnTo.done); // positive angle lowers the heading
+      turnTo.done = want;
+      if (turnTo.t >= 1) turnTo = null;
     }
     if (!fly && Math.abs(zoomVel) > 0.002) {
       const dist = camera.position.distanceTo(controls.target);
@@ -269,6 +311,6 @@ export function createCameraRig(THREE, view, terrain) {
     if (ev) pickAnchor(ev); else anchor.copy(controls.target);
     zoomVel = clamp(zoomVel + impulse, -9, 9);
   }
-  const api = { update, flyTo, lookAt, intro, zoom, cancel, onTap: null, get busy() { return !!fly; } };
+  const api = { update, flyTo, lookAt, intro, zoom, cancel, heading, faceNorth, onTap: null, get busy() { return !!fly; } };
   return api;
 }

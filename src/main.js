@@ -626,7 +626,9 @@ async function init() {
     setTimeout(off, 16000);
   }
   gl.addEventListener('dblclick', (ev) => S.rig.zoom(-5.5, ev));
-  let last = performance.now(), frames = 0, slow = 0;
+  let last = performance.now(), frames = 0, slow = 0, lastHeading = -1;
+  const needle = $('needle');
+  $('compass').onclick = () => S.rig.faceNorth();
   const { renderer, scene, camera, controls, cloudMat } = S.view;
   const tick = (now) => {
     const dt = Math.min(now - last, 100); last = now;
@@ -637,6 +639,8 @@ async function init() {
     cloudMat.uniforms.uClock.value = (now / 1000) * 0.35;
     S.wind.update(dt);
     S.rig.update(dt);
+    const h = S.rig.heading();
+    if (Math.abs(h - lastHeading) > 0.15) { needle.style.transform = `rotate(${h.toFixed(1)}deg)`; lastHeading = h; }
     renderer.render(scene, camera);
     updateLabels();
     if (shown < 8 && ++shown === 8) liftVeil(); // lift the veil once real frames are flowing steadily
@@ -654,6 +658,6 @@ function liftVeil() {
   $('veil').classList.add('gone');
   document.body.classList.add('ready');
   // once the panels have arrived, drop their entrance animations so they can be hidden and shown
-  setTimeout(() => document.body.classList.add('settled'), 2700);
+  setTimeout(() => document.body.classList.add('settled'), 2800);
 }
 init().catch((e) => { console.error(e); $('veilMsg').textContent = 'Something went wrong'; liftVeil(); if ($('banner').hidden) { $('banner').hidden = false; $('banner').textContent = `Error: ${e.message}`; } });
