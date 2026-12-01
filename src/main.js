@@ -364,7 +364,7 @@ async function init() {
   $('feedsClose').onclick = () => { $('lFeeds').checked = false; $('feeds').hidden = true; };
   $('model').onchange = (e) => { S.model = e.target.value; loadData(true).catch(console.error); };
   $('reload').onclick = () => loadData(true).catch(console.error);
-  setInterval(() => { if (!S.playing && Date.now() - S.data.generated > 35 * 60000) loadData(false).catch(console.error); }, 5 * 60000);
+  setInterval(() => { if (!S.playing && Date.now() - S.data.generated > 65 * 60000) loadData(false).catch(console.error); }, 5 * 60000);
 
   let last = performance.now(), frames = 0, slow = 0;
   const { renderer, scene, camera, controls, cloudMat } = S.view;

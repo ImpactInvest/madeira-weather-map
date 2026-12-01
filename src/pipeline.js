@@ -3,8 +3,8 @@
 
 export const NODES = [
   // column 0: sources
-  { id: 'src_live', col: 0, row: 0, kind: 'source', label: 'Open-Meteo API', sub: 'live forecast, browser → API' },
-  { id: 'src_snapshot', col: 0, row: 1, kind: 'source', label: 'Repo snapshot', sub: 'data/forecast.json (GitHub Action)' },
+  { id: 'src_snapshot', col: 0, row: 0, kind: 'source', label: 'Repo snapshot', sub: 'hourly, data/forecast.json' },
+  { id: 'src_live', col: 0, row: 1, kind: 'source', label: 'Open-Meteo API', sub: 'live, browser → API (fallback)' },
   { id: 'src_cache', col: 0, row: 2, kind: 'source', label: 'Browser cache', sub: 'last good forecast' },
   { id: 'src_demo', col: 0, row: 3, kind: 'source', label: 'Demo generator', sub: 'synthetic, last resort' },
   { id: 'src_terrain', col: 0, row: 4, kind: 'source', label: 'Terrain DEM', sub: 'data/heightmap.png' },

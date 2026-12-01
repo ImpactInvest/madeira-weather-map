@@ -2,9 +2,11 @@
 
 A free, open-source 3D map of **Madeira** that shows where the clouds, rain and wind are now and over the next two days — so you can find the best place to watch the sunset.
 
-![Screenshot (demo data)](docs/screenshot-demo.png)
+![Madeira with the ICON-EU forecast of 1 Dec 2026](docs/screenshot.png)
 
-*Screenshot uses the built-in demo dataset.*
+| Sunset view | Data pipeline view |
+| --- | --- |
+| ![Sunset](docs/screenshot-sunset.png) | ![Pipeline](docs/screenshot-pipeline.png) |
 
 ## What it does
 
@@ -38,8 +40,8 @@ Then open `http://localhost:8000`. Add `?demo=1` to force the synthetic dataset.
 
 ```mermaid
 flowchart LR
-  A[Open-Meteo API<br>live, from the browser] --> I[Forecast ingest]
-  B[Repo snapshot<br>hourly GitHub Action] --> I
+  B[Repo snapshot<br>hourly GitHub Action] --> I[Forecast ingest]
+  A[Open-Meteo API<br>live, from the browser] --> I
   C[Browser cache] --> I
   D[Demo generator<br>last resort, flagged] --> I
   I --> V[Validation<br>coverage per variable group]
@@ -55,7 +57,7 @@ flowchart LR
   M --> X
 ```
 
-The same graph is drawn live inside the app (round button, top right). Ingest tries the sources in order and says which one it used and why; if everything real fails, the app shows synthetic data under a visible "Demo data" banner rather than pretending.
+The same graph is drawn live inside the app (round button, top right). Ingest tries the sources in order (fresh browser cache, hourly snapshot, live API, stale copies) and says which one it used and why; if everything real fails, the app shows synthetic data under a visible "Demo data" banner rather than pretending.
 
 Details of each step, the formulas and their limits are in [docs/METHOD.md](docs/METHOD.md).
 

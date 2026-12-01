@@ -9,9 +9,18 @@ What each step does, why it was chosen, and what has and has not been verified.
 - Default model: **DWD ICON-EU** (~7 km, hourly, runs every 3 h). Alternatives in the UI: ECMWF IFS 0.25°, NOAA GFS, and Open-Meteo's "best match".
 - Higher-resolution regional models (ICON-D2, AROME-France, HARMONIE, UKV) do not cover Madeira. IPMA runs AROME over Madeira but does not publish the gridded output.
 - One request fetches a 9×7 grid over the domain plus 6 far-field points out to sea in the sunset direction: low/mid/high cloud cover, precipitation, relative humidity and geopotential height on 11 pressure levels (1000–300 hPa), wind on 4 levels. 54 hourly steps.
-- The browser caches the result for 30 minutes. A GitHub Action also stores an hourly snapshot as a fallback.
+- The site first uses the hourly snapshot built by the GitHub Action, and only calls the API from the browser when that is missing or older than 100 minutes. Results are cached in the browser for an hour.
 
-**Verification status.** The request format follows Open-Meteo's documented API. During development the API returned "service overloaded" to the build machine's IP on every attempt, so *which variables each model actually returns for Madeira could not be confirmed there*. The app is built to cope: the Validation step measures coverage per variable group on every load, the cloud model falls back to fixed-height layers when the humidity profile is missing, and the pipeline view shows which path is in use. Check that view on first deploy.
+**Verified on 1 Dec 2026** (live calls to the API):
+
+| Model | Result for the Madeira grid |
+| --- | --- |
+| `icon_eu` | all 37 variables present in all 69 columns |
+| `gfs_global` | all 37 variables present |
+| `ecmwf_ifs025` | no data on the 950, 900 and 800 hPa levels; the other 8 levels are present, which is enough for the humidity profile |
+| `best_match` | not checked (rate limit reached during the test) |
+
+**Quota.** One full load is weighted by Open-Meteo as about 255 calls. The free tier allows 600 per minute and 10,000 per day per IP, so roughly two loads a minute and 39 a day. That is why the snapshot comes first, and why switching model twice in a minute can return "limit exceeded" (shown in the pipeline view). CORS is open (`access-control-allow-origin: *`). The API can also answer "service overloaded" for minutes at a time; the fallbacks cover that.
 
 ## 2. From forecast columns to 3D cloud
 

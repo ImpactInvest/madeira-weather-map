@@ -5,8 +5,8 @@ import { demoData } from './demo.js';
 import * as pipe from './pipeline.js';
 
 const CACHE_KEY = 'mwm-forecast-v1';
-const CACHE_FRESH_MS = 30 * 60000; // reuse without hitting the API
-const SNAPSHOT_FRESH_MS = 4 * 3600000;
+const CACHE_FRESH_MS = 60 * 60000; // reuse without hitting the API (one load costs ~255 of 10,000 daily calls)
+const SNAPSHOT_FRESH_MS = 100 * 60000;
 const age = (ms) => { const m = Math.round((Date.now() - ms) / 60000); return m < 90 ? `${m} min old` : `${(m / 60).toFixed(1)} h old`; };
 
 function readCache(model) {
@@ -42,17 +42,11 @@ export async function loadForecast({ model = DEFAULT_MODEL, forceDemo = false, f
   if (cached && !forceLive && Date.now() - cached.generated < CACHE_FRESH_MS && cached.source !== 'demo') {
     pipe.report('src_cache', 'ok', `fresh, ${age(cached.generated)}`);
     pipe.report('src_live', 'skipped', 'cache is fresh (saves API quota)');
+    pipe.report('src_snapshot', 'skipped', 'cache is fresh');
     pipe.report('ingest', 'ok', `using cache of ${cached.source} data, ${age(cached.generated)}`, performance.now() - t0);
     return cached;
   }
-  // 1. live API
-  try {
-    const d = await pipe.run('src_live', () => fetchLive(model));
-    pipe.report('src_live', 'ok', `${d.points.length} columns × ${d.times.length} h`, pipe.get('src_live').ms);
-    writeCache(d);
-    return done(d);
-  } catch { /* reported by run() */ }
-  // 2. snapshot committed by the scheduled GitHub Action
+  // 1. hourly snapshot published with the site (one small file, costs no API quota)
   let stale = null;
   try {
     const d = await pipe.run('src_snapshot', async () => {
@@ -60,12 +54,23 @@ export async function loadForecast({ model = DEFAULT_MODEL, forceDemo = false, f
       if (!r.ok) throw new Error(`HTTP ${r.status} (no snapshot published yet?)`);
       return checkShape(await r.json());
     });
-    if (Date.now() - d.generated < SNAPSHOT_FRESH_MS) {
+    if (d.model !== model) pipe.report('src_snapshot', 'skipped', `snapshot is ${d.model}, you asked for ${model}`);
+    else if (Date.now() - d.generated < SNAPSHOT_FRESH_MS && !forceLive) {
       pipe.report('src_snapshot', 'ok', `${d.model}, ${age(d.generated)}`);
-      return done({ ...d, source: 'snapshot' }, 'live API failed');
+      pipe.report('src_live', 'skipped', 'snapshot is fresh (saves API quota)');
+      pipe.report('ingest', 'ok', `using snapshot, ${age(d.generated)}`, performance.now() - t0);
+      return { ...d, source: 'snapshot' };
+    } else {
+      pipe.report('src_snapshot', 'warn', forceLive ? `kept as fallback, ${age(d.generated)}` : `stale, ${age(d.generated)}`);
+      stale = { ...d, source: 'stale snapshot' };
     }
-    pipe.report('src_snapshot', 'warn', `stale, ${age(d.generated)}`);
-    stale = { ...d, source: 'stale snapshot' };
+  } catch { /* reported by run() */ }
+  // 2. live API, straight from the browser
+  try {
+    const d = await pipe.run('src_live', () => fetchLive(model));
+    pipe.report('src_live', 'ok', `${d.points.length} columns × ${d.times.length} h`, pipe.get('src_live').ms);
+    writeCache(d);
+    return done(d);
   } catch { /* reported */ }
   // 3. whatever the browser still has
   if (cached && cached.source !== 'demo' && cached.times[cached.times.length - 1] > Date.now()) {
