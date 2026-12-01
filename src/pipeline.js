@@ -81,7 +81,7 @@ export function renderGraph(el) {
   const W = 190, H = 54, GX = 60, GY = 16, PAD = 8;
   const pos = (n) => ({ x: PAD + n.col * (W + GX), y: PAD + 22 + n.row * (H + GY) });
   const width = PAD * 2 + 4 * W + 3 * GX, height = PAD * 2 + 22 + 7.5 * (H + GY);
-  let svg = `<svg viewBox="0 0 ${width} ${height}" width="${width}" role="img" aria-label="Data pipeline graph">`;
+  let svg = `<svg viewBox="0 0 ${width} ${height}" style="width:100%;min-width:720px;height:auto;display:block" role="img" aria-label="Data pipeline graph">`;
   ['Sources', 'Ingest', 'Models', 'Outputs'].forEach((t, c) => {
     svg += `<text x="${PAD + c * (W + GX)}" y="${PAD + 10}" class="pl-col">${t}</text>`;
   });

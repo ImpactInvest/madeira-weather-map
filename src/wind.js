@@ -18,7 +18,8 @@ export function createWind(THREE, terrain, tgrid, volNx, volNz) {
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false,
     vertexShader: 'attribute float alpha; varying float vA; void main(){ vA = alpha; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'varying float vA; void main(){ gl_FragColor = vec4(1.0, 1.0, 1.0, vA); }',
+    uniforms: { uGain: { value: 0.6 } },
+    fragmentShader: 'uniform float uGain; varying float vA; void main(){ gl_FragColor = vec4(1.0, 1.0, 1.0, vA * uGain); }',
   });
   const mesh = new THREE.LineSegments(geo, mat);
   mesh.frustumCulled = false; mesh.renderOrder = 22; mesh.visible = false;
@@ -68,6 +69,7 @@ export function createWind(THREE, terrain, tgrid, volNx, volNz) {
         u[p] = a[0] * (1 - mix) + b[0] * mix; v[p] = a[1] * (1 - mix) + b[1] * mix;
       }
     },
+    setGain(g) { mat.uniforms.uGain.value = g; }, // quieter at night and at dusk
     speedAt(x, z) { sample(x, z, w); return Math.hypot(w[0], w[1]); },
     update(dtMs) {
       if (!mesh.visible) return;

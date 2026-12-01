@@ -1,0 +1,245 @@
+// Camera feel: everything eases. Wheel / trackpad zoom glides toward the point under the cursor,
+// rotation coasts to a stop, programmatic moves follow a smooth arc, and the camera can never
+// end up inside the terrain or lost far out at sea.
+import { HALF_X, HALF_Z, VEX } from './config.js';
+
+const clamp = (x, a, b) => Math.min(Math.max(x, a), b);
+const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+export function createCameraRig(THREE, view, terrain) {
+  const { camera, controls, renderer } = view;
+  const el = renderer.domElement;
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.055;   // longer, softer coast
+  controls.rotateSpeed = 0.55;
+  controls.panSpeed = 0.75;
+  controls.zoomSpeed = 0.6;         // pinch zoom (touch) stays with OrbitControls
+  controls.minDistance = 2.2;
+  controls.maxDistance = 190;
+  controls.maxPolarAngle = Math.PI * 0.492;
+  controls.minPolarAngle = 0.12;    // never perfectly top-down: avoids the gimbal flip
+
+  const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3();
+  // --- eased wheel zoom about the point under the cursor
+  let zoomVel = 0;                               // log-distance per second
+  let fly = null;
+  const anchor = new THREE.Vector3(), ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.6);
+  function pickAnchor(ev) {
+    const r = el.getBoundingClientRect();
+    ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const hit = ray.ray.intersectPlane(ground, anchor);
+    // looking at the sky, or a point absurdly far away: zoom about the orbit centre instead
+    if (!hit || anchor.distanceTo(camera.position) > 400) anchor.copy(controls.target);
+  }
+  el.addEventListener('wheel', (ev) => {
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    if (fly) return;
+    pickAnchor(ev);
+    const unit = ev.deltaMode === 1 ? 32 : ev.deltaMode === 2 ? 400 : 1;
+    // pinch-zoom on a trackpad arrives as ctrl+wheel with small deltas: make it more responsive
+    const d = clamp(ev.deltaY * unit, -240, 240) * (ev.ctrlKey ? 3.2 : 1);
+    zoomVel = clamp(zoomVel + d * 0.0105, -9, 9);
+  }, { passive: false, capture: true });
+
+  // --- touch: the gestures people know from map apps
+  //   one finger          drag the map (the point under the finger stays under the finger)
+  //   two fingers pinch   zoom about the point between the fingers
+  //   two fingers twist   spin the map around that point
+  //   two fingers slide   up / down together: tilt
+  //   double tap          zoom in
+  // Touch pointers are handled here and never reach OrbitControls (mouse and pen still do).
+  const touches = new Map();
+  let gesture = null, panVel = new THREE.Vector3(), spinVel = 0, lastTap = 0;
+  const groundAt = (x, y, out, planeY) => {
+    const r = el.getBoundingClientRect();
+    ndc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    ground.constant = -planeY;
+    const hit = ray.ray.intersectPlane(ground, out);
+    ground.constant = -0.6;
+    return !!hit && out.distanceTo(camera.position) < 600;
+  };
+  const rotateAbout = (pivot, angle) => {
+    const c = Math.cos(angle), s = Math.sin(angle);
+    for (const v of [camera.position, controls.target]) {
+      const dx = v.x - pivot.x, dz = v.z - pivot.z;
+      v.x = pivot.x + dx * c - dz * s; v.z = pivot.z + dx * s + dz * c;
+    }
+  };
+  const tiltBy = (d) => {
+    const off = tmpA.copy(camera.position).sub(controls.target), r = off.length();
+    const phi = clamp(Math.acos(clamp(off.y / r, -1, 1)) + d, controls.minPolarAngle, controls.maxPolarAngle);
+    const theta = Math.atan2(off.x, off.z);
+    camera.position.set(controls.target.x + r * Math.sin(phi) * Math.sin(theta), controls.target.y + r * Math.cos(phi), controls.target.z + r * Math.sin(phi) * Math.cos(theta));
+  };
+  const two = () => {
+    const [a, b] = [...touches.values()];
+    return { cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y), ang: Math.atan2(b.y - a.y, b.x - a.x), a, b };
+  };
+  const grab = new THREE.Vector3(), cur = new THREE.Vector3();
+  function startGesture() {
+    panVel.set(0, 0, 0); spinVel = 0; zoomVel = 0; fly = null;
+    if (touches.size === 1) {
+      const t = [...touches.values()][0];
+      gesture = groundAt(t.x, t.y, grab, controls.target.y) ? { kind: 'pan', t: performance.now() } : null;
+    } else if (touches.size === 2) {
+      const g = two();
+      gesture = { kind: 'two', mode: null, d0: g.d, ang0: g.ang, cy0: g.cy, a0: { ...g.a }, b0: { ...g.b }, last: g };
+      if (!groundAt(g.cx, g.cy, anchor, controls.target.y)) anchor.copy(controls.target);
+    } else gesture = null;
+  }
+  // Fingers often land on a map marker rather than on bare map; those touches count too
+  // (a tap on a marker still opens it - only drags are taken over).
+  const labels = document.getElementById('labels');
+  const onMap = (ev) => ev.target === el || (labels && labels.contains(ev.target));
+  const isTouch = (ev) => ev.pointerType === 'touch';
+  window.addEventListener('pointerdown', (ev) => {
+    if (!isTouch(ev) || !onMap(ev)) return;
+    if (ev.target === el) { ev.stopImmediatePropagation(); ev.preventDefault(); }
+    try { el.setPointerCapture(ev.pointerId); } catch { /* synthetic events */ }
+    touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (touches.size === 1) {
+      const now = performance.now();
+      if (now - lastTap < 300) { pickAnchor(ev); zoomVel = -5.5; lastTap = 0; } else lastTap = now;
+    }
+    startGesture();
+  }, { capture: true });
+  window.addEventListener('pointermove', (ev) => {
+    if (!isTouch(ev) || !touches.has(ev.pointerId)) return;
+    ev.stopImmediatePropagation();
+    const t = touches.get(ev.pointerId);
+    t.x = ev.clientX; t.y = ev.clientY;
+    if (!gesture) return;
+    const now = performance.now();
+    if (gesture.kind === 'pan') {
+      if (!groundAt(t.x, t.y, cur, controls.target.y)) return;
+      const dx = grab.x - cur.x, dz = grab.z - cur.z;
+      camera.position.x += dx; camera.position.z += dz; controls.target.x += dx; controls.target.z += dz;
+      const dt = Math.max(now - gesture.t, 1); gesture.t = now;
+      panVel.set(panVel.x * 0.6 + (dx / dt) * 400, 0, panVel.z * 0.6 + (dz / dt) * 400); // km per second, smoothed
+      lastTap = 0;
+    } else if (gesture.kind === 'two' && touches.size === 2) {
+      const g = two(), G = gesture;
+      if (!G.mode) { // decide once what this gesture is
+        const ay = g.a.y - G.a0.y, by = g.b.y - G.b0.y, ax = g.a.x - G.a0.x, bx = g.b.x - G.b0.x;
+        const ma = Math.hypot(ax, ay), mb = Math.hypot(bx, by);
+        // wait until both fingers have shown their intent (their move events arrive one at a time)
+        if (Math.min(ma, mb) > 6 || Math.max(ma, mb) > 30) {
+          const together = ay * by > 0 && Math.abs(ay) > 1.6 * Math.abs(ax) && Math.abs(by) > 1.6 * Math.abs(bx);
+          G.mode = together && Math.abs(g.d - G.d0) < 0.14 * G.d0 ? 'tilt' : 'pinch';
+          G.last = g;
+        }
+        return;
+      }
+      if (G.mode === 'tilt') tiltBy(-(g.cy - G.last.cy) * 0.0065);
+      else {
+        // zoom about the fingers' midpoint
+        const dist = camera.position.distanceTo(controls.target);
+        const sc = clamp(G.last.d / Math.max(g.d, 1), controls.minDistance / dist, controls.maxDistance / dist);
+        camera.position.sub(anchor).multiplyScalar(sc).add(anchor); controls.target.sub(anchor).multiplyScalar(sc).add(anchor);
+        // twist
+        let da = g.ang - G.last.ang; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI;
+        rotateAbout(anchor, -da); // the camera turns the other way so the map follows the fingers
+        spinVel = spinVel * 0.6 + (-da / Math.max(now - (G.t || now - 16), 1)) * 400;
+        // and let the map follow the midpoint as it moves
+        if (groundAt(g.cx, g.cy, cur, controls.target.y)) {
+          const dx = anchor.x - cur.x, dz = anchor.z - cur.z;
+          camera.position.x += dx; camera.position.z += dz; controls.target.x += dx; controls.target.z += dz;
+        }
+      }
+      G.last = g; G.t = now; lastTap = 0;
+    }
+  }, { capture: true });
+  const end = (ev) => {
+    if (!isTouch(ev) || !touches.has(ev.pointerId)) return;
+    ev.stopImmediatePropagation();
+    touches.delete(ev.pointerId);
+    const was = gesture;
+    if (touches.size) { startGesture(); if (was?.kind === 'two') spinVel = 0; return; }
+    // momentum: only if the finger was still moving when it lifted
+    if (was?.kind === 'pan' && performance.now() - was.t > 70) panVel.set(0, 0, 0);
+    if (was?.kind !== 'pan') panVel.set(0, 0, 0);
+    if (was?.kind !== 'two' || was.mode !== 'pinch' || performance.now() - (was.t || 0) > 70) spinVel = 0;
+    gesture = null;
+  };
+  window.addEventListener('pointerup', end, { capture: true });
+  window.addEventListener('pointercancel', end, { capture: true });
+
+  // --- programmatic moves
+  function flyTo(toTarget, toPos, ms = 1500) {
+    fly = { t: 0, ms, fromT: controls.target.clone(), toT: toTarget.clone(), fromP: camera.position.clone(), toP: toPos.clone() };
+    zoomVel = 0;
+  }
+  // Keep the current viewing direction, look at a map point from `dist` km away.
+  function lookAt(wx, wz, dist, ms) {
+    const y = Math.max(terrain.heightAt(wx, wz), 0) * VEX;
+    const t = new THREE.Vector3(wx, y, wz);
+    const off = camera.position.clone().sub(controls.target).setLength(dist);
+    off.y = Math.max(off.y, dist * 0.38);
+    flyTo(t, t.clone().add(off), ms);
+  }
+  const cancel = () => { fly = null; };
+  el.addEventListener('pointerdown', cancel);
+
+  function keepSane() {
+    const t = controls.target, p = camera.position;
+    // orbit centre stays over the map and close to the surface
+    const tx = clamp(t.x, -HALF_X * 1.05, HALF_X * 1.05), tz = clamp(t.z, -HALF_Z * 1.05, HALF_Z * 1.05);
+    if (tx !== t.x || tz !== t.z) { p.x += tx - t.x; p.z += tz - t.z; t.x = tx; t.z = tz; }
+    t.y = clamp(t.y, 0, 4.5);
+    // never inside or skimming through the terrain: keep a little air under the camera
+    const floor = Math.max(terrain.heightAt(p.x, p.z), 0) * VEX + 0.35;
+    if (p.y < floor) p.y += (floor - p.y) * 0.5 + 0.002;
+  }
+
+  function update(dtMs) {
+    const dt = Math.min(dtMs, 50) / 1000;
+    if (fly) {
+      fly.t = Math.min(1, fly.t + Math.min(dtMs, 250) / fly.ms); // wall-clock: a slow frame must not stretch the move
+      const k = easeInOut(fly.t);
+      controls.target.lerpVectors(fly.fromT, fly.toT, k);
+      camera.position.lerpVectors(fly.fromP, fly.toP, k);
+      // rise a little mid-way on long moves so the path arcs over the island instead of through it
+      const lift = Math.sin(Math.PI * k) * Math.min(fly.fromP.distanceTo(fly.toP) * 0.08, 6);
+      camera.position.y += lift;
+      if (fly.t >= 1) fly = null;
+    } else if (!gesture && (panVel.lengthSq() > 1e-5 || Math.abs(spinVel) > 1e-4)) {
+      // coast after a flick
+      camera.position.x += panVel.x * dt; camera.position.z += panVel.z * dt; controls.target.x += panVel.x * dt; controls.target.z += panVel.z * dt;
+      if (spinVel) rotateAbout(anchor, spinVel * dt);
+      const k = Math.exp(-dt * 4.2); panVel.multiplyScalar(k); spinVel *= k;
+    }
+    if (!fly && Math.abs(zoomVel) > 0.002) {
+      const dist = camera.position.distanceTo(controls.target);
+      let s = Math.exp(zoomVel * dt);
+      s = clamp(s, controls.minDistance / dist, controls.maxDistance / dist);
+      tmpA.copy(camera.position).sub(anchor).multiplyScalar(s).add(anchor);
+      tmpB.copy(controls.target).sub(anchor).multiplyScalar(s).add(anchor);
+      camera.position.copy(tmpA); controls.target.copy(tmpB);
+      zoomVel *= Math.exp(-dt * 7.5); // glide to rest
+    }
+    keepSane();
+    controls.update();
+    // depth precision follows the view: tight near plane up close, generous when far out
+    const dist = camera.position.distanceTo(controls.target);
+    const near = clamp(dist * 0.02, 0.08, 4), far = Math.max(1500, dist * 14);
+    if (Math.abs(near - camera.near) > camera.near * 0.15 || Math.abs(far - camera.far) > camera.far * 0.15) { camera.near = near; camera.far = far; camera.updateProjectionMatrix(); }
+  }
+
+  // Opening move: drift in from a wider, higher view.
+  function intro() {
+    const toP = camera.position.clone(), toT = controls.target.clone();
+    const dir = toP.clone().sub(toT);
+    camera.position.copy(toT).add(dir.multiplyScalar(1.7)).add(new THREE.Vector3(-18, 10, 0));
+    controls.update();
+    flyTo(toT, toP, 3200);
+  }
+  // nudge the zoom (keyboard, double click); with an event it zooms about that screen point
+  function zoom(impulse, ev) {
+    if (ev) pickAnchor(ev); else anchor.copy(controls.target);
+    zoomVel = clamp(zoomVel + impulse, -9, 9);
+  }
+  return { update, flyTo, lookAt, intro, zoom, cancel, get busy() { return !!fly; } };
+}

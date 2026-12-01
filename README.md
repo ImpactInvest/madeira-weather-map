@@ -17,6 +17,16 @@ A free, open-source 3D map of **Madeira** showing where the clouds, rain and win
 - **Webcams as ground truth**: 57 cameras with live feeds. Every run, each frame is analysed: is the camera inside cloud, and how cloudy is its sky? Markers show what each camera sees and whether the forecast agrees.
 - **Data pipeline view**: a live diagram of every source, store, check and model with its status and the reason when something breaks.
 
+### Controls
+
+| | Phone / tablet | Mouse / trackpad | Keyboard |
+| --- | --- | --- | --- |
+| Move the map | one finger drag | right-drag | |
+| Spin and tilt | two fingers: twist to spin, slide up/down to tilt | drag | |
+| Zoom | pinch, or double tap | scroll, or double click | `+` `-` |
+| Time | drag the timeline | drag the timeline | `←` `→` (15 min, with Shift 1 h), `Space` to play |
+| Close a panel | × | × | `Esc` |
+
 Only real data is shown. If every source fails the app says so; synthetic weather exists only behind `?demo=1` for development.
 
 ## How the data flows
@@ -106,6 +116,7 @@ DATABASE_URL=... npm run pipeline
 index.html, src/       browser app (ES modules, no build)
   cloudfield.js        forecast columns -> 3D cloud volume (shared with the server)
   scene.js             three.js scene and the cloud ray-marcher
+  camera.js            camera feel: eased zoom, touch gestures, guards
   wind.js sunset.js    wind streaks, sunset scoring
   compare.js           forecast-vs-observation helpers (shared with the server)
   pipeline.js          pipeline status graph

@@ -158,3 +158,77 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .lab.cam[data-sky="partly"] .b { background: #9fd0ee; }
 .lab.cam[data-sky="clear"] .b { background: #4aa8ff; }
 .lab.cam.mismatch .b { outline: 2px solid var(--bad); outline-offset: 2px; }
+
+/* opening veil: warm dawn gradient that dissolves into the map */
+#veil { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; pointer-events: none;
+  background: radial-gradient(120% 90% at 50% 100%, #f2a66b 0%, #c9739a 34%, #4b4f8f 68%, #1a2247 100%);
+  transition: opacity 1.4s ease, visibility 0s linear 1.4s; }
+#veil.gone { opacity: 0; visibility: hidden; }
+.veil-in { text-align: center; color: #fff; transform: translateY(-4vh); }
+.veil-in h1 { margin: 0; font-size: clamp(40px, 7vw, 72px); font-weight: 650; letter-spacing: -0.035em; text-shadow: 0 2px 30px rgba(40, 20, 60, 0.35); }
+.veil-in p { margin: 10px 0 22px; font-size: 15px; opacity: 0.85; }
+.veil-bar { width: 132px; height: 3px; margin: 0 auto; border-radius: 2px; background: rgba(255, 255, 255, 0.22); overflow: hidden; }
+.veil-bar i { display: block; width: 40%; height: 100%; border-radius: 2px; background: rgba(255, 255, 255, 0.9); animation: veil-slide 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+@keyframes veil-slide { 0% { transform: translateX(-110%); } 100% { transform: translateX(260%); } }
+
+/* motion: everything arrives softly */
+@keyframes rise { from { opacity: 0; transform: translateY(8px) scale(0.985); } to { opacity: 1; transform: none; } }
+@keyframes rise-center { from { opacity: 0; transform: translateX(-50%) translateY(10px); } to { opacity: 1; transform: translateX(-50%); } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+#layers:not([hidden]), #feeds:not([hidden]), #camCard:not([hidden]), #sunset { animation: rise 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+#layers { transform-origin: top right; }
+#timeline { animation: rise-center 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s both; }
+#banner:not([hidden]) { animation: fade 0.5s ease both; }
+.modal:not([hidden]) { animation: fade 0.25s ease both; }
+.modal:not([hidden]) .modalBox { animation: rise 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+#sunsetList li { transition: background 0.18s ease; }
+.text, .x, .seg button { transition: background 0.18s ease, color 0.18s ease, opacity 0.18s ease; }
+.round { transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), background 0.2s ease; }
+#gl { cursor: grab; }
+#gl.dragging { cursor: grabbing; }
+.lab { transition: opacity 0.25s ease; }
+.lab .b { transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), background 0.4s ease; }
+.lab:hover .b { transform: scale(1.14); }
+.lab.dim { opacity: 0.55; }
+.lab.dim:hover, .lab.dim.near { opacity: 1; }
+#time::-webkit-slider-thumb { transition: transform 0.15s ease; }
+#time:hover::-webkit-slider-thumb, #time:active::-webkit-slider-thumb { transform: scale(1.15); }
+.feed img, .nm { transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.25s ease; }
+.feed:hover img, .feed:hover .nm { transform: scale(1.02); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* stacking: map markers sit under every panel */
+#labels { z-index: 1; isolation: isolate; }
+.glass { z-index: 2; }
+#top { z-index: 5; } #layers { z-index: 6; } #feeds { z-index: 3; } #camCard { z-index: 4; } #timeline { z-index: 4; } .modal { z-index: 20; }
+#credits { z-index: 2; }
+/* comfortable touch targets around small markers */
+.lab::before { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); border-radius: 50%; }
+.lab.cam::before { width: 34px; height: 34px; }
+.lab.sel .b, .lab.picked .b { box-shadow: 0 0 0 2px #fff, 0 0 0 6px rgba(255, 255, 255, 0.28), 0 2px 10px rgba(0, 0, 0, 0.45); }
+.lab.picked .n { opacity: 1; }
+/* sunset rows: let the reason breathe */
+#sunsetList .why { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.3; }
+#sunsetList li.hl { background: rgba(255, 255, 255, 0.14); }
+#sunsetList li { transition: background 0.5s ease; }
+/* first-visit hint */
+#hint { position: fixed; left: 50%; bottom: 122px; transform: translateX(-50%); z-index: 3; padding: 8px 16px; border-radius: 999px; font-size: 13px; color: var(--fg);
+  background: var(--glass); border: 0.5px solid var(--faint); -webkit-backdrop-filter: blur(24px) saturate(170%); backdrop-filter: blur(24px) saturate(170%);
+  white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.8s ease; }
+#hint.on { opacity: 1; }
+@media (max-width: 760px) {
+  #hint { bottom: auto; top: 76px; font-size: 12.5px; max-width: calc(100vw - 32px); white-space: normal; text-align: center; }
+  body.cam-open #sunset, body.feeds-open #sunset { display: none; }
+  #layers { max-height: calc(100vh - 240px); overflow: auto; }
+}
+@media (max-height: 640px) and (min-width: 761px) {
+  #sunset { max-height: calc(100vh - 210px); }
+  #sunset:not(.all) #sunsetList li:nth-child(n+2) { display: none; }
+}
+
+.lab { touch-action: none; -webkit-user-select: none; user-select: none; }
+
+@media (min-width: 900px) { body.feeds-open #camCard { left: 490px; } }
+.modalBox { width: min(1040px, 94vw); }

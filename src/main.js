@@ -10,6 +10,7 @@ import * as pipe from './pipeline.js';
 import { createWind } from './wind.js';
 import { VOL } from './cloudfield.js';
 import { modelSkyCover, modelInCloud } from './compare.js';
+import { createCameraRig } from './camera.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -39,7 +40,20 @@ pipe.onChange(refreshPipeUI);
 $('pipeBtn').onclick = $('banner').onclick = () => { $('pipeModal').hidden = false; pipe.renderGraph($('pipeGraph')); };
 $('layersBtn').onclick = (e) => { e.stopPropagation(); $('layers').hidden = !$('layers').hidden; $('layersBtn').setAttribute('aria-expanded', String(!$('layers').hidden)); };
 document.addEventListener('pointerdown', (e) => { if (!$('layers').hidden && !$('layers').contains(e.target) && !$('layersBtn').contains(e.target)) { $('layers').hidden = true; $('layersBtn').setAttribute('aria-expanded', 'false'); } });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('pipeModal').hidden = true; $('layers').hidden = true; } });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { // closes the top-most thing that is open
+    if (!$('pipeModal').hidden) $('pipeModal').hidden = true;
+    else if (!$('layers').hidden) $('layers').hidden = true;
+    else if (S.selCam) selectCam(null);
+    else if (!$('feeds').hidden) $('feedsClose').click();
+    return;
+  }
+  if (!S.data || !$('pipeModal').hidden || /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(e.target.tagName) && e.key === ' ') return;
+  if (e.key === ' ') { e.preventDefault(); setPlaying(!S.playing); }
+  else if (e.target.id !== 'time' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { setPlaying(false); setTime(S.t + (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 60 : 15) * 60000); }
+  else if (e.key === '+' || e.key === '=') S.rig.zoom(-3.2);
+  else if (e.key === '-' || e.key === '_') S.rig.zoom(3.2);
+});
 $('pipeClose').onclick = () => { $('pipeModal').hidden = true; };
 $('pipeModal').onclick = (e) => { if (e.target === $('pipeModal')) $('pipeModal').hidden = true; };
 
@@ -57,9 +71,26 @@ function volumeAt(i) {
   if (!v) {
     const r = buildVolume(S.data, i, S.tgrid, { orographic: S.orographic && S.windOk, baseShiftKm: shiftFor(i) });
     v = r.data; S.volumes.set(i, v); S.lastBuild = r;
-    if (S.volumes.size > 16) S.volumes.delete(S.volumes.keys().next().value);
+    if (S.volumes.size > 64) S.volumes.delete(S.volumes.keys().next().value);
   }
   return v;
+}
+// Build the cloud volumes for the other forecast hours while the browser is idle, nearest hours
+// first, so dragging or playing the timeline never has to stop and compute.
+let warmToken = 0;
+function warmVolumes() {
+  const token = ++warmToken, d = S.data;
+  const cur = Math.round((S.t - d.times[0]) / 3600000);
+  const order = d.times.map((_, i) => i).sort((a, b) => Math.abs(a - cur) - Math.abs(b - cur));
+  const idle = window.requestIdleCallback || ((f) => setTimeout(() => f({ timeRemaining: () => 8 }), 60));
+  const step = (deadline) => {
+    if (token !== warmToken) return;
+    while (order.length && S.volumes.has(order[0])) order.shift();
+    if (!order.length) return;
+    if (!S.playing || deadline.timeRemaining() > 12) volumeAt(order.shift());
+    idle(step, { timeout: 1500 });
+  };
+  idle(step, { timeout: 1500 });
 }
 const m = (km) => `${Math.round((km * 1000) / 50) * 50} m`;
 function reportModels() {
@@ -100,6 +131,7 @@ function setTime(t, fromSlider) {
   S.view.setRain(rain);
   const sp = sunPosition(S.t, ISLAND.lat, ISLAND.lon);
   S.view.setSun(sunVector(sp), sp.altitude);
+  S.wind.setGain(0.2 + 0.4 * Math.min(Math.max((sp.altitude + 4) / 14, 0), 1));
   // fine cloud texture slides along with the low-level wind
   const w = lowLevelWind(d.points[Math.floor((GRID_NX * GRID_NY) / 2)], i0);
   const hours = (S.t - d.times[0]) / 3600000;
@@ -181,16 +213,24 @@ function renderSunset() {
   $('sunsetMore').hidden = all.length <= 3;
   $('sunsetMore').textContent = S.sunsetAll ? 'Show less' : 'Show all';
   $('sunsetList').querySelectorAll('li[data-id]').forEach((li) => {
-    li.onclick = () => { const sp = S.spots.find((s) => s.id === li.dataset.id); flyTo(sp.lon, sp.lat, 14); setTime(ss[k].t - 20 * 60000); };
+    li.onclick = () => { const sp = S.spots.find((s) => s.id === li.dataset.id); flyTo(sp.lon, sp.lat, 14); setTime(ss[k].t - 20 * 60000); for (const L of S.labels) if (L.kind === 'spot') L.el.classList.toggle('picked', L.ref === sp); };
   });
   for (const L of S.labels) if (L.kind === 'spot') {
     const r = all.find((x) => x.spot.id === L.ref.id), b = L.el.querySelector('.b');
     b.textContent = r ? r.score : '';
+    L.el.classList.toggle('dim', !r || r.score < 10);
     b.style.setProperty('--c', r ? scoreColor(r.score) : '#8e8e93');
     L.el.title = r ? `${L.ref.name} — ${r.why}` : L.ref.name;
   }
 }
 $('sunsetMore').onclick = () => { S.sunsetAll = !S.sunsetAll; renderSunset(); };
+function pickSpot(sp) {
+  flyTo(sp.lon, sp.lat, 14);
+  for (const L of S.labels) if (L.kind === 'spot') L.el.classList.toggle('picked', L.ref === sp);
+  S.sunsetAll = true; renderSunset();
+  const li = $('sunsetList').querySelector(`li[data-id="${sp.id}"]`);
+  if (li) { li.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); li.classList.add('hl'); setTimeout(() => li.classList.remove('hl'), 1800); }
+}
 
 // ---------- labels (HTML overlay projected each frame)
 function addLabel(kind, ref, html, onclick) {
@@ -218,11 +258,8 @@ function updateLabels() {
   }
 }
 function flyTo(lon, lat, dist) {
-  const w = lonLatToWorld(lon, lat), c = S.view.controls, cam = S.view.camera;
-  const y = S.terrain.heightAt(w.x, w.z) * VEX;
-  const off = cam.position.clone().sub(c.target).setLength(dist);
-  off.y = Math.max(off.y, dist * 0.35);
-  S.fly = { t: 0, fromT: c.target.clone(), toT: new THREE.Vector3(w.x, y, w.z), fromP: cam.position.clone(), toP: new THREE.Vector3(w.x, y, w.z).add(off) };
+  const w = lonLatToWorld(lon, lat);
+  S.rig.lookAt(w.x, w.z, dist);
 }
 
 // ---------- webcams
@@ -260,6 +297,7 @@ function camEvidence(c) { return S.state?.analysis?.cams?.[c.id] || null; }
 function selectCam(c) {
   S.selCam = c;
   for (const L of S.labels) if (L.kind === 'cam') L.el.classList.toggle('sel', L.ref === c);
+  document.body.classList.toggle('cam-open', !!c);
   if (!c) { $('camCard').hidden = true; $('camCard').innerHTML = ''; return; }
   $('lCams').checked = true; camGroup.visible = true;
   const ob = camEvidence(c), parts = [];
@@ -337,7 +375,7 @@ async function loadState(allowTrigger = true) {
 }
 function refreshAfterState() {
   S.volumes.clear(); S.pair = [-1, -1];
-  if (S.data) { setTime(S.t); computeScores(); renderSunset(); updateStatus(); }
+  if (S.data) { setTime(S.t); computeScores(); renderSunset(); updateStatus(); warmVolumes(); }
   if (S.selCam) selectCam(S.selCam);
 }
 function updateStatus() {
@@ -371,6 +409,7 @@ async function loadData() {
   computeScores();
   S.sunsetIdx = nearestSunset(); renderSunset();
   updateStatus();
+  warmVolumes();
 }
 
 async function init() {
@@ -385,13 +424,14 @@ async function init() {
     $('status').textContent = '';
     throw e;
   }
+  S.rig = createCameraRig(THREE, S.view, S.terrain);
   S.wind = createWind(THREE, S.terrain, S.tgrid, VOL.nx, VOL.nz);
   S.view.overlay.add(S.wind.mesh);
   pipe.report('sun', 'ok', 'NOAA solar position formulas');
   // static registries
   const getJson = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); };
   S.spots = (await getJson('data/spots.json')).spots;
-  S.spots.forEach((sp) => addLabel('spot', sp, `<span class="b"></span><span class="n">${esc(sp.name)}</span>`, () => { flyTo(sp.lon, sp.lat, 14); }));
+  S.spots.forEach((sp) => addLabel('spot', sp, `<span class="b"></span><span class="n">${esc(sp.name)}</span>`, () => pickSpot(sp)));
   try {
     const reg = await pipe.run('src_webcams', () => getJson('data/webcams.json'));
     S.cams = reg.webcams;
@@ -405,12 +445,12 @@ async function init() {
   $('lClouds').onchange = (e) => { S.view.cloudMat.uniforms.uClouds.value = e.target.checked ? 1 : 0; };
   $('lHigh').onchange = (e) => { S.view.cloudMat.uniforms.uHigh.value = e.target.checked ? 1 : 0; };
   $('lRain').onchange = (e) => { S.view.cloudMat.uniforms.uRainOn.value = e.target.checked ? 1 : 0; };
-  $('lOro').onchange = (e) => { S.orographic = e.target.checked; S.volumes.clear(); S.pair = [-1, -1]; setTime(S.t); computeScores(); renderSunset(); };
+  $('lOro').onchange = (e) => { S.orographic = e.target.checked; S.volumes.clear(); S.pair = [-1, -1]; setTime(S.t); computeScores(); renderSunset(); warmVolumes(); };
   $('lWind').onchange = (e) => { S.wind.mesh.visible = e.target.checked && S.windOk; };
   S.wind.mesh.visible = $('lWind').checked && S.windOk;
   $('lCams').onchange = (e) => { camGroup.visible = e.target.checked; if (!e.target.checked) selectCam(null); };
-  $('lFeeds').onchange = (e) => { $('feeds').hidden = !e.target.checked; };
-  $('feedsClose').onclick = () => { $('lFeeds').checked = false; $('feeds').hidden = true; };
+  $('lFeeds').onchange = (e) => { $('feeds').hidden = !e.target.checked; document.body.classList.toggle('feeds-open', e.target.checked); };
+  $('feedsClose').onclick = () => { $('lFeeds').checked = false; $('feeds').hidden = true; document.body.classList.remove('feeds-open'); };
   $('lObs').onchange = () => { loadState(false).then(refreshAfterState); };
   $('model').onchange = (e) => { S.model = e.target.value; loadData().catch(console.error); };
   $('reload').onclick = () => loadData().then(() => loadState()).then(refreshAfterState).catch(console.error);
@@ -420,6 +460,23 @@ async function init() {
     if (Date.now() - S.data.generated > 65 * 60000) loadData().catch(console.error);
   }, 10 * 60000);
 
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) S.rig.intro();
+  const gl = $('gl');
+  gl.addEventListener('pointerdown', () => gl.classList.add('dragging'));
+  addEventListener('pointerup', () => gl.classList.remove('dragging'));
+  let shown = 0;
+  // one gentle hint for first-time visitors, gone at the first touch
+  let hinted = false;
+  try { hinted = localStorage.getItem('mwm-hint') === '1'; } catch { /* private mode */ }
+  if (!hinted) {
+    const touch = matchMedia('(pointer: coarse)').matches;
+    $('hint').textContent = touch ? 'Drag to move · pinch to zoom · two fingers to spin and tilt' : 'Drag to look around · scroll to zoom · right-drag to move';
+    setTimeout(() => $('hint').classList.add('on'), 4200);
+    const off = () => { $('hint').classList.remove('on'); try { localStorage.setItem('mwm-hint', '1'); } catch { /* ignore */ } };
+    gl.addEventListener('pointerdown', off, { once: true }); gl.addEventListener('wheel', off, { once: true, passive: true });
+    setTimeout(off, 16000);
+  }
+  gl.addEventListener('dblclick', (ev) => S.rig.zoom(-5.5, ev));
   let last = performance.now(), frames = 0, slow = 0;
   const { renderer, scene, camera, controls, cloudMat } = S.view;
   const tick = (now) => {
@@ -428,17 +485,12 @@ async function init() {
       const end = S.data.times[S.data.times.length - 1];
       setTime(S.t >= end ? S.data.times[0] : S.t + dt * 1200); // 20 forecast-minutes per second
     }
-    if (S.fly) {
-      S.fly.t = Math.min(1, S.fly.t + dt / 900);
-      const k = S.fly.t * S.fly.t * (3 - 2 * S.fly.t);
-      controls.target.lerpVectors(S.fly.fromT, S.fly.toT, k); camera.position.lerpVectors(S.fly.fromP, S.fly.toP, k);
-      if (S.fly.t >= 1) S.fly = null;
-    }
     cloudMat.uniforms.uClock.value = (now / 1000) * 0.35;
     S.wind.update(dt);
-    controls.update();
+    S.rig.update(dt);
     renderer.render(scene, camera);
     updateLabels();
+    if (shown < 3 && ++shown === 3) $('veil').classList.add('gone'); // lift the veil once real frames are on screen
     // adapt resolution if the volume render is too heavy for this GPU
     frames++; if (dt > 45) slow++;
     if (frames === 90) { if (slow > 60 && renderer.getPixelRatio() > 0.6) { renderer.setPixelRatio(renderer.getPixelRatio() * 0.7); pipe.report('render', 'warn', `slow GPU → resolution scaled to ${renderer.getPixelRatio().toFixed(2)}×`); } frames = 0; slow = 0; }
@@ -448,4 +500,4 @@ async function init() {
   pipe.report('render', 'ok', 'WebGL2 ray-marched volume');
 }
 
-init().catch((e) => { console.error(e); if ($('banner').hidden) { $('banner').hidden = false; $('banner').textContent = `Error: ${e.message}`; } });
+init().catch((e) => { console.error(e); $('veilMsg').textContent = 'Something went wrong'; $('veil').classList.add('gone'); if ($('banner').hidden) { $('banner').hidden = false; $('banner').textContent = `Error: ${e.message}`; } });

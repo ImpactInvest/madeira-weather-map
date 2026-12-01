@@ -33,14 +33,14 @@ export async function loadTerrain() {
 
 // Terrain tint (sRGB-ish): warm coastal greens -> dark laurel forest -> heath -> bare rock.
 function terrainColor(hKm, slope, out) {
-  const stops = [[0, 0.46, 0.46, 0.26], [0.25, 0.33, 0.42, 0.21], [0.8, 0.17, 0.32, 0.15], [1.3, 0.36, 0.40, 0.22], [1.6, 0.56, 0.48, 0.35], [1.9, 0.62, 0.55, 0.47]];
+  const stops = [[0, 0.46, 0.46, 0.26], [0.25, 0.33, 0.42, 0.21], [0.8, 0.17, 0.32, 0.15], [1.3, 0.30, 0.37, 0.19], [1.6, 0.40, 0.37, 0.25], [1.9, 0.44, 0.38, 0.31]];
   let k = 1;
   while (k < stops.length - 1 && stops[k][0] < hKm) k++;
   const a = stops[k - 1], b = stops[k], f = Math.min(Math.max((hKm - a[0]) / (b[0] - a[0]), 0), 1);
   const rock = Math.min(Math.max((slope - 0.7) / 0.8, 0), 1) * 0.55;
   for (let c = 0; c < 3; c++) {
     const v = a[c + 1] + f * (b[c + 1] - a[c + 1]);
-    out[c] = v * (1 - rock) + [0.47, 0.39, 0.33][c] * rock;
+    out[c] = v * (1 - rock) + [0.38, 0.31, 0.26][c] * rock;
   }
 }
 
@@ -131,11 +131,46 @@ function makeNoiseTextures() {
   return { shape, detail };
 }
 
+// ---------------------------------------------------------------- water surface texture
+// A tileable height field made of several octaves of smooth noise. RG = surface slope, B = height.
+// The sea shader scrolls three differently scaled copies over each other, which never visibly
+// repeats and has none of the regular "corrugated" look of summed sine waves.
+function makeWaterTexture(THREE) {
+  const N = 256, h = new Float32Array(N * N);
+  let seed = 9001;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  let amp = 1, total = 0;
+  for (const F of [4, 8, 16, 32, 64]) {
+    const g = new Float32Array(F * F);
+    for (let i = 0; i < g.length; i++) g[i] = rnd();
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const fx = (x / N) * F, fy = (y / N) * F, x0 = Math.floor(fx), y0 = Math.floor(fy);
+      let tx = fx - x0, ty = fy - y0; tx = tx * tx * tx * (tx * (tx * 6 - 15) + 10); ty = ty * ty * ty * (ty * (ty * 6 - 15) + 10);
+      const a = g[(y0 % F) * F + (x0 % F)], b = g[(y0 % F) * F + ((x0 + 1) % F)], c = g[((y0 + 1) % F) * F + (x0 % F)], d = g[((y0 + 1) % F) * F + ((x0 + 1) % F)];
+      // ridged shaping gives the slightly pointed crests of real wind waves
+      const v = (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty;
+      h[y * N + x] += amp * (1 - Math.abs(2 * v - 1) * 0.7);
+    }
+    total += amp; amp *= 0.52;
+  }
+  const data = new Uint8Array(N * N * 4);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = y * N + x, l = y * N + ((x + N - 1) % N), r = y * N + ((x + 1) % N), u = ((y + N - 1) % N) * N + x, d = ((y + 1) % N) * N + x;
+    const sx = ((h[r] - h[l]) / total) * 14, sy = ((h[d] - h[u]) / total) * 14;
+    data[i * 4] = Math.max(0, Math.min(255, 128 + sx * 127)); data[i * 4 + 1] = Math.max(0, Math.min(255, 128 + sy * 127));
+    data[i * 4 + 2] = Math.round((h[i] / total) * 255); data[i * 4 + 3] = 255;
+  }
+  const t = new THREE.DataTexture(data, N, N, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+  return t;
+}
+
 // ---------------------------------------------------------------- shared GLSL
 const GLSL_COMMON = `
   uniform vec3 uSunV, uZenith, uHorizon, uGlow, uSunCol, uAmbTop, uAmbBot, uGrade;
-  uniform float uNight, uExposure, uHazeK;
-  float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+  uniform float uNight, uExposure, uHazeK, uFrame;
+  float ign(vec2 p){ p += uFrame * vec2(5.588238, 3.143129); return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
   float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   vec3 skyBase(vec3 d){
     float y = max(d.y, 0.0), s = max(dot(d, uSunV), 0.0);
@@ -165,11 +200,18 @@ const GLSL_COMMON = `
 `;
 const GLSL_VOL = `
   uniform sampler3D uVolA, uVolB; uniform float uMix; uniform vec3 uHalf;
+  // Outside the forecast grid the edge values are held and faded out over half a domain width,
+  // so the cloud field thins into the distance instead of stopping at a visible border.
+  float edgeFade(vec2 uv){
+    vec2 o = max(max(-uv, uv - 1.0), 0.0);
+    return 1.0 - smoothstep(0.0, 0.5, max(o.x, o.y) + 0.35 * min(o.x, o.y));
+  }
   float fracFast(vec3 p){ // final cloud fraction at the current hour, no wind advection (cheap)
     vec2 uv = (p.xz + uHalf.xz) / (2.0 * uHalf.xz);
-    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 || p.y < 0.0 || p.y > uHalf.y) return 0.0;
+    if (p.y < 0.0 || p.y > uHalf.y) return 0.0;
+    float e = edgeFade(uv); if (e <= 0.0) return 0.0;
     vec3 q = vec3(uv.x, pow(p.y / uHalf.y, 1.0 / 1.8), uv.y);
-    return mix(texture(uVolA, q).g, texture(uVolB, q).g, uMix);
+    return mix(texture(uVolA, q).g, texture(uVolB, q).g, uMix) * e;
   }
 `;
 const PRE = 'precision highp float; precision highp sampler3D;';
@@ -198,7 +240,7 @@ export function createScene(canvas, terrain) {
     uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() },
     uSunCol: { value: new THREE.Color(1, 1, 1) }, uAmbTop: { value: new THREE.Color(0.5, 0.55, 0.6) }, uAmbBot: { value: new THREE.Color(0.2, 0.2, 0.2) },
     uGrade: { value: new THREE.Color(1, 1, 1) }, uNight: { value: 0 }, uExposure: { value: 0.82 }, uHazeK: { value: 0.0055 },
-    uClock: { value: 0 },
+    uClock: { value: 0 }, uFrame: { value: 0 },
   };
 
   // --- terrain
@@ -251,10 +293,18 @@ export function createScene(canvas, terrain) {
     fragmentShader: `${PRE} uniform sampler3D uShape; ${GLSL_COMMON} ${GLSL_VOL}
       varying vec3 vW, vN, vC;
       void main(){
+        if (vW.y < 0.004) discard; // the sea floor skirt must never show through the water
         vec3 n = normalize(vN), V = vW - cameraPosition; float dist = length(V); vec3 rd = V / dist;
         vec3 alb = pow(vC, vec3(2.2));
         float dn = texture(uShape, vec3(vW.x * 0.41, vW.z * 0.41, 0.31)).r;
         alb *= mix(1.0, 0.82 + 0.4 * dn, 1.0 - smoothstep(6.0, 40.0, dist));
+        // close up the ground gets finer texture and small relief, so slopes do not look like plastic
+        float close = 1.0 - smoothstep(2.0, 16.0, dist);
+        if (close > 0.0) {
+          vec4 fine = texture(uShape, vec3(vW.x * 1.7, vW.z * 1.7, 0.63));
+          alb *= mix(1.0, 0.80 + 0.42 * fine.g, close);
+          n = normalize(n + vec3(fine.b - 0.5, 0.0, fine.a - 0.5) * 0.55 * close);
+        }
         float ndl = max(dot(n, uSunV), 0.0);
         // cloud shadows: look up the volume where the sun ray crosses a few cloud altitudes
         float tot = 0.0;
@@ -276,14 +326,10 @@ export function createScene(canvas, terrain) {
 
   // --- sea
   const seaMat = new THREE.ShaderMaterial({
-    uniforms: { ...U, uHeight: { value: hTex }, uHalf: halfU },
+    uniforms: { ...U, uHeight: { value: hTex }, uWater: { value: makeWaterTexture(THREE) }, uVolA: { value: volA }, uVolB: { value: volB }, uMix: mixU, uHalf: halfU },
     vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `${PRE} uniform sampler2D uHeight; uniform float uClock; uniform vec3 uHalf; ${GLSL_COMMON}
+    fragmentShader: `${PRE} uniform sampler2D uHeight, uWater; uniform float uClock; ${GLSL_COMMON} ${GLSL_VOL}
       varying vec3 vW;
-      vec2 wv(vec2 p, vec2 dir, float lam, float slope, float spd, float foot){
-        float ph = dot(p, dir) * 6.2831853 / lam + uClock * spd;
-        return dir * cos(ph) * slope * (1.0 - smoothstep(0.12 * lam, 0.5 * lam, foot));
-      }
       float land(vec2 xz){
         vec2 uv = (xz + uHalf.xz) / (2.0 * uHalf.xz);
         if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;
@@ -291,17 +337,30 @@ export function createScene(canvas, terrain) {
       }
       void main(){
         vec3 V = vW - cameraPosition; float dist = length(V); vec3 rd = V / dist;
-        vec2 p = vW.xz; float foot = dist * 0.0042;
-        vec2 g = wv(p, normalize(vec2(0.82, 0.57)), 0.95, 0.022, 0.7, foot)
-               + wv(p, normalize(vec2(0.35, 0.94)), 0.47, 0.026, 1.0, foot)
-               + wv(p, normalize(vec2(-0.55, 0.83)), 0.23, 0.028, 1.45, foot)
-               + wv(p, normalize(vec2(0.95, -0.30)), 0.105, 0.022, 2.1, foot)
-               + wv(p, normalize(vec2(-0.8, -0.6)), 0.052, 0.014, 3.0, foot);
-        g *= 1.0 - smoothstep(12.0, 70.0, dist);
+        vec2 p = vW.xz; float t = uClock * 0.6;
+        // three drifting layers: long swell, wind waves, fine ripples. Each fades out with distance
+        // before it could shimmer, leaving a calm, slightly rough surface far away.
+        vec4 w1 = texture(uWater, p * 0.021 + t * vec2(0.0055, 0.0032));
+        vec4 w2 = texture(uWater, p * 0.083 + t * vec2(-0.0105, 0.0078) + w1.rg * 0.02);
+        vec4 w3 = texture(uWater, p * 0.37 + t * vec2(0.019, -0.026));
+        float f1 = 1.0 - smoothstep(120.0, 420.0, dist), f2 = 1.0 - smoothstep(35.0, 140.0, dist), f3 = 1.0 - smoothstep(6.0, 34.0, dist);
+        vec2 g = (w1.rg - 0.5) * 0.16 * f1 + (w2.rg - 0.5) * 0.20 * f2 + (w3.rg - 0.5) * 0.15 * f3;
         vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
-        float F = 0.02 + 0.98 * pow(1.0 - clamp(dot(n, -rd), 0.0, 1.0), 5.0);
-        vec3 R = reflect(rd, n); R.y = abs(R.y) * 0.98 + 0.002;
+        float ndv = clamp(dot(n, -rd), 0.0, 1.0);
+        float F = 0.02 + 0.90 * pow(1.0 - ndv, 5.0);
+        vec3 R = reflect(rd, n); R.y = abs(R.y) * 0.98 + 0.004; R = normalize(R);
+        // what the surface mirrors: sky, and the clouds standing above it
         vec3 refl = skyBase(R);
+        float cl = 0.0, shade = 0.0;
+        float sunUp = clamp(uSunV.y * 3.0, 0.0, 1.0);
+        if (dist < 260.0) {
+          vec3 q = vW + R * (3.0 / max(R.y, 0.06));                     // reflected ray at ~1.5 km
+          cl = fracFast(q) * (1.0 - smoothstep(60.0, 200.0, length(q.xz - p)));
+          if (uSunV.y > 0.03) shade = fracFast(vW + uSunV * (2.6 / uSunV.y)) * 0.9 + fracFast(vW + uSunV * (6.0 / uSunV.y)) * 0.35;
+        }
+        float lit = mix(0.22, 1.0, exp(-1.6 * shade));                 // cloud shadow on the water
+        vec3 cloudCol = uAmbTop * 0.85 + uSunCol * 0.42 * sunUp;
+        refl = mix(refl, cloudCol, clamp(cl * 1.15, 0.0, 0.85));
         // coast proximity -> turquoise shallows and a soft foam line
         float near = 0.0, mid = 0.0, rim = 0.0;
         vec2 uv = (p + uHalf.xz) / (2.0 * uHalf.xz);
@@ -312,16 +371,21 @@ export function createScene(canvas, terrain) {
           rim *= 0.25; near *= 0.25; mid *= 0.125;
         }
         float shallow = clamp(near * 0.9 + mid * 0.8 + rim, 0.0, 1.0);
-        vec3 deep = vec3(0.004, 0.034, 0.075), shal = vec3(0.025, 0.28, 0.30);
-        float sunUp = clamp(uSunV.y * 3.0, 0.0, 1.0);
-        vec3 light = uAmbTop * 0.9 + uSunCol * 0.18 * sunUp;
-        vec3 body = mix(deep, shal, shallow) * light * 2.2 + deep * 0.15;
-        float foam = smoothstep(0.1, 0.9, rim) * (0.5 + 0.5 * sin(dot(p, vec2(5.3, 3.1)) + uClock * 1.6 + g.x * 40.0));
+        // water body: deep ocean blue, lighter where waves face the light, turquoise over the shelf
+        vec3 deep = vec3(0.005, 0.040, 0.086), scatter = vec3(0.010, 0.105, 0.135), shal = vec3(0.030, 0.290, 0.300);
+        vec3 light = uAmbTop * 0.95 + uSunCol * 0.20 * sunUp * lit;
+        float crest = smoothstep(0.45, 0.95, w2.b * f2 + w1.b * 0.35 * f1);
+        vec3 body = mix(mix(deep, scatter, 0.35 + 0.45 * crest * sunUp), shal, shallow) * light * 2.1 + deep * 0.12;
+        // sun on the water: a wide soft path with a brighter core, dimmed under cloud
         float sp = max(dot(R, uSunV), 0.0);
-        vec3 glint = uSunCol * (pow(sp, 700.0) * 90.0 + pow(sp, 90.0) * 1.1 + pow(sp, 12.0) * 0.09);
-        vec3 c = mix(body, refl, F) + glint * F * 1.6;
-        c = mix(c, (uAmbTop + uSunCol * 0.35 * sunUp) * 0.9, foam * 0.55 * (1.0 - smoothstep(30.0, 90.0, dist)));
+        vec3 glint = uSunCol * lit * (pow(sp, 420.0) * 22.0 + pow(sp, 60.0) * 1.3 + pow(sp, 9.0) * 0.10);
+        vec3 c = mix(body, refl, F) + glint * (0.25 + 0.75 * F);
+        // foam: an irregular, slowly breathing line along the shore
+        float breath = 0.5 + 0.5 * sin(t * 0.9 + w1.b * 9.0);
+        float foam = smoothstep(0.15, 0.9, rim) * smoothstep(0.35, 0.75, w3.b * 0.6 + w2.b * 0.4 + breath * 0.25) * (1.0 - smoothstep(25.0, 80.0, dist));
+        c = mix(c, (uAmbTop + uSunCol * 0.40 * sunUp * lit) * 0.92, foam * 0.6);
         c = mix(c, hazeCol(rd), hazeAmt(dist, cameraPosition.y, 0.0));
+        c += (ign(gl_FragCoord.xy) - 0.5) * (1.0 / 255.0); // no banding on the big smooth gradients
         gl_FragColor = vec4(finalize(c), 1.0);
       }`,
   });
@@ -364,7 +428,7 @@ export function createScene(canvas, terrain) {
       uniform float uClock, uClouds, uRainOn, uHigh; uniform vec2 uWind[4]; uniform vec3 uSunDir, uDrift;
       ${GLSL_COMMON} ${GLSL_VOL}
       varying vec3 vW;
-      const float VEX = ${VEX.toFixed(2)}; const float HTOP = ${H_TOP.toFixed(1)}; const int STEPS = 110;
+      const float VEX = ${VEX.toFixed(2)}; const float HTOP = ${H_TOP.toFixed(1)}; const int STEPS = 136; const float EXT = 2.0;
       vec2 windAt(float hkm){ // steering wind (world km per hour) at this height
         if (hkm < 0.75) return uWind[0];
         if (hkm < 1.5) return mix(uWind[0], uWind[1], (hkm - 0.75) / 0.75);
@@ -377,15 +441,15 @@ export function createScene(canvas, terrain) {
       // stays put, because cap and upslope clouds form in place while the air flows through.
       float frac(vec3 p){
         vec2 uv = (p.xz + uHalf.xz) / (2.0 * uHalf.xz);
-        if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 || p.y < 0.0 || p.y > uHalf.y) return 0.0;
+        if (p.y < 0.0 || p.y > uHalf.y) return 0.0;
+        float e = edgeFade(uv); if (e <= 0.0) return 0.0;
         vec3 q = vec3(uv.x, pow(p.y / uHalf.y, 1.0 / 1.8), uv.y);
-        vec2 e = smoothstep(vec2(0.0), vec2(0.07), uv) * smoothstep(vec2(0.0), vec2(0.07), 1.0 - uv); // soft domain edge
         vec2 w = windAt(p.y / VEX) / (2.0 * uHalf.xz);
         vec2 a0 = texture(uVolA, q).rg, b0 = texture(uVolB, q).rg;
         float bgA = texture(uVolA, vec3(q.x - w.x * uMix, q.y, q.z - w.y * uMix)).r;
         float bgB = texture(uVolB, vec3(q.x + w.x * (1.0 - uMix), q.y, q.z + w.y * (1.0 - uMix))).r;
         float forced = mix(a0.g - a0.r, b0.g - b0.r, uMix);
-        return clamp(mix(bgA, bgB, uMix) + forced, 0.0, 1.0) * e.x * e.y;
+        return clamp(mix(bgA, bgB, uMix) + forced, 0.0, 1.0) * e;
       }
       // coverage remap of the billow noise -> density 0..1 (cov = data-driven fraction)
       float billow(vec3 p, float cov, float lod){
@@ -405,7 +469,7 @@ export function createScene(canvas, terrain) {
       float phase(float c, float k){ return mix(hgN(c, -0.28 * k), hgN(c, 0.62 * k), 0.3) * 0.5 + 0.5 * 0.35; }
       void main(){
         vec3 ro = cameraPosition, rd = normalize(vW - ro);
-        vec3 bmin = vec3(-uHalf.x, 0.0, -uHalf.z), bmax = vec3(uHalf.x, uHalf.y, uHalf.z);
+        vec3 bmin = vec3(-uHalf.x * EXT, 0.0, -uHalf.z * EXT), bmax = vec3(uHalf.x * EXT, uHalf.y, uHalf.z * EXT);
         vec3 inv = 1.0 / rd, ta = (bmin - ro) * inv, tb = (bmax - ro) * inv;
         vec3 tmin = min(ta, tb), tmax = max(ta, tb);
         float t0 = max(max(tmin.x, tmin.y), max(tmin.z, 0.0)), t1 = min(tmax.x, min(tmax.y, tmax.z));
@@ -418,14 +482,16 @@ export function createScene(canvas, terrain) {
         vec3 acc = vec3(0.0); float T = 1.0, wsum = 0.0, skip = 1.0;
         for (int i = 0; i < STEPS; i++) {
           if (t >= t1 || T < 0.03) break;
-          float ds = min(clamp(0.14 + 0.03 * t, 0.14, 1.0) * skip, 1.2);
           vec3 p = ro + rd * t;
+          float ds = min(clamp(0.14 + 0.03 * t, 0.14, 0.9 + 0.006 * t) * skip, 1.0 + 0.007 * t);
+          // never step over a whole cloud layer: limit the vertical travel per step (finer in the low-cloud band)
+          ds = min(ds, (p.y < 7.0 ? 0.42 : 1.1) / max(abs(rd.y), 0.07));
           vec2 uv = (p.xz + uHalf.xz) / (2.0 * uHalf.xz);
           float ground = texture(uHeight, uv).r * 2.0 * VEX;
           if (p.y < ground) break;
           float cf = frac(p) * uClouds * (p.y > 3.0 * VEX ? uHigh : 1.0);
           if (cf > 0.012) {
-            skip = 1.0; ds = min(ds, 0.55);
+            skip = 1.0; ds = min(ds, 0.55 + 0.006 * t);
             float hi = smoothstep(2.6 * VEX, 4.6 * VEX, p.y);
             float lod = 1.0 - smoothstep(8.0, 40.0, t);
             float d = hi < 0.99 ? billow(p, cf, lod) : 0.0;
@@ -455,7 +521,7 @@ export function createScene(canvas, terrain) {
             skip = min(skip * 1.25, 1.8);
           }
           if (uRainOn > 0.5 && p.y < 2.4 * VEX) {
-            float r = texture(uRain, vec2(uv.x, 1.0 - uv.y)).r * 12.0; // mm/h
+            float r = texture(uRain, vec2(uv.x, 1.0 - uv.y)).r * 12.0 * edgeFade(uv); // mm/h
             if (r > 0.08) {
               float under = smoothstep(0.05, 0.5, fracFast(p + vec3(0.0, 1.6, 0.0)));
               float streak = texture(uShape, vec3(p.x * 0.1, p.y * 0.012 + uClock * 0.12, p.z * 0.1)).r;
@@ -474,10 +540,11 @@ export function createScene(canvas, terrain) {
         gl_FragColor = vec4(finalize(col) * alpha, alpha);
       }`,
   });
-  const cloudBox = new THREE.Mesh(new THREE.BoxGeometry(2 * HALF_X, topY, 2 * HALF_Z), cloudMat);
+  const cloudBox = new THREE.Mesh(new THREE.BoxGeometry(4 * HALF_X, topY, 4 * HALF_Z), cloudMat); // twice the data domain, see EXT
   cloudBox.position.y = topY / 2; cloudBox.renderOrder = 10; cloudBox.frustumCulled = false;
   scene.add(cloudBox);
 
+  scene.onBeforeRender = () => { U.uFrame.value = (U.uFrame.value + 1) % 8; };
   const overlay = new THREE.Group(); // webcam cones, wind arrows: drawn over the clouds
   overlay.renderOrder = 20;
   scene.add(overlay);
@@ -503,14 +570,15 @@ export function createScene(canvas, terrain) {
     U.uSunCol.value.setRGB(...sunCol);
     // sky ambient seen by clouds and ground
     const ambTopDay = mix3([0.46, 0.34, 0.36], [0.50, 0.62, 0.86], warm);
-    U.uAmbTop.value.setRGB(...mix3([0.030, 0.045, 0.095], ambTopDay, day));
-    U.uAmbBot.value.setRGB(...mix3([0.012, 0.016, 0.034], mix3([0.30, 0.22, 0.17], [0.20, 0.23, 0.24], warm), day));
+    U.uAmbTop.value.setRGB(...mix3([0.060, 0.082, 0.160], ambTopDay, day)); // night keeps a soft moonlit ambient
+    U.uAmbBot.value.setRGB(...mix3([0.024, 0.032, 0.062], mix3([0.30, 0.22, 0.17], [0.20, 0.23, 0.24], warm), day));
     U.uZenith.value.setRGB(...mix3([0.0012, 0.0025, 0.012], mix3([0.06, 0.10, 0.26], [0.07, 0.20, 0.52], warm), day));
     U.uHorizon.value.setRGB(...mix3([0.006, 0.010, 0.026], mix3([0.50, 0.34, 0.34], [0.50, 0.66, 0.86], warm), day));
     U.uGlow.value.setRGB(...mix3([1.0, 0.42, 0.14], [1.0, 0.86, 0.62], warm).map((v) => v * up * (1.0 + 0.8 * gold)));
     U.uGrade.value.setRGB(...mix3([1.0, 1.0, 1.0], [1.05, 1.0, 0.92], warm * day));
     U.uNight.value = 1 - smooth(-12, -3, alt);
-    U.uHazeK.value = 0.0048 + 0.0032 * gold;
+    U.uHazeK.value = 0.0036 + 0.0016 * gold;
+    U.uExposure.value = 0.82 + 0.42 * (1 - day); // eyes adapt in the dark
     sunLight.position.copy(dir).multiplyScalar(300); sunLight.target.position.set(0, 0, 0);
     sunLight.color.setRGB(...sunCol.map((v) => Math.min(v / 3, 1))); sunLight.intensity = 2.6 * up;
     hemi.intensity = 0.25 + 1.0 * day; hemi.color.setRGB(...mix3([0.3, 0.35, 0.6], [0.75, 0.84, 1.0], day));

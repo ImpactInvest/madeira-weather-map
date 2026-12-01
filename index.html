@@ -10,6 +10,13 @@
 </head>
 <body>
 <canvas id="gl"></canvas>
+<div id="veil" aria-hidden="true">
+  <div class="veil-in">
+    <h1>Madeira</h1>
+    <p id="veilMsg">Reading the sky…</p>
+    <div class="veil-bar"><i></i></div>
+  </div>
+</div>
 <div id="labels"></div>
 
 <header id="top">
@@ -57,6 +64,8 @@
 </section>
 
 <section id="camCard" class="glass" hidden></section>
+
+<div id="hint" role="status"></div>
 
 <footer id="timeline" class="glass">
   <button id="play" class="round solid" title="Play" aria-label="Play">
