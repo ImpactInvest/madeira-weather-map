@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Madeira — clouds, rain and sunsets in 3D</title>
 <meta name="description" content="Open-source 3D map of Madeira showing where the clouds and rain are now and over the next hours, with sunset-spot scoring and live webcams.">
 <meta name="theme-color" content="#0b0d10">
@@ -53,11 +53,16 @@
 
 <section id="sunset" class="glass">
   <div class="head">
-    <div><span class="cap">Sunset</span><span id="sunsetWhen"></span></div>
+    <button id="sunsetFold" class="fold" aria-expanded="true" aria-controls="sunsetBody" title="Show or hide the list">
+      <span class="cap">Sunset</span><span id="sunsetWhen"></span><span id="sunsetBest"></span>
+      <svg class="chev" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
     <div id="sunsetTabs" class="seg"></div>
   </div>
-  <ol id="sunsetList"></ol>
-  <button id="sunsetMore" class="text">Show all</button>
+  <div id="sunsetBody" class="fold-body"><div>
+    <ol id="sunsetList"></ol>
+    <button id="sunsetMore" class="text">Show all</button>
+  </div></div>
 </section>
 
 <section id="feeds" class="glass" hidden>

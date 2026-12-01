@@ -274,6 +274,7 @@ function renderSunset() {
   $('sunsetList').innerHTML = list.map((r) => `<li data-id="${r.spot.id}"><div class="score" style="--s:${r.score};--c:${scoreColor(r.score)}"><span>${r.score}</span></div><div style="min-width:0"><div class="name">${esc(r.spot.name)}</div><div class="why">${esc(r.why)}</div></div></li>`).join('')
     || '<li style="cursor:default"><div></div><div class="why">No sunset in the forecast window</div></li>';
   $('sunset').classList.toggle('all', !!S.sunsetAll);
+  $('sunsetBest').innerHTML = all[0] ? `· <b>${esc(all[0].spot.name)}</b> ${all[0].score}` : '';
   $('sunsetMore').hidden = all.length <= 3;
   $('sunsetMore').textContent = S.sunsetAll ? 'Show less' : 'Show all';
   $('sunsetList').querySelectorAll('li[data-id]').forEach((li) => {
@@ -288,6 +289,42 @@ function renderSunset() {
   }
 }
 $('sunsetMore').onclick = () => { S.sunsetAll = !S.sunsetAll; renderSunset(); };
+// the sunset card folds to a single line; on a phone it starts folded until the user opens it
+const prefs = (() => { try { return JSON.parse(localStorage.getItem('mwm-ui') || '{}'); } catch { return {}; } })();
+const savePrefs = () => { try { localStorage.setItem('mwm-ui', JSON.stringify(prefs)); } catch { /* private mode */ } };
+function foldSunset(folded) {
+  $('sunset').classList.toggle('folded', folded);
+  $('sunsetFold').setAttribute('aria-expanded', String(!folded));
+}
+foldSunset(prefs.sunsetFolded ?? matchMedia('(max-width: 760px)').matches);
+$('sunsetFold').onclick = () => { prefs.sunsetFolded = !$('sunset').classList.contains('folded'); foldSunset(prefs.sunsetFolded); savePrefs(); };
+
+// ---------- touch: the page stays put
+// iOS ignores user-scalable=no, so page pinch-zoom is stopped here; one-finger drags that start
+// outside a scrollable list are stopped too, so the page never rubber-bands.
+for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, (e) => e.preventDefault(), { passive: false });
+const scrollerOf = (el) => {
+  for (; el && el !== document.body; el = el.parentElement) {
+    const cs = getComputedStyle(el);
+    if ((/(auto|scroll)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight + 1) || (/(auto|scroll)/.test(cs.overflowX) && el.scrollWidth > el.clientWidth + 1)) return el;
+  }
+  return null;
+};
+document.addEventListener('touchmove', (e) => {
+  if (e.touches.length > 1 || (e.target.tagName !== 'INPUT' && !scrollerOf(e.target))) { if (e.cancelable) e.preventDefault(); }
+}, { passive: false });
+// panels above the timeline follow its height (it wraps onto two rows on a phone)
+new ResizeObserver(() => {
+  const r = $('timeline').getBoundingClientRect();
+  document.documentElement.style.setProperty('--tl-top', `${Math.round(innerHeight - r.top)}px`);
+}).observe($('timeline'));
+
+// ---------- clean view: tap the map to put the panels away, tap again to bring them back
+function setCalm(on) {
+  document.body.classList.add('settled');
+  document.body.classList.toggle('calm', on);
+  if (on) { setPopover('layers', 'layersBtn', false); setPopover('info', 'infoBtn', false); }
+}
 function pickSpot(sp) {
   flyTo(sp.lon, sp.lat, 14);
   for (const L of S.labels) if (L.kind === 'spot') L.el.classList.toggle('picked', L.ref === sp);
@@ -535,6 +572,7 @@ async function init() {
     throw e;
   }
   S.rig = createCameraRig(THREE, S.view, S.terrain);
+  S.rig.onTap = () => { if (document.body.classList.contains('ready')) setCalm(!document.body.classList.contains('calm')); };
   S.wind = createWind(THREE, S.terrain, S.tgrid, VOL.nx, VOL.nz);
   S.view.overlay.add(S.wind.mesh);
   pipe.report('sun', 'ok', 'NOAA solar position formulas');
@@ -581,7 +619,7 @@ async function init() {
   try { hinted = localStorage.getItem('mwm-hint') === '1'; } catch { /* private mode */ }
   if (!hinted) {
     const touch = matchMedia('(pointer: coarse)').matches;
-    $('hint').textContent = touch ? 'Drag to move · pinch to zoom · two fingers to spin and tilt' : 'Drag to look around · scroll to zoom · right-drag to move';
+    $('hint').textContent = touch ? 'Drag to move · pinch to zoom · tap the map to hide the panels' : 'Drag to look around · scroll to zoom · right-drag to move';
     setTimeout(() => $('hint').classList.add('on'), 4200);
     const off = () => { $('hint').classList.remove('on'); try { localStorage.setItem('mwm-hint', '1'); } catch { /* ignore */ } };
     gl.addEventListener('pointerdown', off, { once: true }); gl.addEventListener('wheel', off, { once: true, passive: true });
@@ -615,5 +653,7 @@ function liftVeil() {
   // the veil's words drift away first, then the colour dissolves into the map and the panels follow
   $('veil').classList.add('gone');
   document.body.classList.add('ready');
+  // once the panels have arrived, drop their entrance animations so they can be hidden and shown
+  setTimeout(() => document.body.classList.add('settled'), 2700);
 }
 init().catch((e) => { console.error(e); $('veilMsg').textContent = 'Something went wrong'; liftVeil(); if ($('banner').hidden) { $('banner').hidden = false; $('banner').textContent = `Error: ${e.message}`; } });

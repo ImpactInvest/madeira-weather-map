@@ -51,16 +51,23 @@ export function createCameraRig(THREE, view, terrain) {
   //   double tap          zoom in
   // Touch pointers are handled here and never reach OrbitControls (mouse and pen still do).
   const touches = new Map();
-  let gesture = null, panVel = new THREE.Vector3(), spinVel = 0, lastTap = 0;
-  const groundAt = (x, y, out, planeY) => {
+  let gesture = null, panVel = new THREE.Vector3(), spinVel = 0, lastTap = 0, tapTimer = 0;
+  // Ground point under a screen position. Points far beyond the orbit centre are refused: near the
+  // horizon a few pixels cover tens of km, and grabbing there would fling the map away.
+  const groundAt = (x, y, out, planeY, reach = 600) => {
     const r = el.getBoundingClientRect();
     ndc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
     ground.constant = -planeY;
     const hit = ray.ray.intersectPlane(ground, out);
     ground.constant = -0.6;
-    return !!hit && out.distanceTo(camera.position) < 600;
+    return !!hit && out.distanceTo(camera.position) < reach;
   };
+  const orbitDist = () => camera.position.distanceTo(controls.target);
+  const grabReach = () => Math.min(600, orbitDist() * 4);
+  // the most the map may move for a finger movement of `px` pixels: about what it would move if
+  // the touched point were at the orbit centre, with some headroom
+  const stepCap = (px) => (3 * orbitDist() * px) / Math.max(el.clientHeight, 1);
   const rotateAbout = (pivot, angle) => {
     const c = Math.cos(angle), s = Math.sin(angle);
     for (const v of [camera.position, controls.target]) {
@@ -83,7 +90,8 @@ export function createCameraRig(THREE, view, terrain) {
     panVel.set(0, 0, 0); spinVel = 0; zoomVel = 0; fly = null;
     if (touches.size === 1) {
       const t = [...touches.values()][0];
-      gesture = groundAt(t.x, t.y, grab, controls.target.y) ? { kind: 'pan', t: performance.now() } : null;
+      // sky or far horizon under the finger: drag as if the orbit centre had been grabbed
+      gesture = { kind: 'pan', t: performance.now(), t0: performance.now(), x: t.x, y: t.y, x0: t.x, y0: t.y, onMap: t.onMap, moved: false, far: !groundAt(t.x, t.y, grab, controls.target.y, grabReach()) };
     } else if (touches.size === 2) {
       const g = two();
       gesture = { kind: 'two', mode: null, d0: g.d, ang0: g.ang, cy0: g.cy, a0: { ...g.a }, b0: { ...g.b }, last: g };
@@ -99,7 +107,9 @@ export function createCameraRig(THREE, view, terrain) {
     if (!isTouch(ev) || !onMap(ev)) return;
     if (ev.target === el) { ev.stopImmediatePropagation(); ev.preventDefault(); }
     try { el.setPointerCapture(ev.pointerId); } catch { /* synthetic events */ }
-    touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, onMap: ev.target === el });
+    clearTimeout(tapTimer);
+    if (touches.size > 1) lastTap = 0; // two fingers down is never a tap
     if (touches.size === 1) {
       const now = performance.now();
       if (now - lastTap < 300) { pickAnchor(ev); zoomVel = -5.5; lastTap = 0; } else lastTap = now;
@@ -114,12 +124,26 @@ export function createCameraRig(THREE, view, terrain) {
     if (!gesture) return;
     const now = performance.now();
     if (gesture.kind === 'pan') {
-      if (!groundAt(t.x, t.y, cur, controls.target.y)) return;
-      const dx = grab.x - cur.x, dz = grab.z - cur.z;
+      const px = Math.hypot(t.x - gesture.x, t.y - gesture.y);
+      if (!gesture.moved && Math.hypot(t.x - gesture.x0, t.y - gesture.y0) > 8) { gesture.moved = true; lastTap = 0; } // a drag, not a tap
+      if (!gesture.moved) return;
+      let dx, dz;
+      if (!gesture.far && groundAt(t.x, t.y, cur, controls.target.y, 1e9)) { dx = grab.x - cur.x; dz = grab.z - cur.z; }
+      else { // screen-space drag, scaled by the distance to the orbit centre
+        const k = (1.6 * orbitDist()) / Math.max(el.clientHeight, 1), mx = t.x - gesture.x, my = t.y - gesture.y;
+        const az = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
+        dx = -(mx * Math.cos(az) + my * Math.sin(az)) * k; dz = -(-mx * Math.sin(az) + my * Math.cos(az)) * k;
+      }
+      const m = Math.hypot(dx, dz), cap = stepCap(px);
+      const capped = m > cap;
+      if (capped) { dx *= cap / m; dz *= cap / m; }
+      gesture.x = t.x; gesture.y = t.y;
       camera.position.x += dx; camera.position.z += dz; controls.target.x += dx; controls.target.z += dz;
+      if (capped && !gesture.far) { camera.updateMatrixWorld(); groundAt(t.x, t.y, grab, controls.target.y, 1e9); } // re-grab what is under the finger now
       const dt = Math.max(now - gesture.t, 1); gesture.t = now;
       panVel.set(panVel.x * 0.6 + (dx / dt) * 400, 0, panVel.z * 0.6 + (dz / dt) * 400); // km per second, smoothed
-      lastTap = 0;
+      const vmax = orbitDist() * 2.2, v = panVel.length();
+      if (v > vmax) panVel.multiplyScalar(vmax / v);
     } else if (gesture.kind === 'two' && touches.size === 2) {
       const g = two(), G = gesture;
       if (!G.mode) { // decide once what this gesture is
@@ -157,6 +181,10 @@ export function createCameraRig(THREE, view, terrain) {
     ev.stopImmediatePropagation();
     touches.delete(ev.pointerId);
     const was = gesture;
+    // a quick, still, single tap on bare map (not the first half of a double tap)
+    if (!touches.size && was?.kind === 'pan' && !was.moved && was.onMap && performance.now() - was.t0 < 350 && lastTap) {
+      tapTimer = setTimeout(() => api.onTap?.(), 310);
+    }
     if (touches.size) { startGesture(); if (was?.kind === 'two') spinVel = 0; return; }
     // momentum: only if the finger was still moving when it lifted
     if (was?.kind === 'pan' && performance.now() - was.t > 70) panVel.set(0, 0, 0);
@@ -241,5 +269,6 @@ export function createCameraRig(THREE, view, terrain) {
     if (ev) pickAnchor(ev); else anchor.copy(controls.target);
     zoomVel = clamp(zoomVel + impulse, -9, 9);
   }
-  return { update, flyTo, lookAt, intro, zoom, cancel, get busy() { return !!fly; } };
+  const api = { update, flyTo, lookAt, intro, zoom, cancel, onTap: null, get busy() { return !!fly; } };
+  return api;
 }
