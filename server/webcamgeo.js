@@ -27,11 +27,14 @@ export async function orientCameras(cams, frames, terrain) {
   const poses = await loadPoses();
   const now = new Date().toISOString();
   const notes = { stored: 0, ok: 0, moved: 0, unverified: 0, calibrated: [], failed: [] };
-  // 1. keep this run's skylines (derived points only) for the next calibration
+  // 1. keep this run's skylines (derived points only), but only for cameras that will need them:
+  //    not yet oriented, failed, moved, or due. At most the latest 10 per camera are kept.
+  const needs = (id) => { const p = poses.get(id); return !p || p.status !== 'ok' || (Date.now() - +new Date(p.updated_at)) / 86400000 > RECALIBRATE_DAYS - 2; };
   for (const cam of cams) {
     const f = frames[cam.id];
-    if (!f || f.inCloud || f.skyline.length < MIN_SKYLINE_PTS) continue;
+    if (!f || f.inCloud || f.skyline.length < MIN_SKYLINE_PTS || !needs(cam.id)) continue;
     await db().query('insert into camera_skyline (cam_id, at, aspect, pts) values ($1, $2, $3, $4)', [cam.id, now, f.aspect, JSON.stringify(f.skyline.map((p) => [+p.u.toFixed(4), +p.v.toFixed(4)]))]);
+    await db().query(`delete from camera_skyline where cam_id = $1 and id not in (select id from camera_skyline where cam_id = $1 order by at desc limit 10)`, [cam.id]);
     notes.stored++;
   }
   // 2. is each calibrated camera still pointing where we think?
@@ -48,7 +51,8 @@ export async function orientCameras(cams, frames, terrain) {
   const due = cams.filter((c) => frames[c.id] && !frames[c.id].inCloud).map((c) => {
     const p = poses.get(c.id);
     const age = p ? (Date.now() - +new Date(p.updated_at)) / 86400000 : Infinity;
-    const rank = !p ? 0 : p.status === 'moved' ? 1 : age > RECALIBRATE_DAYS ? 2 : 9;
+    // a failed first attempt (cloudy skyline, too few frames) is retried after a day, not two weeks
+    const rank = !p ? 0 : p.status === 'moved' ? 1 : p.status === 'failed' && age > 1 ? 2 : age > RECALIBRATE_DAYS ? 3 : 9;
     return { c, rank, age };
   }).filter((x) => x.rank < 9).sort((a, b) => a.rank - b.rank || b.age - a.age).slice(0, CALIBRATE_PER_RUN);
   for (const { c } of due) {
@@ -56,8 +60,11 @@ export async function orientCameras(cams, frames, terrain) {
     const { rows } = await db().query(
       `select pts from camera_skyline where cam_id = $1 and abs(aspect - $2) < 0.01 order by at desc limit 6`, [c.id, f.aspect]);
     const pts = rows.flatMap((r) => r.pts.map(([u, v]) => ({ u, v })));
-    if (pts.length < MIN_SKYLINE_PTS * 2) continue; // wait for more clear frames
-    const fit = { ...fitPose(pts, f.aspect, profileFor(c, terrain.heightAt), { bearing: c.bearing_deg, fov: c.fov_deg, confidence: c.bearing_confidence }), aspect: f.aspect, frames: rows.length };
+    if (rows.length < 2 || pts.length < MIN_SKYLINE_PTS * 2) continue; // wait for clear frames from at least two runs
+    const prof = profileFor(c, terrain.heightAt);
+    const fit = { ...fitPose(pts, f.aspect, prof, { bearing: c.bearing_deg, fov: c.fov_deg, confidence: c.bearing_confidence }), aspect: f.aspect, frames: rows.length };
+    // where the terrain model puts the skyline in this camera's frame, for drawing over the live view
+    if (fit.pose) fit.skyline = predictedSkyline(fit.pose, f.aspect, prof, 32).map((s) => (s.v == null ? null : +s.v.toFixed(3)));
     const status = fit.confidence === 'low' ? 'failed' : 'ok';
     await db().query(
       `insert into camera_pose (cam_id, pose, fit, status, updated_at, checked_at) values ($1, $2, $3, $4, now(), now())
@@ -123,18 +130,12 @@ async function updateTextureRef(camId, p, f, rays) {
   p.ref = ref;
 }
 
-// For the app: each oriented camera's pose and the skyline the terrain model predicts for it.
-export function poseSummary(cams, poses, heightAt) {
+// For the app: each oriented camera's pose (no terrain work here: /api/state must stay cheap).
+export function poseSummary(poses) {
   const out = {};
-  for (const cam of cams) {
-    const p = poses.get(cam.id);
-    if (!p || !p.pose) continue;
-    const prof = profileFor(cam, heightAt);
-    out[cam.id] = {
-      status: p.status, pose: p.pose, confidence: p.fit?.confidence, checked_at: p.checked_at,
-      // where the terrain model puts the skyline in this camera's frame: drawn over the live view
-      skyline: predictedSkyline(p.pose, p.fit?.aspect || 16 / 9, prof, 32).map((s) => (s.v == null ? null : +s.v.toFixed(3))),
-    };
+  for (const [id, p] of poses) {
+    if (!p.pose) continue;
+    out[id] = { status: p.status, pose: p.pose, confidence: p.fit?.confidence, checked_at: p.checked_at, aspect: p.fit?.aspect, skyline: p.fit?.skyline || null };
   }
   return out;
 }

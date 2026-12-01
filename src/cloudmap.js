@@ -60,7 +60,10 @@ export function classifyBins(feat, pose, eye, heightAt, opts = {}) {
       if (b.cloud == null) continue;
       if (Number.isFinite(D)) {
         // sky-like where the terrain model puts a slope: cloud in front of it, if it looks like cloud
-        if (b.cloud >= 0.6 && D < 40) { cls = 'hidden'; weight = b.cloud; } else continue;
+        // Only nearby: grey haze over distant slopes looks just like this. Further out it needs the
+        // camera's own clear-day reference to show that the slope is normally visible there.
+        const maxD = ref != null && ref >= 0.04 ? 25 : 12;
+        if (b.cloud >= 0.6 && D < maxD) { cls = 'hidden'; weight = b.cloud; } else continue;
       } else if (lowSun) continue; // colour says little at sunrise / sunset
       else if (b.cloud >= 0.6) { cls = 'cloud'; weight = b.cloud; }
       else if (b.cloud <= 0.25) { cls = 'clear'; weight = 1 - b.cloud; }
@@ -70,12 +73,23 @@ export function classifyBins(feat, pose, eye, heightAt, opts = {}) {
       const textured = ref != null ? b.texture >= Math.max(0.04, ref * 0.45) : b.texture >= 0.06 || b.sat >= 0.2;
       const featureless = b.texture < (ref != null ? ref * 0.2 : 0.02) && b.sat < 0.1 && b.lum > 120;
       if (textured) { cls = 'terrain'; weight = D < 25 ? 1 : 0.6; }
-      else if (featureless && D < 25) { cls = 'hidden'; weight = 0.8; }
+      else if (featureless && D < (ref != null ? 20 : 12)) { cls = 'hidden'; weight = 0.8; }
       else continue; // haze, shadow, water glare: undecided
     } else continue;
     rays.push({ az: d.az, el: d.el, D, cls, w: weight });
   }
-  return rays;
+  // Haze or cloud? Haze hides everything beyond some distance; cloud hides a slope while slopes
+  // just as far away elsewhere in the frame are still visible. So a "hidden" slope at distance D
+  // only counts if this same frame shows clearly textured terrain at a similar distance.
+  const seenD = rays.filter((r) => r.cls === 'terrain').map((r) => r.D).sort((a, b) => a - b);
+  const seenNear = (D) => {
+    let lo = 0, hi = seenD.length;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (seenD[m] < D * 0.75) lo = m + 1; else hi = m; }
+    let n = 0;
+    for (let i = lo; i < seenD.length && seenD[i] <= D * 1.3; i++) n++;
+    return n;
+  };
+  return rays.filter((r) => r.cls !== 'hidden' || r.D < 1.5 || seenNear(r.D) >= 6);
 }
 
 // ---- 2. fuse rays from all cameras --------------------------------------------------------------
@@ -104,20 +118,32 @@ export function fuse(cams, prior, heightAt) {
       if (v >= 0) add(v, dh || dx || dz ? 1.5 : 3);
     }
   }
-  // pass 1: free space
+  // pass 1: free space. Rays from one camera are not independent: dozens of neighbouring rays
+  // cross the same 1.2 km voxel. Per camera, clearing grows only with the log of the ray count,
+  // and is scaled down where the same camera also sees cloud through that voxel (partly cloudy).
   for (const c of cams) {
     if (c.inCloud) continue;
+    const free = new Map(), occ = new Map();
     for (const r of c.rays) {
-      if (r.cls !== 'clear' && r.cls !== 'terrain') continue;
-      const end = r.cls === 'terrain' ? r.D - 0.3 : 60;
+      const isFree = r.cls === 'clear' || r.cls === 'terrain';
+      if (!isFree && r.cls !== 'cloud' && r.cls !== 'hidden') continue;
+      const end = r.cls === 'terrain' ? r.D - 0.3 : r.cls === 'hidden' ? r.D - 0.1 : 60;
       const seen = new Set();
       for (const { s, p } of walk(c.eye, r.az, r.el, 0.15, end)) {
         const v = voxelOf(p.x, p.z, p.h);
         if (v < 0) { if (Math.abs(p.x) > HALF_X || Math.abs(p.z) > HALF_Z) break; continue; }
         if (seen.has(v)) continue;
         seen.add(v);
-        add(v, -W_FREE[r.cls] * r.w * Math.exp(-s / FREE_RANGE[r.cls]));
+        if (isFree) {
+          const w = W_FREE[r.cls] * r.w * Math.exp(-s / FREE_RANGE[r.cls]);
+          const f = free.get(v) || { n: 0, w: 0 };
+          f.n++; f.w = Math.max(f.w, w); free.set(v, f);
+        } else occ.set(v, (occ.get(v) || 0) + 1);
       }
+    }
+    for (const [v, f] of free) {
+      const mixed = f.n / (f.n + (occ.get(v) || 0));
+      add(v, -f.w * Math.min(3, 1 + Math.log2(f.n)) * mixed);
     }
   }
   const cleared = new Map(L); // snapshot: cloud is shared out against the free-space evidence only
@@ -145,23 +171,27 @@ export function fuse(cams, prior, heightAt) {
   // Share each ray's cloud out; then let every ray lean towards voxels that OTHER cameras also
   // put cloud in (a few rounds). Where views cross, the cloud concentrates; a cloud seen by one
   // camera only stays spread along its rays, which is honest.
-  const perCam = cams.map(() => new Map());
+  // support: { per: Map per camera, total: Map over all cameras }. "Other cameras" = total - own,
+  // which keeps a round linear in the number of candidates instead of x cameras.
   const share = (support) => {
-    perCam.forEach((m) => m.clear());
+    const per = cams.map(() => new Map()), total = new Map();
     for (const r of occRays) {
-      const own = perCam[r.ci];
+      const own = per[r.ci];
       let sum = r.outside;
       const ws = [];
       for (const [v, w0] of r.cand) {
-        let other = 0;
-        if (support) for (let k = 0; k < cams.length; k++) if (k !== r.ci) other += support[k].get(v) || 0;
-        const w = w0 * Math.exp(Math.min(3, 2.5 * other));
+        const other = support ? (support.total.get(v) || 0) - (support.per[r.ci].get(v) || 0) : 0;
+        const w = w0 * Math.exp(Math.min(3, 2.5 * Math.max(0, other)));
         ws.push([v, w]); sum += w;
       }
       if (sum <= 0) continue;
-      for (const [v, w] of ws) own.set(v, (own.get(v) || 0) + r.mass * (w / sum) * Math.min(1, 6 * w / sum + 0.3));
+      for (const [v, w] of ws) {
+        const d = r.mass * (w / sum) * Math.min(1, 6 * w / sum + 0.3);
+        own.set(v, (own.get(v) || 0) + d);
+        total.set(v, (total.get(v) || 0) + d);
+      }
     }
-    return perCam.map((m) => new Map(m));
+    return { per, total };
   };
   let support = share(null);
   for (let round = 0; round < 3; round++) support = share(support);
@@ -171,19 +201,21 @@ export function fuse(cams, prior, heightAt) {
     for (const w of r.cand.values()) inMap += w;
     if (r.outside > inMap) offMap++; else placed++;
   }
-  for (const m of support) for (const [v, d] of m) add(v, d);
+  for (const [v, d] of support.total) add(v, d);
   return { L, placed, offMap };
 }
 
-// Sparse cells the app needs: [ix, iz, k, logOdds * 10] for voxels with clear evidence, low levels only.
-export function cellsOut(L, minAbs = 0.6) {
+// Sparse cells the app needs: [ix, iz, k, logOdds * 10] for voxels with clear evidence, low levels
+// only. Clear air is everywhere a camera looks, so only well-established clear cells are sent.
+export function cellsOut(L, { cloudMin = 0.6, clearMin = 1.5, max = 6000 } = {}) {
   const out = [];
   for (const [v, l] of L) {
-    if (Math.abs(l) < minAbs) continue;
+    if (l > 0 ? l < cloudMin : -l < clearMin) continue;
     const { ix, iz, k } = voxelCoords(v);
     if (levelHeightKm(k) > MAP_TOP_KM) continue;
     out.push([ix, iz, k, Math.round(l * 10)]);
   }
+  if (out.length > max) { out.sort((a, b) => Math.abs(b[3]) - Math.abs(a[3])); out.length = max; } // strongest evidence first
   return out;
 }
 

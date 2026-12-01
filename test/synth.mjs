@@ -11,7 +11,8 @@ const noise = (x, y) => { // value noise
 };
 
 // clouds: [{ x, z, h, r }] spheres (km). fog: true renders the whole frame as the inside of a cloud.
-export function renderFrame({ eye, pose, heightAt, w = 480, h = 270, clouds = [], fog = false, overlay = true }) {
+// greyHaze: km over which distant terrain fades into colourless grey (a hazy, clear day).
+export function renderFrame({ eye, pose, heightAt, w = 480, h = 270, clouds = [], fog = false, overlay = true, greyHaze = null }) {
   const data = new Uint8Array(w * h * 3), aspect = w / h;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = (y * w + x) * 3;
@@ -37,7 +38,8 @@ export function renderFrame({ eye, pose, heightAt, w = 480, h = 270, clouds = []
       const n = noise(p.x * 9, p.z * 9) * 0.6 + noise(p.x * 37, p.z * 37) * 0.4;
       const grain = (noise(x * 0.9, y * 0.9) - 0.5) * 40 * (1 - haze); // fine detail the eye (and the edge filter) sees
       if (ground <= 0.0005) { r = 30 + n * 30; g = 70 + n * 35; b = 105 + n * 30; } else { r = 60 + n * 70 + grain; g = 85 + n * 70 + grain; b = 40 + n * 40 + grain * 0.6; }
-      r = r * (1 - haze) + 160 * haze; g = g * (1 - haze) + 180 * haze; b = b * (1 - haze) + 205 * haze;
+      if (greyHaze) { const k = Math.min(0.97, D / greyHaze); r = r * (1 - k) + 196 * k; g = g * (1 - k) + 198 * k; b = b * (1 - k) + 202 * k; }
+      else { r = r * (1 - haze) + 160 * haze; g = g * (1 - haze) + 180 * haze; b = b * (1 - haze) + 205 * haze; }
     } else {
       const t = Math.min(1, Math.max(0, d.el / 25));
       r = 175 - 90 * t; g = 205 - 60 * t; b = 240 - 10 * t;

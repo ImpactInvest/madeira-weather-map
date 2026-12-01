@@ -324,7 +324,11 @@ export async function runPipeline({ trigger = 'manual', model = null, forceForec
   await stage(stages, 'cloudmap', async () => {
     if (!poses || !mainBuilt) return { status: 'skipped', detail: !poses ? 'no camera orientation this run' : 'no forecast to use as a prior' };
     const r = await mapClouds(cams, frames, poses, terrainSrv, mainBuilt.data);
-    if (analysis && r.cloudmap) analysis.cloudmap = r.cloudmap;
+    if (r.cloudmap) {
+      await db().query(`insert into cloud_map (id, at, data) values (1, $1, $2) on conflict (id) do update set at = excluded.at, data = excluded.data`, [r.cloudmap.at, JSON.stringify(r.cloudmap)]);
+      const kb = Math.round(JSON.stringify(r.cloudmap).length / 1024);
+      r.detail += ` (${kb} kB)`;
+    }
     return r;
   });
 
@@ -344,6 +348,11 @@ export async function latestState() {
   const usage = await openMeteoUsage();
   const ranking = await modelSkill();
   let cameras = {};
-  try { cameras = poseSummary(await loadCams(), await loadPoses(), (await loadTerrainServer()).heightAt); } catch { /* table may not exist yet */ }
-  return { cameras, last, analysis: withAnalysis?.analysis || null, analysis_at: withAnalysis?.started_at || null, history, running, counts, usage, models: ranking.models, best_model: ranking.best };
+  let cloudmap = null;
+  try {
+    cameras = poseSummary(await loadPoses());
+    cloudmap = (await db().query('select data from cloud_map where id = 1 and at > now() - interval \'4 hours\'')).rows[0]?.data || null;
+  } catch { /* tables may not exist yet */ }
+  const analysisOut = withAnalysis?.analysis ? { ...withAnalysis.analysis, cloudmap } : null;
+  return { cameras, last, analysis: analysisOut, analysis_at: withAnalysis?.started_at || null, history, running, counts, usage, models: ranking.models, best_model: ranking.best };
 }

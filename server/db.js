@@ -71,6 +71,11 @@ const SCHEMA = [
      ref jsonb,                      -- per-bin texture on clear days
      updated_at timestamptz not null default now(),
      checked_at timestamptz)`,
+  // latest webcam cloud map only (it is large and only the newest one is ever used)
+  `create table if not exists cloud_map (
+     id int primary key default 1,
+     at timestamptz not null,
+     data jsonb not null)`,
   `create table if not exists pipeline_runs (
      id bigserial primary key,
      started_at timestamptz not null default now(),

@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { loadTerrainServer } from '../server/terrain.js';
 import { fromRgb, analyseFrame } from '../server/skyline.js';
-import { camEye, horizonProfile, pixelToDir, dirToPixel } from '../src/camgeo.js';
+import { camEye, horizonProfile, pixelToDir, dirToPixel, rayHit, rayPoint } from '../src/camgeo.js';
 import { fitPose, checkPose } from '../src/campose.js';
 import { classifyBins, fuse, cellsOut, voxelOf, voxelCoords } from '../src/cloudmap.js';
-import { buildVolume, terrainGrid, sampleVolume, VOL } from '../src/cloudfield.js';
+import { buildVolume, terrainGrid, VOL } from '../src/cloudfield.js';
 import { demoData } from '../src/demo.js';
 import { renderFrame } from './synth.mjs';
 
@@ -94,6 +94,32 @@ test('a clear frame puts no cloud on the map, and visible terrain clears the air
   assert.ok(cells.filter((c) => c[3] < 0).length > 100);
 });
 
+test('grey haze over distant slopes on a clear day is not mistaken for cloud', () => {
+  // views with far ridges fading into grey (the case that fooled an earlier version)
+  for (const [id, bearing, pitch] of [['nm-pico-do-arieiro', 290, -4], ['nm-pico-do-arieiro', 100, -4], ['nm-boaventura', 95, -1]]) {
+    const eye = camEye(cam(id), heightAt), pose = { bearing, hfov: 70, pitch, roll: 0, k1: 0 };
+    const fr = renderFrame({ eye, pose, heightAt, greyHaze: 14 });
+    const rays = classifyBins(analyseFrame(fromRgb(fr.data, fr.w, fr.h, 3)), pose, eye, heightAt, {});
+    const { L } = fuse([{ eye, rays }], () => 0.05, heightAt);
+    const cloudy = cellsOut(L).filter((c) => c[3] > 0).length;
+    assert.equal(cloudy, 0, `${id}: ${cloudy} cloud cells from haze; rays ${JSON.stringify(rays.reduce((a, r) => ({ ...a, [r.cls]: (a[r.cls] || 0) + 1 }), {}))}`);
+  }
+});
+
+test('fog in front of a slope is placed where it is, from a single camera', () => {
+  for (const [id, bearing, u, v] of [['nm-boaventura', 200, 0.5, 0.45], ['nm-pico-do-arieiro', 290, 0.4, 0.6]]) {
+    const eye = camEye(cam(id), heightAt), pose = { bearing, hfov: 70, pitch: -3, roll: 0, k1: 0 };
+    const q = pixelToDir(pose, 16 / 9, u, v), D = rayHit(eye, heightAt, q.az, q.el), P = rayPoint(eye, q.az, q.el, D * 0.8);
+    const fr = renderFrame({ eye, pose, heightAt, clouds: [{ x: P.x, z: P.z, h: P.h, r: 0.6 }] });
+    const rays = classifyBins(analyseFrame(fromRgb(fr.data, fr.w, fr.h, 3)), pose, eye, heightAt, {});
+    const { L } = fuse([{ eye, rays }], () => 0.05, heightAt);
+    const [best] = [...L].sort((a, b) => b[1] - a[1]);
+    const got = voxelCoords(best[0]), want = voxelCoords(voxelOf(P.x, P.z, P.h));
+    assert.ok(best[1] > 0.5, `${id}: evidence ${best[1]}`);
+    assert.ok(Math.abs(got.ix - want.ix) <= 1 && Math.abs(got.iz - want.iz) <= 1 && Math.abs(got.k - want.k) <= 1, `${id}: ${JSON.stringify(got)} vs ${JSON.stringify(want)}`);
+  }
+});
+
 test('the cloud map nudges the forecast volume where cameras saw cloud or clear air', () => {
   const tgrid = terrainGrid(heightAt);
   const d = demoData(Date.UTC(2026, 5, 1, 12));
@@ -106,5 +132,4 @@ test('the cloud map nudges the forecast volume where cameras saw cloud or clear 
   assert.ok(down[o] < 40, `down ${plain[o]} -> ${down[o]}`);
   assert.equal(none[o], plain[o]);
   assert.equal(up[o - 1], plain[o - 1]); // the travelling channel is left alone
-  void sampleVolume;
 });
