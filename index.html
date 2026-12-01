@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Madeira — clouds, rain and sunsets in 3D</title>
+<meta name="description" content="Open-source 3D map of Madeira showing where the clouds and rain are now and over the next hours, with sunset-spot scoring and live webcams.">
+<meta name="theme-color" content="#0b0d10">
+<link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="labels"></div>
+
+<header id="top">
+  <div class="brand">
+    <h1>Madeira</h1>
+    <p id="status">Loading…</p>
+  </div>
+  <div class="actions">
+    <button id="pipeBtn" class="round" title="Data pipeline" aria-label="Data pipeline"><span id="pipeDot" class="dot"></span></button>
+    <button id="layersBtn" class="round" title="Layers" aria-label="Layers" aria-expanded="false">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 12.5 9 5 9-5"/><path d="m3 17 9 5 9-5" opacity=".5"/></svg>
+    </button>
+  </div>
+</header>
+
+<div id="banner" hidden></div>
+
+<section id="layers" class="glass" hidden>
+  <label class="sw"><span>Clouds</span><input type="checkbox" id="lClouds" checked><i></i></label>
+  <label class="sw"><span>High cloud</span><input type="checkbox" id="lHigh" checked><i></i></label>
+  <label class="sw"><span>Rain</span><input type="checkbox" id="lRain" checked><i></i></label>
+  <label class="sw"><span>Wind</span><input type="checkbox" id="lWind" checked><i></i></label>
+  <label class="sw"><span>Sunset spots</span><input type="checkbox" id="lSpots" checked><i></i></label>
+  <label class="sw"><span>Webcams</span><input type="checkbox" id="lCams"><i></i></label>
+  <label class="sw"><span>Webcam feeds</span><input type="checkbox" id="lFeeds"><i></i></label>
+  <hr>
+  <label class="sw"><span>Terrain effect</span><input type="checkbox" id="lOro" checked><i></i></label>
+  <div class="rowline"><span>Model</span><select id="model"></select></div>
+  <button id="reload" class="text">Refresh forecast</button>
+</section>
+
+<section id="sunset" class="glass">
+  <div class="head">
+    <div><span class="cap">Sunset</span><span id="sunsetWhen"></span></div>
+    <div id="sunsetTabs" class="seg"></div>
+  </div>
+  <ol id="sunsetList"></ol>
+  <button id="sunsetMore" class="text">Show all</button>
+</section>
+
+<section id="feeds" class="glass" hidden>
+  <div class="head"><span class="cap">Webcams</span><button id="feedsClose" class="x" aria-label="Close">×</button></div>
+  <div id="feedGrid"></div>
+</section>
+
+<section id="camCard" class="glass" hidden></section>
+
+<footer id="timeline" class="glass">
+  <button id="play" class="round solid" title="Play" aria-label="Play">
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path id="playIcon" d="M8 5v14l11-7z"/></svg>
+  </button>
+  <div class="when">
+    <div id="clock">––:––</div>
+    <div id="sunInfo"></div>
+  </div>
+  <div id="track">
+    <div id="trackBg"></div>
+    <input type="range" id="time" min="0" max="1" step="1" value="0" aria-label="Time">
+    <div id="trackLabels"></div>
+  </div>
+  <div class="jump">
+    <button id="now" class="text">Now</button>
+    <button id="toSunset" class="text">Sunset</button>
+  </div>
+</footer>
+
+<div id="pipeModal" class="modal" hidden>
+  <div class="modalBox glass">
+    <div class="head"><span class="title">Data pipeline</span><button id="pipeClose" class="x" aria-label="Close">×</button></div>
+    <p class="hint">Sources on the left, what you see on the right. Green is working, amber is a fallback, red is broken, grey is unused.</p>
+    <div id="pipeGraph"></div>
+  </div>
+</div>
+
+<div id="credits">Weather <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> · Terrain Mapzen · Webcams NetMadeira, Madeira-Web</div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

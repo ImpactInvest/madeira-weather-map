@@ -1,0 +1,7 @@
+# generated at deploy time by .github/workflows/deploy.yml
+data/forecast.json
+data/webcam_obs.json
+_site/
+node_modules/
+__pycache__/
+.DS_Store

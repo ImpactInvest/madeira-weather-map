@@ -1,0 +1,11 @@
+{
+  "west": -17.4,
+  "east": -16.2,
+  "south": 32.35,
+  "north": 33.2,
+  "width": 1536,
+  "height": 1088,
+  "max_m": 1825.9748709280852,
+  "encoding": "(R*256+G)/8 metres",
+  "source": "Mapzen Terrain Tiles on AWS (terrarium), zoom 11"
+}

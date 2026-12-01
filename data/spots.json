@@ -1,0 +1,27 @@
+{
+  "note": "Sunset viewpoints. Coordinates are approximate (±300 m); ground elevation is read from the DEM at runtime. PRs welcome.",
+  "spots": [
+    {"id": "arieiro", "name": "Pico do Arieiro", "lat": 32.7356, "lon": -16.9289, "elevation_m": 1818},
+    {"id": "ruivo", "name": "Pico Ruivo", "lat": 32.7589, "lon": -16.9431, "elevation_m": 1862},
+    {"id": "bica-da-cana", "name": "Bica da Cana", "lat": 32.7567, "lon": -17.0553, "elevation_m": 1580},
+    {"id": "lombo-do-mouro", "name": "Lombo do Mouro", "lat": 32.7430, "lon": -17.0350, "elevation_m": 1300},
+    {"id": "paul-da-serra", "name": "Paul da Serra (Fonte do Bispo)", "lat": 32.7860, "lon": -17.1650, "elevation_m": 1240},
+    {"id": "fanal", "name": "Fanal forest", "lat": 32.8090, "lon": -17.1410, "elevation_m": 1150},
+    {"id": "ponta-do-pargo", "name": "Ponta do Pargo lighthouse", "lat": 32.8140, "lon": -17.2630, "elevation_m": 300},
+    {"id": "garganta-funda", "name": "Garganta Funda", "lat": 32.8010, "lon": -17.2540, "elevation_m": 330},
+    {"id": "achadas-da-cruz", "name": "Achadas da Cruz", "lat": 32.8540, "lon": -17.2110, "elevation_m": 450},
+    {"id": "porto-moniz", "name": "Porto Moniz", "lat": 32.8670, "lon": -17.1700, "elevation_m": 10},
+    {"id": "paul-do-mar", "name": "Paul do Mar", "lat": 32.7570, "lon": -17.2290, "elevation_m": 10},
+    {"id": "jardim-do-mar", "name": "Jardim do Mar", "lat": 32.7370, "lon": -17.2110, "elevation_m": 15},
+    {"id": "calheta", "name": "Calheta beach", "lat": 32.7170, "lon": -17.1760, "elevation_m": 5},
+    {"id": "ponta-do-sol", "name": "Ponta do Sol", "lat": 32.6790, "lon": -17.1040, "elevation_m": 15},
+    {"id": "cabo-girao", "name": "Cabo Girão skywalk", "lat": 32.6560, "lon": -17.0050, "elevation_m": 580},
+    {"id": "camara-de-lobos", "name": "Câmara de Lobos", "lat": 32.6480, "lon": -16.9760, "elevation_m": 20},
+    {"id": "pico-dos-barcelos", "name": "Pico dos Barcelos", "lat": 32.6610, "lon": -16.9390, "elevation_m": 355},
+    {"id": "eira-do-serrado", "name": "Eira do Serrado", "lat": 32.7100, "lon": -16.9630, "elevation_m": 1095},
+    {"id": "encumeada", "name": "Boca da Encumeada", "lat": 32.7540, "lon": -17.0200, "elevation_m": 1007},
+    {"id": "sao-lourenco", "name": "Ponta de São Lourenço", "lat": 32.7430, "lon": -16.7010, "elevation_m": 110},
+    {"id": "sao-vicente", "name": "São Vicente", "lat": 32.8040, "lon": -17.0440, "elevation_m": 20},
+    {"id": "porto-santo", "name": "Porto Santo – Calheta point", "lat": 33.0260, "lon": -16.3890, "elevation_m": 10}
+  ]
+}

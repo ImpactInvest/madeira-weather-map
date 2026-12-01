@@ -1,0 +1,82 @@
+[
+ {
+  "name": "NetMadeira (NOS Madeira) webcams",
+  "url": "https://www.netmadeira.com/webcams-madeira",
+  "robots": "https://www.netmadeira.com/robots.txt: 'User-agent: *' with empty 'Disallow:' (everything allowed).",
+  "terms_note": "Terms page (/termos-condicoes) only covers booking/activity disclaimers; no statement on reuse or hotlinking found. Footer: (c) NOS Madeira Comunicacoes S.A. The site publishes a 'Webcams na sua pagina / for webmasters' page (/webcams-madeira-for-webmasters) offering copy-paste iframe embeds (208x156 thumbnails, src https://www.netmadeira.com/webcams/show/netmadeira/<slug>) and visitmadeira.com itself embeds those iframes, so iframe embedding is the evident sanctioned reuse. Direct image URLs carry a short-lived token (<~1 min) and expired tokens return a 'webcam indisponivel' image with HTTP 200, i.e. deliberate anti-hotlinking; scraping stills for redistribution would need permission.",
+  "has_api": false,
+  "notes": "28 cams, 640x480 up to 3072x2048 stills with burned-in timestamps. Map page https://www.netmadeira.com/webcams-madeira/mapa embeds name/lat/lng for all 28 cams in a JS array. Also a timelapse section (not used)."
+ },
+ {
+  "name": "Madeira-Web (with Webcamtaxi)",
+  "url": "https://www.madeira-web.com/en/news/webcams-madeira-island.html",
+  "robots": "https://www.madeira-web.com/robots.txt: Joomla default; User-agent * disallows /index.php, query-string patterns (?Itemid=, ?option=, ?task=, ?tmpl=, ?view=), /administrator, /libraries, /modules, /plugins, /tmp, /php_internal, /php_libraries, /satellite_images/, /galleries/ etc. Webcam pages under /en/webcams/ not disallowed.",
+  "terms_note": "Footer '(c) Copyright 1997-2026 all rights reserved' with a Terms & Conditions page (/en/copyright.html) whose body text did not come through in the fetched HTML, so I could not read any hotlinking/reuse clause. Each cam page embeds a YouTube live stream (webcamtaxi/madeira-web channel); watermarks 'www.webcamtaxi.com / www.madeira-web.com' are burned into frames, many with privacy masks. Page says they operate '30 live webcams'; 31 distinct /en/webcams/ pages were found (including a rolling multi-cam montage and an events-promo stream, which I excluded as cameras).",
+  "has_api": false,
+  "notes": "https://www.madeira-web.com/?filter=8 is just the home page (no cam list). The 38-link cam list came from the news page webcams-madeira-island.html menu. All cams are YouTube embeds, no direct JPG/m3u8 in HTML. The Madeira Web Live YouTube channel is @MadeiraWebLive (seen on beyondmadeira.com)."
+ },
+ {
+  "name": "YouTube live thumbnails (i.ytimg.com)",
+  "url": "https://i.ytimg.com/vi/<id>/maxresdefault_live.jpg",
+  "robots": "Not checked (image CDN).",
+  "terms_note": "Not an official API; a derived URL pattern that returned image/jpeg for most live streams. YouTube terms apply to the content, and the underlying footage belongs to Madeira-Web/Webcamtaxi. Cache max-age=300 so frames refresh about every 5 minutes. Some streams (6 of 31) returned 404 at fetch time.",
+  "has_api": false,
+  "notes": "Useful for a still without any scraping of the webcam sites themselves, but legally the footage is third-party."
+ },
+ {
+  "name": "Visit Madeira (official tourism board)",
+  "url": "https://www.visitmadeira.com/en/travel-info/useful-information/weather-in-madeira/",
+  "robots": "https://www.visitmadeira.com/robots.txt: 'User-agent: *  Allow: /' with a few technical paths disallowed (/.config/, /bin/, /obj/, /umbraco/, /uSync/ ...).",
+  "terms_note": "No terms read. Notably this page embeds NetMadeira iframes (/webcams/show/netmadeira/<slug>, sandboxed) for Pico do Arieiro, Ponta do Sol, Porto Santo, Rabacal, Ribeira Brava, Santa Cruz, Seixal and others, and does not host its own cams.",
+  "has_api": false,
+  "notes": "Guessed URLs /en/useful-info/weather/ and /en/webcams/ returned 404; the real page was linked from the home page."
+ },
+ {
+  "name": "Beyond Madeira live-webcams",
+  "url": "https://www.beyondmadeira.com/live-webcams",
+  "robots": "https://www.beyondmadeira.com/robots.txt: User-agent * disallows /api/, /hub, /admin, /account, /checkout, /plan/ etc.; CCBot, Bytespider and Amazonbot are disallowed entirely.",
+  "terms_note": "Page states 'Each camera belongs to its provider - Madeira-Web / Webcamtaxi or Netmadeira - and links to the original stream' and that every embed is a YouTube live broadcast. Cam list is loaded client-side from /api/webcams, which robots.txt disallows, so I did not fetch it. It is an aggregator, not a primary source.",
+  "has_api": false,
+  "notes": "Claims 40+ cams incl. Porto Santo and mountain feeds; no new camera data obtained. Static HTML contained no cam URLs."
+ },
+ {
+  "name": "SkylineWebcams Madeira",
+  "url": "https://www.skylinewebcams.com/en/webcam/portugal/madeira.html",
+  "robots": "https://www.skylinewebcams.com/robots.txt: User-agent * Disallow /click.php, /clickb.php, /cams/. Listing pages are allowed.",
+  "terms_note": "Not read. Only 4 Madeira cams (Funchal Pontinha, Seixal, Porto Santo, Ponta Delgada). Their cdn.skylinewebcams.com/live2034|5494|5246|5526.jpg are 344x193 JPEGs whose Last-Modified dates are 2022-2025 and whose content is NetMadeira-branded frames: static, not live, and apparently NetMadeira's feeds, so not recorded as separate cameras.",
+  "has_api": false,
+  "notes": "Not useful as a source of independent live stills."
+ },
+ {
+  "name": "Windy Webcams API v3",
+  "url": "https://api.windy.com/webcams/docs",
+  "robots": "api.windy.com/robots.txt returned 404 (no robots rules).",
+  "terms_note": "Docs say a header 'x-windy-api-key' is required (my keyless request got 403 'Missing Header x-windy-api-key'). Image URLs are token-secured: tokens expire after 10 minutes on the free tier (24 h on professional) and then return HTTP 401, so the API must be called on every page load. Free-tier pagination offset max 1000 (professional 10000), limit 0-50 per call. Terms page requires attribution text 'Webcams provided by windy.com' (with link) near the images and says to use the API responsibly (restrictions follow). No pricing numbers read.",
+  "has_api": true,
+  "notes": "Per docs, include=categories,images,location,player,urls; location gives latitude, longitude, city, region, country (WGS84). The documented schema has NO heading/orientation/view-direction field, so bearings would still need to be derived from the images. I did not obtain a key and did not query real Madeira data, so I cannot say which Madeira cams are in it (likely overlaps with the same NetMadeira/Webcamtaxi feeds)."
+ },
+ {
+  "name": "Madeira Airport (aeroportomadeira.pt) / ANA",
+  "url": "https://www.aeroportomadeira.pt/",
+  "robots": "robots.txt request returned an Imperva/Incapsula bot-challenge HTML page instead of rules.",
+  "terms_note": "Not accessible to curl. No airport-operated cam found. The two airport cams recorded are Madeira-Web's YouTube spotting cams; PandaAirports (pandaairports.com/en/portugal/fnc-madeira-airport-webcam.html) re-embeds the same YouTube id 1_1svopiuqg and its images/webcams/portugal/fnc.jpg is a static still (Last-Modified Mar 2026), so not live.",
+  "has_api": false,
+  "notes": "PandaAirports robots.txt not checked."
+ },
+ {
+  "name": "APRAM / Portos da Madeira",
+  "url": "https://www.portosdamadeira.com/",
+  "robots": "https://www.portosdamadeira.com/robots.txt: 'User-agent: *  Disallow:' (everything allowed).",
+  "terms_note": "Home page only exposed meteo/buoy links (apram.pt/meteo-boias?port=ptcnl|ptfnc|ptpxo); no webcam found in the fetched HTML. Not investigated deeper.",
+  "has_api": false,
+  "notes": "No cams recorded from this source."
+ },
+ {
+  "name": "IPMA",
+  "url": "https://www.ipma.pt/",
+  "robots": "https://www.ipma.pt/robots.txt returned 404.",
+  "terms_note": "Not investigated; no IPMA webcam page was found or fetched.",
+  "has_api": false,
+  "notes": "Surf cams were not found in any fetched source; none recorded."
+ }
+]

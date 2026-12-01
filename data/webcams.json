@@ -1,0 +1,1032 @@
+{
+ "generated": "2026-12-01",
+ "note": "Bearings are estimates (see bearing_confidence). Corrections welcome via PR.",
+ "webcams": [
+  {
+   "id": "nm-achada-do-teixeira",
+   "name": "Achada do Teixeira",
+   "source": "NetMadeira",
+   "page_url": "https://www.netmadeira.com/webcams-madeira/achada-do-teixeira",
+   "embed": {
+    "type": "iframe",
+    "url": "https://www.netmadeira.com/webcams/show/netmadeira/achada-do-teixeira"
+   },
+   "thumb": null,
+   "lat": 32.7653,
+   "lon": -16.9199,
+   "elevation_m": 1590,
+   "bearing_deg": null,
+   "fov_deg": 70,
+   "bearing_confidence": "low",
+   "bearing_basis": "Image is almost entirely fog at fetch time (forested slope and a road visible at bottom only); no landmark to anchor a bearing."
+  },
+  {
+   "id": "nm-boaventura",
+   "name": "Boaventura",
+   "source": "NetMadeira",
+   "page_url": "https://www.netmadeira.com/webcams-madeira/boaventura",
+   "embed": {
+    "type": "iframe",
+    "url": "https://www.netmadeira.com/webcams/show/netmadeira/boaventura"
+   },
+   "thumb": null,
+   "lat": 32.8269,
+   "lon": -16.9738,
+   "elevation_m": 250,
+   "bearing_deg": 80,
+   "fov_deg": 80,
+   "bearing_confidence": "medium",
+   "bearing_basis": "Sea on the left and steep north-coast cliff rising on the right, with a long headland receding on the left horizon: on the north coast this means looking roughly east/ENE along the coast."
+  },
+  {
+   "id": "nm-camara-de-lobos-baia",
+   "name": "Câmara de Lobos - Baía",
+   "source": "NetMadeira",
+   "page_url": "https://www.netmadeira.com/webcams-madeira/camara-de-lobos-baia",
+   "embed": {
+    "type": "iframe",
+    "url": "https://www.netmadeira.com/webcams/show/netmadeira/camara-de-lobos-baia"
+   },
+   "thumb": null,
+   "lat": 32.6471,
+   "lon": -16.9728,
+   "elevation_m": 90,
+   "bearing_deg": 100,
+   "fov_deg": 80,
+   "bearing_confidence": "low",
+   "bearing_basis": "Sea at upper right, high-rise blocks and a cliff-backed pebble beach ahead: south coast with sea on the right implies facing roughly east toward Funchal; no unambiguous landmark identified."
+  },
+  {
+   "id": "nm-camara-de-lobos",
+   "name": "Câmara de Lobos",
+   "source": "NetMadeira",
+   "page_url": "https://www.netmadeira.com/webcams-madeira/camara-de-lobos",
+   "embed": {
+    "type": "iframe",
+    "url": "https://www.netmadeira.com/webcams/show/netmadeira/camara-de-lobos"
+   },
+   "thumb": null,
+   "lat": 32.6525,
+   "lon": -16.9924,
+   "elevation_m": 250,
+   "bearing_deg": 95,
+   "fov_deg": 80,
+   "bearing_confidence": "medium",
+   "bearing_basis": "Wide view over the Funchal waterfront receding to the east with the sea on the right (south) and faint islands on the horizon; camera looks roughly east from the hills above Camara de Lobos."
+  },
+  {
+   "id": "nm-canical",
+   "name": "Caniçal",
+   "source": "NetMadeira",
+   "page_url": "https://www.netmadeira.com/webcams-madeira/canical",
+   "embed": {
+    "type": "iframe",
+    "url": "https://www.netmadeira.com/webcams/show/netmadeira/canical"
+   },
+   "thumb": null,
+   "lat": 32.7387,
+   "lon": -16.7472,
+   "elevation_m": 40,
+   "bearing_deg": 85,
+   "fov_deg": 80,
+   "bearing_confidence": "medium",
+   "bearing_basis": "Caniçal port in the foreground with the Ponta de Sao Lourenco peninsula (reddish headland) ahead and the sea on the right: looking roughly east."
+  },
+  {
+   "id": "nm-eira-do-serrado",
+   "name": "Eira do Serrado",
+   "source": "NetMadeira",
+   "page_url": "https://www.netmadeira.com/webcams-madeira/eira-do-serrado",
+   "embed": {
+    "type": "iframe",
+    "url": "https://www.netmadeira.com/webcams/show/netmadeira/eira-do-serrado"
+   },
+   "thumb": null,
+   "lat": 32.7102,
+   "lon": -16.9627,
+   "elevation_m": 1090,
+   "bearing_deg": 325,
+   "fov_deg": 80,
+   "bearing_confidence": "medium",
+   "bearing_basis": "Looks down into the Curral das Freiras valley (village visible lower right, cloud-filled); the village lies NNW of the Eira do Serrado viewpoint (~325 deg from the marker coordinate), camera pointed slightly left of it."
+  },
+  {
+   "id": "nm-funchal-baia-do-funchal",
+   "name": "Funchal - Baia do Funchal",
+   "source": "NetMadeira",
+   "page_url": "https://www.netmadeira.com/webcams-madeira/funchal-baia-do-funchal",
+   "embed": {
+    "type": "iframe",
+    "url": "https://www.netmadeira.com/webcams/show/netmadeira/funchal-baia-do-funchal"
+   },
+   "thumb": null,
+   "lat": 32.642,
+   "lon": -16.9325,
+   "elevation_m": 120,
+   "bearing_deg": 80,
+   "fov_deg": 70,
+   "bearing_confidence": "medium",
+   "bearing_basis": "Elevated view of Funchal city, port with cruise ship and the coast curving away with the sea on the right: looking roughly east over Funchal bay (marker coordinate is at sea level, so true camera position is probably higher/inland)."
+  },
+  {
+   "id": "nm-funchal-lido",
+   "name": "Funchal - Lido",
+   "source": "NetMadeira",
+   "page_url": "https://www.netmadeira.com/webcams-madeira/funchal-lido",
+   "embed": {
+    "type": "iframe",
+    "url": "https://www.netmadeira.com/webcams/show/netmadeira/funchal-lido"
+   },
+   "thumb": null,
+   "lat": 32.6366,
+   "lon": -16.9351,
+   "elevation_m": 40,
+   "bearing_deg": 80,
+   "fov_deg": 80,
+   "bearing_confidence": "low",
+   "bearing_basis": "Hotel block on the left, sea on the right and rocky shore ahead: south-coast with sea on the right suggests facing roughly east. Low confidence; no landmark checked."
+  },
+  {
+   "id": "nm-funchal-parque-ecologico",
+   "name": "Funchal - Parque Ecológico",
+   "source": "NetMadeira",
+   "page_url": "https://www.netmadeira.com/webcams-madeira/funchal-parque-ecologico",
+   "embed": {
+    "type": "iframe",
+    "url": "https://www.netmadeira.com/webcams/show/netmadeira/funchal-parque-ecologico"
+   },
+   "thumb": null,
+   "lat": 32.7005,
+   "lon": -16.9097,
+   "elevation_m": 880,
+   "bearing_deg": 190,
+   "fov_deg": 70,
+   "bearing_confidence": "low",
+   "bearing_basis": "Looks over tree tops down to the sea with Funchal visible at far right horizon: roughly south/SSW from the Parque Ecologico; estimated, no hard landmark."
+  },
+  {
+   "id": "nm-funchal-pontinha",
+   "name": "Funchal - Pontinha",
+   "source": "NetMadeira",
+   "page_url": "https://www.netmadeira.com/webcams-madeira/funchal-pontinha",
+   "embed": {
+    "type": "iframe",
+    "url": "https://www.netmadeira.com/webcams/show/netmadeira/funchal-pontinha"
+   },
+   "thumb": null,
+   "lat": 32.6411,
+   "lon": -16.9145,
+   "elevation_m": 15,
+   "bearing_deg": 330,
+   "fov_deg": 80,
+   "bearing_confidence": "low",
+   "bearing_basis": "Funchal hillside city ahead with the Pontinha pier at left and a cruise ship at right; looks roughly NNW toward the city. NOTE a 2022 Skyline-hosted snapshot of this cam showed a different framing (looking W toward Cabo Girao), so the cam may be PTZ/re-aimed."
+  },
+  {
+   "id": "nm-machico",
+   "name": "Machico",
+   "source": "NetMadeira",
+   "page_url": "https://www.netmadeira.com/webcams-madeira/machico",
+   "embed": {
+    "type": "iframe",
+    "url": "https://www.netmadeira.com/webcams/show/netmadeira/machico"
+   },
+   "thumb": null,
+   "lat": 32.7164,
+   "lon": -16.7644,
+   "elevation_m": 120,
+   "bearing_deg": null,
+   "fov_deg": 70,
+   "bearing_confidence": "low",
+   "bearing_basis": "Image is badly out of focus/blurred at fetch time; only a blurred hillside is visible, no bearing derivable."
+  },
+  {
+   "id": "nm-monte",
+   "name": "Monte",
+   "source": "NetMadeira",
+   "page_url": "https://www.netmadeira.com/webcams-madeira/monte",
+   "embed": {
+    "type": "iframe",
+    "url": "https://www.netmadeira.com/webcams/show/netmadeira/monte"
+   },
+   "thumb": null,
+   "lat": 32.6753,
+   "lon": -16.9004,
+   "elevation_m": 560,
+   "bearing_deg": 195,
+   "fov_deg": 80,
+   "bearing_confidence": "low",
+   "bearing_basis": "Monte cable-car station (Teleféricos logo, cabins on the right) looking out over Funchal bay to the sea; the cable runs down toward Funchal which lies SSW of Monte. Estimate only."
+  },
+  {
+   "id": "nm-palheiro-golf",
+   "name": "Palheiro Golf",
+   "source": "NetMadeira",
+   "page_url": "https://www.netmadeira.com/webcams-madeira/palheiro-golf",
+   "embed": {
+    "type": "iframe",
+    "url": "https://www.netmadeira.com/webcams/show/netmadeira/palheiro-golf"
+   },
+   "thumb": null,
+   "lat": 32.6538,
+   "lon": -16.8721,
+   "elevation_m": 520,
+   "bearing_deg": 260,
+   "fov_deg": 80,
+   "bearing_confidence": "high",
+   "bearing_basis": "Funchal harbour with cruise ships at left-centre, the city spread ahead and Cabo Girao on the right horizon; Funchal centre is ~259 deg from the Palheiro marker, camera looks W/WSW."
+  },
+  {
+   "id": "nm-pico-do-arieiro",
+   "name": "Pico do Arieiro",
+   "source": "NetMadeira",
+   "page_url": "https://www.netmadeira.com/webcams-madeira/pico-do-arieiro",
+   "embed": {
+    "type": "iframe",
+    "url": "https://www.netmadeira.com/webcams/show/netmadeira/pico-do-arieiro"
+   },
+   "thumb": null,
+   "lat": 32.7353,
+   "lon": -16.9287,
+   "elevation_m": 1810,
+   "bearing_deg": null,
+   "fov_deg": 70,
+   "bearing_confidence": "low",
+   "bearing_basis": "Dense fog at fetch time, only a railing in the lower right; no landmark visible so no bearing derived."
+  },
+  {
+   "id": "nm-ponta-delgada",
+   "name": "Ponta Delgada",
+   "source": "NetMadeira",
+   "page_url": "https://www.netmadeira.com/webcams-madeira/ponta-delgada",
+   "embed": {
+    "type": "iframe",
+    "url": "https://www.netmadeira.com/webcams/show/netmadeira/ponta-delgada"
+   },
+   "thumb": null,
+   "lat": 32.8275,
+   "lon": -16.9846,
+   "elevation_m": 80,
+   "bearing_deg": 265,
+   "fov_deg": 80,
+   "bearing_confidence": "medium",
+   "bearing_basis": "Ponta Delgada village on its headland, sea on the right and a long high ridge of the north coast receding to the upper left: on the north coast, sea on the right means facing west/WSW."
+  },
+  {
+   "id": "nm-ponta-do-sol",
+   "name": "Ponta do Sol",
+   "source": "NetMadeira",
+   "page_url": "https://www.netmadeira.com/webcams-madeira/ponta-do-sol",
+   "embed": {
+    "type": "iframe",
+    "url": "https://www.netmadeira.com/webcams/show/netmadeira/ponta-do-sol"
+   },
+   "thumb": null,
+   "lat": 32.6796,
+   "lon": -17.1049,
+   "elevation_m": 25,
+   "bearing_deg": 280,
+   "fov_deg": 80,
+   "bearing_confidence": "medium",
+   "bearing_basis": "Harbour wall and sea on the left, pebble beach, the sea-front village and its tall cliff on the right, further headland on the left horizon: south coast with sea on the left means facing roughly west."
+  },
+  {
+   "id": "nm-portela-porto-da-cruz",
+   "name": "Portela - Porto da cruz",
+   "source": "NetMadeira",
+   "page_url": "https://www.netmadeira.com/webcams-madeira/portela-porto-da-cruz",
+   "embed": {
+    "type": "iframe",
+    "url": "https://www.netmadeira.com/webcams/show/netmadeira/portela-porto-da-cruz"
+   },
+   "thumb": null,
+   "lat": 32.7471,
+   "lon": -16.8256,
+   "elevation_m": 640,
+   "bearing_deg": 85,
+   "fov_deg": 80,
+   "bearing_confidence": "medium",
+   "bearing_basis": "Penha d'Aguia (flat-topped rock) with sea behind and Porto da Cruz below: the rock lies ~1.5 km east of the Portela marker, so the camera looks roughly east."
+  },
+  {
+   "id": "nm-porto-moniz",
+   "name": "Porto Moniz",
+   "source": "NetMadeira",
+   "page_url": "https://www.netmadeira.com/webcams-madeira/porto-moniz",
+   "embed": {
+    "type": "iframe",
+    "url": "https://www.netmadeira.com/webcams/show/netmadeira/porto-moniz"
+   },
+   "thumb": null,
+   "lat": 32.8672,
+   "lon": -17.1681,
+   "elevation_m": 160,
+   "bearing_deg": 350,
+   "fov_deg": 80,
+   "bearing_confidence": "medium",
+   "bearing_basis": "Ilheu Mole at centre-right on the sea, village below, pointing north-ish from the hill above Porto Moniz; the islet lies NNE of the village."
+  },
+  {
+   "id": "nm-porto-santo",
+   "name": "Porto Santo",
+   "source": "NetMadeira",
+   "page_url": "https://www.netmadeira.com/webcams-madeira/porto-santo",
+   "embed": {
+    "type": "iframe",
+    "url": "https://www.netmadeira.com/webcams/show/netmadeira/porto-santo"
+   },
+   "thumb": null,
+   "lat": 33.069,
+   "lon": -16.3207,
+   "elevation_m": 100,
+   "bearing_deg": 255,
+   "fov_deg": 80,
+   "bearing_confidence": "medium",
+   "bearing_basis": "Long sandy beach with the Vila Baleira pier pointing out to the left (south) and the town on the right, Ilheu de Baixo/Cal at left and Madeira faintly on the horizon: looking W/WSW along the beach."
+  },
+  {
+   "id": "nm-praia-do-vigario",
+   "name": "Praia do Vigário",
+   "source": "NetMadeira",
+   "page_url": "https://www.netmadeira.com/webcams-madeira/praia-do-vigario",
+   "embed": {
+    "type": "iframe",
+    "url": "https://www.netmadeira.com/webcams/show/netmadeira/praia-do-vigario"
+   },
+   "thumb": null,
+   "lat": 32.6481,
+   "lon": -16.9782,
+   "elevation_m": 120,
+   "bearing_deg": 80,
+   "fov_deg": 80,
+   "bearing_confidence": "medium",
+   "bearing_basis": "Funchal's western districts and coast receding ahead with the sea on the right: south coast, sea on the right, so facing roughly east/ENE."
+  },
+  {
+   "id": "nm-praia-faial",
+   "name": "Praia do Faial",
+   "source": "NetMadeira",
+   "page_url": "https://www.netmadeira.com/webcams-madeira/praia-faial",
+   "embed": {
+    "type": "iframe",
+    "url": "https://www.netmadeira.com/webcams/show/netmadeira/praia-faial"
+   },
+   "thumb": null,
+   "lat": 32.7924,
+   "lon": -16.8505,
+   "elevation_m": 80,
+   "bearing_deg": 15,
+   "fov_deg": 70,
+   "bearing_confidence": "low",
+   "bearing_basis": "Beach complex with pools below, sea ahead and cliffs either side; Faial's coast faces north so the camera points roughly north. No unambiguous landmark."
+  },
+  {
+   "id": "nm-rabacal-madeira",
+   "name": "Rabaçal",
+   "source": "NetMadeira",
+   "page_url": "https://www.netmadeira.com/webcams-madeira/rabacal-madeira",
+   "embed": {
+    "type": "iframe",
+    "url": "https://www.netmadeira.com/webcams/show/netmadeira/rabacal-madeira"
+   },
+   "thumb": null,
+   "lat": 32.7649,
+   "lon": -17.1374,
+   "elevation_m": 1050,
+   "bearing_deg": null,
+   "fov_deg": 70,
+   "bearing_confidence": "low",
+   "bearing_basis": "Fog at fetch time; only a car park and road visible, no bearing derivable."
+  },
+  {
+   "id": "nm-ribeira-brava",
+   "name": "Ribeira Brava",
+   "source": "NetMadeira",
+   "page_url": "https://www.netmadeira.com/webcams-madeira/ribeira-brava",
+   "embed": {
+    "type": "iframe",
+    "url": "https://www.netmadeira.com/webcams/show/netmadeira/ribeira-brava"
+   },
+   "thumb": null,
+   "lat": 32.6697,
+   "lon": -17.0647,
+   "elevation_m": 25,
+   "bearing_deg": 265,
+   "fov_deg": 80,
+   "bearing_confidence": "medium",
+   "bearing_basis": "Beach/promenade with the sea on the left, a red-brown headland ahead and the coast continuing to the left horizon: south coast with sea on the left means facing roughly west (towards Ponta do Sol)."
+  },
+  {
+   "id": "nm-santa-cruz",
+   "name": "Santa Cruz",
+   "source": "NetMadeira",
+   "page_url": "https://www.netmadeira.com/webcams-madeira/santa-cruz",
+   "embed": {
+    "type": "iframe",
+    "url": "https://www.netmadeira.com/webcams/show/netmadeira/santa-cruz"
+   },
+   "thumb": null,
+   "lat": 32.6875,
+   "lon": -16.7908,
+   "elevation_m": 30,
+   "bearing_deg": 225,
+   "fov_deg": 90,
+   "bearing_confidence": "medium",
+   "bearing_basis": "Sun (azimuth ~205 deg, elevation ~35 deg at 13:45 WET on 1 Dec) is visible upper left of centre and a sun-glitter path on the sea; the coast with the pier lies on the right. Looks roughly SW along the coast towards Caniço/Funchal."
+  },
+  {
+   "id": "nm-santana-cortado",
+   "name": "Santana - Cortado",
+   "source": "NetMadeira",
+   "page_url": "https://www.netmadeira.com/webcams-madeira/santana-cortado",
+   "embed": {
+    "type": "iframe",
+    "url": "https://www.netmadeira.com/webcams/show/netmadeira/santana-cortado"
+   },
+   "thumb": null,
+   "lat": 32.8035,
+   "lon": -16.8616,
+   "elevation_m": 400,
+   "bearing_deg": 20,
+   "fov_deg": 70,
+   "bearing_confidence": "low",
+   "bearing_basis": "Overcast; coastline and sea at the top with a headland on the right. Santana is on the north coast so the camera presumably looks roughly north; estimate only."
+  },
+  {
+   "id": "nm-santo-da-serra-golf",
+   "name": "Santo da Serra - Golf",
+   "source": "NetMadeira",
+   "page_url": "https://www.netmadeira.com/webcams-madeira/santo-da-serra-golf",
+   "embed": {
+    "type": "iframe",
+    "url": "https://www.netmadeira.com/webcams/show/netmadeira/santo-da-serra-golf"
+   },
+   "thumb": null,
+   "lat": 32.7221,
+   "lon": -16.8035,
+   "elevation_m": 640,
+   "bearing_deg": null,
+   "fov_deg": 70,
+   "bearing_confidence": "low",
+   "bearing_basis": "Fairway and clubhouse tower in the foreground with low cloud; no landmark that fixes the heading."
+  },
+  {
+   "id": "nm-sao-jorge",
+   "name": "São Jorge",
+   "source": "NetMadeira",
+   "page_url": "https://www.netmadeira.com/webcams-madeira/sao-jorge",
+   "embed": {
+    "type": "iframe",
+    "url": "https://www.netmadeira.com/webcams/show/netmadeira/sao-jorge"
+   },
+   "thumb": null,
+   "lat": 32.8303,
+   "lon": -16.9008,
+   "elevation_m": 250,
+   "bearing_deg": 60,
+   "fov_deg": 90,
+   "bearing_confidence": "low",
+   "bearing_basis": "Sea at left with a sea stack, steep green cliff rising on the right, wide-angle view; looks roughly NE/ENE along the north coast. Estimate only."
+  },
+  {
+   "id": "nm-seixal",
+   "name": "Seixal",
+   "source": "NetMadeira",
+   "page_url": "https://www.netmadeira.com/webcams-madeira/seixal",
+   "embed": {
+    "type": "iframe",
+    "url": "https://www.netmadeira.com/webcams/show/netmadeira/seixal"
+   },
+   "thumb": null,
+   "lat": 32.8234,
+   "lon": -17.1034,
+   "elevation_m": 120,
+   "bearing_deg": 80,
+   "fov_deg": 80,
+   "bearing_confidence": "medium",
+   "bearing_basis": "Seixal natural pool and harbour in the foreground, with the tall cliffs of the north coast and a waterfall receding to the east (right/upper right), sea on the left."
+  },
+  {
+   "id": "mw-funchal-marina-1",
+   "name": "Funchal Marina LiveCam 1",
+   "source": "Madeira-Web / Webcamtaxi",
+   "page_url": "https://www.madeira-web.com/en/webcams/funchal-marina-livecam.html",
+   "embed": {
+    "type": "youtube",
+    "url": "https://www.youtube.com/embed/pl2bOOZe5S4"
+   },
+   "thumb": "https://i.ytimg.com/vi/pl2bOOZe5S4/maxresdefault_live.jpg",
+   "lat": 32.6465,
+   "lon": -16.91,
+   "elevation_m": 35,
+   "bearing_deg": 95,
+   "fov_deg": 65,
+   "bearing_confidence": "medium",
+   "bearing_basis": "Yellow Forte de Sao Tiago and the Zona Velha church ahead with the sea on the right: east-looking from the western end of the marina/harbour."
+  },
+  {
+   "id": "mw-funchal-marina-2",
+   "name": "Funchal Marina LiveCam 2",
+   "source": "Madeira-Web / Webcamtaxi",
+   "page_url": "https://www.madeira-web.com/en/webcams/funchalmarina-livecam2.html",
+   "embed": {
+    "type": "youtube",
+    "url": "https://www.youtube.com/embed/sf8BtlhCHo4"
+   },
+   "thumb": "https://i.ytimg.com/vi/sf8BtlhCHo4/maxresdefault_live.jpg",
+   "lat": 32.645,
+   "lon": -16.909,
+   "elevation_m": 30,
+   "bearing_deg": 160,
+   "fov_deg": 65,
+   "bearing_confidence": "low",
+   "bearing_basis": "Marina and long breakwater with faint land on the left horizon (probably the Desertas, ~125-135 deg); camera presumably points ~SSE. Page text says it also shows 'up the hill to Pico Fortress'."
+  },
+  {
+   "id": "mw-funchal-sao-roque",
+   "name": "Funchal City - Sao Roque",
+   "source": "Madeira-Web / Webcamtaxi",
+   "page_url": "https://www.madeira-web.com/en/webcams/funchal-city-livecam.html",
+   "embed": {
+    "type": "youtube",
+    "url": "https://www.youtube.com/embed/_idE_q5kgtA"
+   },
+   "thumb": "https://i.ytimg.com/vi/_idE_q5kgtA/maxresdefault_live.jpg",
+   "lat": 32.661,
+   "lon": -16.899,
+   "elevation_m": 300,
+   "bearing_deg": 120,
+   "fov_deg": 50,
+   "bearing_confidence": "low",
+   "bearing_basis": "Telephoto view of hillside housing with an aerial mast and the sea at the top right; page says it sees 'east, west and Funchal Bay' (possibly PTZ). Estimate only."
+  },
+  {
+   "id": "mw-funchal-penha-franca",
+   "name": "Hotel Penha de Franca Mar (PTZ)",
+   "source": "Madeira-Web / Webcamtaxi",
+   "page_url": "https://www.madeira-web.com/en/webcams/penha-franca-mar-livecam.html",
+   "embed": {
+    "type": "youtube",
+    "url": "https://www.youtube.com/embed/CqyPIduELzA"
+   },
+   "thumb": "https://i.ytimg.com/vi/CqyPIduELzA/maxresdefault_live.jpg",
+   "lat": 32.6475,
+   "lon": -16.912,
+   "elevation_m": 25,
+   "bearing_deg": 205,
+   "fov_deg": 60,
+   "bearing_confidence": "low",
+   "bearing_basis": "Pool in foreground, Pontinha fortress/rock at right and harbour with cruise ship; Pontinha lies SW of the hotel. PTZ so heading may vary."
+  },
+  {
+   "id": "mw-funchal-barreirinha",
+   "name": "Barreirinha Beach, Funchal Zona Velha",
+   "source": "Madeira-Web / Webcamtaxi",
+   "page_url": "https://www.madeira-web.com/en/webcams/barreirinha-beach-livecam.html",
+   "embed": {
+    "type": "youtube",
+    "url": "https://www.youtube.com/embed/SgmxTEhfPsg"
+   },
+   "thumb": "https://i.ytimg.com/vi/SgmxTEhfPsg/maxresdefault_live.jpg",
+   "lat": 32.6458,
+   "lon": -16.8985,
+   "elevation_m": 15,
+   "bearing_deg": 270,
+   "fov_deg": 65,
+   "bearing_confidence": "medium",
+   "bearing_basis": "Sea on the left and Funchal harbour/cruise ships on the right horizon: facing west along the coast toward the port."
+  },
+  {
+   "id": "mw-funchal-cr7-museum",
+   "name": "CR7 Museum PTZ, Avenida do Mar",
+   "source": "Madeira-Web / Webcamtaxi",
+   "page_url": "https://www.madeira-web.com/en/webcams/cr7museum-livecam.html",
+   "embed": {
+    "type": "youtube",
+    "url": "https://www.youtube.com/embed/5t9gnSYzIpw"
+   },
+   "thumb": "https://i.ytimg.com/vi/5t9gnSYzIpw/maxresdefault_live.jpg",
+   "lat": 32.6468,
+   "lon": -16.9123,
+   "elevation_m": 15,
+   "bearing_deg": 170,
+   "fov_deg": 60,
+   "bearing_confidence": "low",
+   "bearing_basis": "Cruise ship at the harbour quay and a roundabout beyond; PTZ camera so the heading in the fetched frame is only one of many. Estimate."
+  },
+  {
+   "id": "mw-funchal-ritz-arriaga",
+   "name": "Ritz Madeira - Avenida Arriaga",
+   "source": "Madeira-Web / Webcamtaxi",
+   "page_url": "https://www.madeira-web.com/en/webcams/ritzmadeira-livecam.html",
+   "embed": {
+    "type": "youtube",
+    "url": "https://www.youtube.com/embed/4wK1tTqO3gk"
+   },
+   "thumb": "https://i.ytimg.com/vi/4wK1tTqO3gk/maxresdefault_live.jpg",
+   "lat": 32.6503,
+   "lon": -16.9088,
+   "elevation_m": 25,
+   "bearing_deg": null,
+   "fov_deg": 60,
+   "bearing_confidence": "low",
+   "bearing_basis": "View along the jacaranda-lined Avenida Arriaga with cafe awnings and a taxi rank; orientation of the avenue not verified, so no bearing given. (The page also embeds an events stream rS2pZxu6AB8 whose frame is a promotional graphic overlay, not a clean camera view.)"
+  },
+  {
+   "id": "mw-funchal-lido-bathing",
+   "name": "Lido Bathing Complex, Funchal",
+   "source": "Madeira-Web / Webcamtaxi",
+   "page_url": "https://www.madeira-web.com/en/webcams/lido-bathing-complex-livecam.html",
+   "embed": {
+    "type": "youtube",
+    "url": "https://www.youtube.com/embed/K8Fl1Bm365M"
+   },
+   "thumb": "https://i.ytimg.com/vi/K8Fl1Bm365M/maxresdefault_live.jpg",
+   "lat": 32.637,
+   "lon": -16.9345,
+   "elevation_m": 25,
+   "bearing_deg": 250,
+   "fov_deg": 65,
+   "bearing_confidence": "low",
+   "bearing_basis": "Pool in the foreground, sea ahead/left, hotel and headland at right: south coast with sea on the left means facing roughly west/WSW."
+  },
+  {
+   "id": "mw-funchal-fortim-lido",
+   "name": "Fortim/Jardim do Lido PTZ",
+   "source": "Madeira-Web / Webcamtaxi",
+   "page_url": "https://www.madeira-web.com/en/webcams/fortim-do-lido-livecam.html",
+   "embed": {
+    "type": "youtube",
+    "url": "https://www.youtube.com/embed/HdTcexZmmxA"
+   },
+   "thumb": null,
+   "lat": 32.6366,
+   "lon": -16.9351,
+   "elevation_m": 40,
+   "bearing_deg": null,
+   "fov_deg": 60,
+   "bearing_confidence": "low",
+   "bearing_basis": "Stream thumbnail returned 404 at fetch time (stream probably offline), so no frame was inspected."
+  },
+  {
+   "id": "mw-funchal-doca-cavacas",
+   "name": "Doca do Cavacas, Funchal",
+   "source": "Madeira-Web / Webcamtaxi",
+   "page_url": "https://www.madeira-web.com/en/webcams/doca-do-cavacas-livecam.html",
+   "embed": {
+    "type": "youtube",
+    "url": "https://www.youtube.com/embed/QsExsE3GScU"
+   },
+   "thumb": "https://i.ytimg.com/vi/QsExsE3GScU/maxresdefault_live.jpg",
+   "lat": 32.6375,
+   "lon": -16.932,
+   "elevation_m": 40,
+   "bearing_deg": 240,
+   "fov_deg": 70,
+   "bearing_confidence": "low",
+   "bearing_basis": "Camera looks down from the cliff at the natural lava pools; sea on the left suggests facing roughly west/WSW. Frame has privacy masks (coloured blocks)."
+  },
+  {
+   "id": "mw-funchal-ponta-gorda",
+   "name": "Ponta Gorda Beach, Funchal",
+   "source": "Madeira-Web / Webcamtaxi",
+   "page_url": "https://www.madeira-web.com/en/webcams/ponta-gorda-beach-livecam.html",
+   "embed": {
+    "type": "youtube",
+    "url": "https://www.youtube.com/embed/hfOgGUhdybo"
+   },
+   "thumb": "https://i.ytimg.com/vi/hfOgGUhdybo/maxresdefault_live.jpg",
+   "lat": 32.6356,
+   "lon": -16.9405,
+   "elevation_m": 25,
+   "bearing_deg": 190,
+   "fov_deg": 65,
+   "bearing_confidence": "low",
+   "bearing_basis": "Open sea to the horizon over a lava-rock esplanade (privacy-blurred areas); Ponta Gorda coast faces south. Estimate."
+  },
+  {
+   "id": "mw-funchal-praia-formosa",
+   "name": "Praia Formosa, Funchal",
+   "source": "Madeira-Web / Webcamtaxi",
+   "page_url": "https://www.madeira-web.com/en/webcams/praia-formosa-beach-livecam.html",
+   "embed": {
+    "type": "youtube",
+    "url": "https://www.youtube.com/embed/ZNf42SF9lXM"
+   },
+   "thumb": "https://i.ytimg.com/vi/ZNf42SF9lXM/maxresdefault_live.jpg",
+   "lat": 32.6455,
+   "lon": -16.9465,
+   "elevation_m": 15,
+   "bearing_deg": 210,
+   "fov_deg": 65,
+   "bearing_confidence": "medium",
+   "bearing_basis": "Sun glitter on the sea sits near the centre of the frame; at 13:48 WET on 1 Dec the sun azimuth is ~205 deg, so the camera looks ~SSW, with a cliff headland on the right."
+  },
+  {
+   "id": "mw-camara-lobos-cruz-caldeira",
+   "name": "Cruz da Caldeira, Camara de Lobos",
+   "source": "Madeira-Web / Webcamtaxi",
+   "page_url": "https://www.madeira-web.com/en/webcams/camaradelobos-cruzdacaldeira-livecam.html",
+   "embed": {
+    "type": "youtube",
+    "url": "https://www.youtube.com/embed/1E344lR458g"
+   },
+   "thumb": "https://i.ytimg.com/vi/1E344lR458g/maxresdefault_live.jpg",
+   "lat": 32.6593,
+   "lon": -16.985,
+   "elevation_m": 200,
+   "bearing_deg": 120,
+   "fov_deg": 60,
+   "bearing_confidence": "low",
+   "bearing_basis": "Telephoto over Camara de Lobos hillside with a large white building and a motorway viaduct; sea not visible so only a rough estimate (SE)."
+  },
+  {
+   "id": "mw-calheta-mudas",
+   "name": "Calheta Beach from Mudas Museum",
+   "source": "Madeira-Web / Webcamtaxi",
+   "page_url": "https://www.madeira-web.com/en/webcams/calheta-beach-livecam.html",
+   "embed": {
+    "type": "youtube",
+    "url": "https://www.youtube.com/embed/-fYPQ44qgXM"
+   },
+   "thumb": "https://i.ytimg.com/vi/-fYPQ44qgXM/maxresdefault_live.jpg",
+   "lat": 32.7175,
+   "lon": -17.176,
+   "elevation_m": 90,
+   "bearing_deg": 200,
+   "fov_deg": 70,
+   "bearing_confidence": "low",
+   "bearing_basis": "Calheta marina, breakwater and beach below with terraced cliff on the left and sea at right; estimated looking ~SSW."
+  },
+  {
+   "id": "mw-paul-do-mar",
+   "name": "Paul do Mar from O Precipicio",
+   "source": "Madeira-Web / Webcamtaxi",
+   "page_url": "https://www.madeira-web.com/en/webcams/paul-do-mar-livecam.html",
+   "embed": {
+    "type": "youtube",
+    "url": "https://www.youtube.com/embed/A36ysN816Yg"
+   },
+   "thumb": "https://i.ytimg.com/vi/A36ysN816Yg/maxresdefault_live.jpg",
+   "lat": 32.7527,
+   "lon": -17.2379,
+   "elevation_m": 150,
+   "bearing_deg": 200,
+   "fov_deg": 70,
+   "bearing_confidence": "low",
+   "bearing_basis": "Steep downward view onto the village (pixelated privacy mask) and surf; south-west coast looks out roughly S/SSW. Estimate."
+  },
+  {
+   "id": "mw-madalena-do-mar",
+   "name": "Madalena do Mar banana terraces",
+   "source": "Madeira-Web / Webcamtaxi",
+   "page_url": "https://www.madeira-web.com/en/webcams/madalena-do-mar-livecam.html",
+   "embed": {
+    "type": "youtube",
+    "url": "https://www.youtube.com/embed/fKTj-u1o-v0"
+   },
+   "thumb": "https://i.ytimg.com/vi/fKTj-u1o-v0/maxresdefault_live.jpg",
+   "lat": 32.6944,
+   "lon": -17.1278,
+   "elevation_m": 100,
+   "bearing_deg": 80,
+   "fov_deg": 60,
+   "bearing_confidence": "low",
+   "bearing_basis": "Steep banana terraces falling to the sea at the right edge: south coast with sea on the right implies facing roughly east. Estimate."
+  },
+  {
+   "id": "mw-madeira-airport-gaula",
+   "name": "Madeira Airport LiveCam (Gaula, Santa Cruz)",
+   "source": "Madeira-Web / Webcamtaxi",
+   "page_url": "https://www.madeira-web.com/en/webcams/madeira-airport-livecam.html",
+   "embed": {
+    "type": "youtube",
+    "url": "https://www.youtube.com/embed/9q9D8XrqOuE"
+   },
+   "thumb": "https://i.ytimg.com/vi/9q9D8XrqOuE/maxresdefault_live.jpg",
+   "lat": 32.687,
+   "lon": -16.793,
+   "elevation_m": 15,
+   "bearing_deg": 60,
+   "fov_deg": 65,
+   "bearing_confidence": "medium",
+   "bearing_basis": "Runway-extension arches in the foreground, terminal on the right, wind turbines on the ridge: runway axis is ~050/230 deg and the camera looks along it toward the terminal (ENE). Position approximate (airport reference ~32.698,-16.775)."
+  },
+  {
+   "id": "mw-madeira-airport-spotting",
+   "name": "Madeira Airport Spotting LiveCam",
+   "source": "Madeira-Web / Webcamtaxi",
+   "page_url": "https://www.madeira-web.com/en/webcams/madeira-airport-spotting-livecam.html",
+   "embed": {
+    "type": "youtube",
+    "url": "https://www.youtube.com/embed/1_1svopiuqg"
+   },
+   "thumb": "https://i.ytimg.com/vi/1_1svopiuqg/maxresdefault_live.jpg",
+   "lat": 32.6885,
+   "lon": -16.7985,
+   "elevation_m": 40,
+   "bearing_deg": 215,
+   "fov_deg": 70,
+   "bearing_confidence": "medium",
+   "bearing_basis": "Runway edge and road below, sun glitter path on the sea left of centre; sun azimuth ~205 deg at 13:46 WET, so the camera looks ~SSW along the runway extension. Position approximate. The still's overlay clock read 13:02 while an AirNav overlay read 13:46, so the frame may be partly stale."
+  },
+  {
+   "id": "mw-machico-port",
+   "name": "Port of Machico",
+   "source": "Madeira-Web / Webcamtaxi",
+   "page_url": "https://www.madeira-web.com/en/webcams/port-machico-city-livecam.html",
+   "embed": {
+    "type": "youtube",
+    "url": "https://www.youtube.com/embed/deKoS3UnrcA"
+   },
+   "thumb": "https://i.ytimg.com/vi/deKoS3UnrcA/maxresdefault_live.jpg",
+   "lat": 32.7135,
+   "lon": -16.765,
+   "elevation_m": 10,
+   "bearing_deg": null,
+   "fov_deg": 60,
+   "bearing_confidence": "low",
+   "bearing_basis": "Marina pontoons with a headland at the upper left and town high-rises on the right; cannot fix which way the bay opens from the frame alone, so no bearing."
+  },
+  {
+   "id": "mw-machico-forum",
+   "name": "Forum Machico PTZ",
+   "source": "Madeira-Web / Webcamtaxi",
+   "page_url": "https://www.madeira-web.com/en/webcams/forum-machico-livecam.html",
+   "embed": {
+    "type": "youtube",
+    "url": "https://www.youtube.com/embed/CF1bYhi2jiI"
+   },
+   "thumb": "https://i.ytimg.com/vi/CF1bYhi2jiI/maxresdefault_live.jpg",
+   "lat": 32.717,
+   "lon": -16.765,
+   "elevation_m": 10,
+   "bearing_deg": 150,
+   "fov_deg": 60,
+   "bearing_confidence": "low",
+   "bearing_basis": "Palm promenade with long shadows; sun azimuth ~205 deg means shadows fall toward ~25 deg and appear toward the camera's lower-left, implying the camera faces ~SE. PTZ so varies."
+  },
+  {
+   "id": "mw-canical-whale-museum",
+   "name": "Canical Whale Museum",
+   "source": "Madeira-Web / Webcamtaxi",
+   "page_url": "https://www.madeira-web.com/en/webcams/canical-whalemuseum-livecam.html",
+   "embed": {
+    "type": "youtube",
+    "url": "https://www.youtube.com/embed/5q991w6Ha3k"
+   },
+   "thumb": "https://i.ytimg.com/vi/5q991w6Ha3k/maxresdefault_live.jpg",
+   "lat": 32.7386,
+   "lon": -16.7449,
+   "elevation_m": 15,
+   "bearing_deg": null,
+   "fov_deg": 60,
+   "bearing_confidence": "low",
+   "bearing_basis": "Frame shows a huge green headland with the sea to the lower left; page text says it overlooks the beach, port, Quinta do Lorde and Ponta de Sao Lourenco (east), but the frame did not settle the heading, so no bearing."
+  },
+  {
+   "id": "mw-reis-magos",
+   "name": "Praia dos Reis Magos, Canico de Baixo",
+   "source": "Madeira-Web / Webcamtaxi",
+   "page_url": "https://www.madeira-web.com/en/webcams/reis-magos-beach-livecam.html",
+   "embed": {
+    "type": "youtube",
+    "url": "https://www.youtube.com/embed/PujA-AJpbek"
+   },
+   "thumb": "https://i.ytimg.com/vi/PujA-AJpbek/maxresdefault_live.jpg",
+   "lat": 32.6382,
+   "lon": -16.832,
+   "elevation_m": 20,
+   "bearing_deg": 155,
+   "fov_deg": 70,
+   "bearing_confidence": "low",
+   "bearing_basis": "Pebble beach and bay with open sea ahead and faint land on the upper-left horizon (probably the Desertas, ~125 deg). Estimate ~SSE."
+  },
+  {
+   "id": "mw-porto-da-cruz-alagoa",
+   "name": "Alagoa Beach, Porto da Cruz",
+   "source": "Madeira-Web / Webcamtaxi",
+   "page_url": "https://www.madeira-web.com/en/webcams/alagoa-beach-portodacruz-livecam.html",
+   "embed": {
+    "type": "youtube",
+    "url": "https://www.youtube.com/embed/IXDWn9by2yA"
+   },
+   "thumb": null,
+   "lat": 32.7735,
+   "lon": -16.824,
+   "elevation_m": 20,
+   "bearing_deg": null,
+   "fov_deg": 60,
+   "bearing_confidence": "low",
+   "bearing_basis": "Stream thumbnail returned 404 at fetch time; page text only says it views the beach, village and Engenhos do Norte distillery."
+  },
+  {
+   "id": "mw-porto-da-cruz-pools",
+   "name": "Porto da Cruz Swimming Pools",
+   "source": "Madeira-Web / Webcamtaxi",
+   "page_url": "https://www.madeira-web.com/en/webcams/portodacruz-swimmingpools-livecam.html",
+   "embed": {
+    "type": "youtube",
+    "url": "https://www.youtube.com/embed/bfyKZxwicCI"
+   },
+   "thumb": null,
+   "lat": 32.7738,
+   "lon": -16.825,
+   "elevation_m": 15,
+   "bearing_deg": null,
+   "fov_deg": 60,
+   "bearing_confidence": "low",
+   "bearing_basis": "Stream thumbnail returned 404 at fetch time; no frame inspected."
+  },
+  {
+   "id": "mw-santana-quinta-furao",
+   "name": "Santana - Hotel Quinta do Furao",
+   "source": "Madeira-Web / Webcamtaxi",
+   "page_url": "https://www.madeira-web.com/en/webcams/santana-quintadofurao-livecam.html",
+   "embed": {
+    "type": "youtube",
+    "url": "https://www.youtube.com/embed/D9Ri07B5HQM"
+   },
+   "thumb": null,
+   "lat": 32.811,
+   "lon": -16.863,
+   "elevation_m": 350,
+   "bearing_deg": 85,
+   "fov_deg": 60,
+   "bearing_confidence": "low",
+   "bearing_basis": "Live thumbnail 404; the hqdefault thumbnail is a static letterboxed promo-style photo (not a live frame). Heading taken only from page text 'overlooking the ocean to Ponta de Sao Lourenco' (east/ENE). Position very approximate (+/-2 km)."
+  },
+  {
+   "id": "mw-ponta-delgada-monte-mar",
+   "name": "Ponta Delgada - Hotel Monte Mar Palace",
+   "source": "Madeira-Web / Webcamtaxi",
+   "page_url": "https://www.madeira-web.com/en/webcams/pontadelgada-livecam.html",
+   "embed": {
+    "type": "youtube",
+    "url": "https://www.youtube.com/embed/o4DJopUxFGM"
+   },
+   "thumb": null,
+   "lat": 32.826,
+   "lon": -16.983,
+   "elevation_m": 180,
+   "bearing_deg": 265,
+   "fov_deg": 60,
+   "bearing_confidence": "low",
+   "bearing_basis": "Live thumbnail 404; heading from page text 'views over Ponta Delgada, Sao Vicente, Seixal and Porto Moniz' (west). Position approximate."
+  },
+  {
+   "id": "mw-porto-moniz-natural-pools",
+   "name": "Porto Moniz Natural Pools (Aqua Natura)",
+   "source": "Madeira-Web / Webcamtaxi",
+   "page_url": "https://www.madeira-web.com/en/webcams/natural-pools-porto-moniz-livecam.html",
+   "embed": {
+    "type": "youtube",
+    "url": "https://www.youtube.com/embed/QcMxxAIo8CI"
+   },
+   "thumb": "https://i.ytimg.com/vi/QcMxxAIo8CI/maxresdefault_live.jpg",
+   "lat": 32.8664,
+   "lon": -17.169,
+   "elevation_m": 25,
+   "bearing_deg": 350,
+   "fov_deg": 60,
+   "bearing_confidence": "low",
+   "bearing_basis": "Hazy frame of lava pools with a dark mound (probably Ilheu Mole) at the upper right horizon; camera presumably faces roughly north."
+  },
+  {
+   "id": "mw-porto-moniz-village",
+   "name": "Porto Moniz Harbour (Aqua Natura)",
+   "source": "Madeira-Web / Webcamtaxi",
+   "page_url": "https://www.madeira-web.com/en/webcams/portomoniz-village-livecam.html",
+   "embed": {
+    "type": "youtube",
+    "url": "https://www.youtube.com/embed/ZfSOHBWul3o"
+   },
+   "thumb": "https://i.ytimg.com/vi/ZfSOHBWul3o/maxresdefault_live.jpg",
+   "lat": 32.8666,
+   "lon": -17.1695,
+   "elevation_m": 25,
+   "bearing_deg": 130,
+   "fov_deg": 65,
+   "bearing_confidence": "medium",
+   "bearing_basis": "Harbour pier ahead, sea stacks of the Ribeira da Janela coast centre-left (~135 deg from Porto Moniz) and cliff on the right; page text says it views the ocean to the east."
+  },
+  {
+   "id": "mw-porto-moniz-panorama",
+   "name": "Porto Moniz Panorama (Cachalote)",
+   "source": "Madeira-Web / Webcamtaxi",
+   "page_url": "https://www.madeira-web.com/en/webcams/porto-moniz-panorama-livecam.html",
+   "embed": {
+    "type": "youtube",
+    "url": "https://www.youtube.com/embed/owvg72MlX5I"
+   },
+   "thumb": "https://i.ytimg.com/vi/owvg72MlX5I/maxresdefault_live.jpg",
+   "lat": 32.8672,
+   "lon": -17.1685,
+   "elevation_m": 15,
+   "bearing_deg": 280,
+   "fov_deg": 70,
+   "bearing_confidence": "medium",
+   "bearing_basis": "Lava pools and sea on the right, white-tented pool complex and a large cliff on the left: camera east of the pools looking west/WNW (sea on the right on the north coast). 360-degree/PTZ camera per page, so one of several headings."
+  }
+ ]
+}
