@@ -206,9 +206,7 @@ function setTime(t, fromSlider) {
   const hours = (S.t - d.times[0]) / 3600000;
   S.view.cloudMat.uniforms.uDrift.value.set(-w[0] * 3.6 * hours * 0.085, 0, w[1] * 3.6 * hours * 0.085);
   $('clock').textContent = fmtHM.format(S.t);
-  const dn = Math.round((S.t - Date.now()) / 60000), ad = Math.abs(dn);
-  const rel = ad < 8 ? 'Now' : `${ad >= 90 ? (ad / 60).toFixed(ad >= 600 ? 0 : 1) + ' h' : ad + ' min'} ${dn > 0 ? 'ahead' : 'ago'}`;
-  $('sunInfo').textContent = `${dayKey(S.t)} · ${rel}`;
+  $('sunInfo').textContent = dayKey(S.t);
   const k = nearestSunset();
   if (k !== S.sunsetIdx) { S.sunsetIdx = k; renderSunset(); }
 }
@@ -239,10 +237,11 @@ function buildTimeline() {
   $('trackBg').innerHTML = html;
   const taken = [];
   for (const e of ev.filter((x) => x.type === 'sunset')) { lbl += `<span class="sun" style="left:${pct(e.t)}">${fmtHM.format(e.t)}</span>`; taken.push(e.t); }
-  for (let t = Math.ceil(a / 43200000) * 43200000; t < b; t += 43200000) {
+  // the days, at midnight (island time), and the sunset times: nothing more
+  for (let t = Math.ceil(a / 3600000) * 3600000; t < b; t += 3600000) {
+    if (fmtHM.format(t) !== '00:00') continue;
     if (taken.some((x) => Math.abs(x - t) < span * 0.07) || (t - a) < span * 0.03 || (b - t) < span * 0.03) continue;
-    const hm = fmtHM.format(t);
-    lbl += `<span style="left:${pct(t)}">${hm === '00:00' ? fmtDay.format(t) : hm}</span>`;
+    lbl += `<span style="left:${pct(t)}">${fmtDay.format(t)}</span>`;
   }
   if (Date.now() > a && Date.now() < b) lbl += `<span class="nowtick" style="left:${pct(Date.now())}"></span>`;
   $('trackLabels').innerHTML = lbl;

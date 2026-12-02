@@ -42,9 +42,11 @@ export function createCameraRig(THREE, view, terrain) {
   //   pinch                 zoom about the point between the fingers, following them exactly
   //                         (Chrome, Edge, Firefox send it as ctrl + wheel; Safari as gesture events)
   //   twist (Safari)        spin the map about that point
-  //   two-finger scroll     up / down zooms (as a mouse wheel does), sideways spins the map
-  // Each scroll burst keeps the axis it started with, so a slightly diagonal swipe does not wobble.
-  let pinchLog = 0, spinPend = 0, axis = null, axisT = 0, safari = null;
+  //   two-finger scroll     up / down zooms (as a mouse wheel does), sideways spins the map, and a
+  //                         diagonal swipe does both at once; scrolling while right-dragging adds zoom
+  //                         to the turn and tilt, so every motion can run together
+  // A small sideways part of a mostly vertical swipe (or the reverse) is ignored, so straight swipes do not wobble.
+  let pinchLog = 0, spinPend = 0, safari = null;
   // On window, so a cursor resting on a map marker still zooms and spins the map.
   window.addEventListener('wheel', (ev) => {
     if (!onMap(ev)) return;
@@ -59,11 +61,9 @@ export function createCameraRig(THREE, view, terrain) {
       pinchLog += clamp(dy, -60, 60) / 100;
       return;
     }
-    if (ev.timeStamp - axisT > 220 || !axis) axis = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y';
-    axisT = ev.timeStamp;
-    if (axis === 'x') { spinPend -= clamp(dx, -120, 120) * 0.0042; return; } // the near map follows the fingers
-    pickAnchor(ev);
-    zoomVel = clamp(zoomVel + clamp(dy, -240, 240) * 0.0105, -9, 9);
+    const ax = Math.abs(dx), ay = Math.abs(dy);
+    if (ax >= 0.18 * ay) spinPend -= clamp(dx, -120, 120) * 0.0042; // the near map follows the fingers
+    if (ay >= 0.18 * ax && ay) { pickAnchor(ev); zoomVel = clamp(zoomVel + clamp(dy, -240, 240) * 0.0105, -9, 9); }
   }, { passive: false, capture: true });
   // Safari on a Mac: pinch and twist arrive together as gesture events (scale, rotation in degrees).
   // On iPhone / iPad the same events come from the touch screen, which the touch code handles.
@@ -236,15 +236,21 @@ export function createCameraRig(THREE, view, terrain) {
         const parallel = ay * by > 0 && Math.abs(ay) > 1.4 * Math.abs(ax) && Math.abs(by) > 1.4 * Math.abs(bx)
           && Math.min(ma, mb) >= 10 && Math.min(ma, mb) / Math.max(ma, mb) > 0.6;
         G.mode = parallel && Math.abs(g.d - G.d0) < 0.12 * G.d0 && Math.abs(G.rot) < 0.07 ? 'tilt' : 'pinch';
-      } else if (G.mode === 'tilt' && (Math.abs(G.rot) > 0.17 || Math.abs(g.d - G.d0) > 0.2 * G.d0)) {
-        // it turned out to be a twist or a pinch after all: carry on from here, without a jump
-        sync();
-        Object.assign(G, { mode: 'pinch', P0: camera.position.clone(), T0: controls.target.clone(), dist0: orbitDist(), d0: g.d, turning: true, rotOff: G.rot, turn: 0 });
-        if (!groundAt(g.cx, g.cy, anchor, controls.target.y, grabReach())) anchor.copy(controls.target);
       }
       camera.position.copy(G.P0); controls.target.copy(G.T0);
-      if (G.mode === 'tilt') tiltBy(-(g.cy - G.cy0) * 0.0065);
-      else {
+      if (G.mode === 'tilt') {
+        // A tilt keeps going, and a spread or a twist joins in: tilt, zoom and spin all at once, about
+        // the point between the fingers. Each joins only once clearly meant, so a plain slide stays a tilt.
+        tiltBy(-(g.cy - G.cy0) * 0.0065);
+        const ln = Math.log(Math.max(g.d, 1) / G.d0);
+        if (G.zoomOff == null && Math.abs(ln) > 0.1) G.zoomOff = Math.sign(ln) * 0.1;
+        if (G.zoomOff != null) {
+          const sc = clamp(Math.exp(-(ln - G.zoomOff)), controls.minDistance / G.dist0, controls.maxDistance / G.dist0);
+          camera.position.sub(anchor).multiplyScalar(sc).add(anchor); controls.target.sub(anchor).multiplyScalar(sc).add(anchor);
+        }
+        if (!G.turning && Math.abs(G.rot) > SPIN_START) { G.turning = true; G.rotOff = Math.sign(G.rot) * SPIN_START; }
+        if (G.turning) rotateAbout(anchor, -(G.rot - G.rotOff));
+      } else {
         // zoom about the point between the fingers
         const sc = clamp(G.d0 / Math.max(g.d, 1), controls.minDistance / G.dist0, controls.maxDistance / G.dist0);
         camera.position.sub(anchor).multiplyScalar(sc).add(anchor); controls.target.sub(anchor).multiplyScalar(sc).add(anchor);

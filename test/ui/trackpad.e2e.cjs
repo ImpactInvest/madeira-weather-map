@@ -60,12 +60,23 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
  s1=await state(640,400); const near1=await screenOf(0,8);
  check('sideways scroll spins the map',Math.abs(wrap(s1.az-s0.az))>20,`Δaz=${wrap(s1.az-s0.az).toFixed(1)}°`);
  check('…and the near map follows the fingers (moves left when fingers go left)',near1[0]<near0[0]-50,`near point x ${near0[0].toFixed(0)}→${near1[0].toFixed(0)}`);
- check('sideways scroll does not zoom (axis lock)',Math.abs(s1.dist-s0.dist)<0.01,`dist ${s0.dist.toFixed(2)}→${s1.dist.toFixed(2)}`);
+ check('a nearly sideways swipe does not zoom',Math.abs(s1.dist-s0.dist)<0.01,`dist ${s0.dist.toFixed(2)}→${s1.dist.toFixed(2)}`);
  await reset(); s0=await state(640,400);
- for(let i=0;i<12;i++) await wheel(640,400,0.8,-20);
+ for(let i=0;i<12;i++) await wheel(640,400,1,-20);
  await settle(); s1=await state(640,400);
  check('scroll up zooms in',s1.dist<s0.dist*0.8,`dist ${s0.dist.toFixed(1)}→${s1.dist.toFixed(1)}`);
- check('vertical scroll does not spin (axis lock)',Math.abs(wrap(s1.az-s0.az))<0.01,`Δaz=${wrap(s1.az-s0.az).toFixed(2)}`);
+ check('a nearly vertical swipe (5% sideways) keeps the heading',Math.abs(wrap(s1.az-s0.az))<0.5,`Δaz=${wrap(s1.az-s0.az).toFixed(2)}`);
+ // 3b. a diagonal swipe spins and zooms at once
+ await reset(); s0=await state(640,400);
+ for(let i=0;i<14;i++) await wheel(640,400,8,-12);
+ await settle(); s1=await state(640,400);
+ check('a diagonal swipe spins and zooms at once',Math.abs(wrap(s1.az-s0.az))>15&&s1.dist<s0.dist*0.85,`Δaz=${wrap(s1.az-s0.az).toFixed(1)}° dist ${s0.dist.toFixed(1)}→${s1.dist.toFixed(1)}`);
+ // 3c. turning and tilting with a right-drag while scrolling to zoom: all in one motion
+ await reset(); s0=await state(640,400);
+ await p.mouse.move(600,400); await p.mouse.down({button:'right'});
+ for(let i=1;i<=16;i++){await p.mouse.move(600+i*10,400-i*4);await wheel(600+i*10,400-i*4,0,-15);}
+ await p.mouse.up({button:'right'}); await settle(); await settle(); s1=await state(640,400);
+ check('right-drag plus scroll turns, tilts and zooms together',Math.abs(wrap(s1.az-s0.az))>10&&Math.abs(s1.pol-s0.pol)>3&&s1.dist<s0.dist*0.85,`Δaz=${wrap(s1.az-s0.az).toFixed(1)}° Δtilt=${(s1.pol-s0.pol).toFixed(1)}° dist ${s0.dist.toFixed(1)}→${s1.dist.toFixed(1)}`);
  // 4. Safari: pinch and twist as gesture events
  await reset(); s0=await state(700,380);
  await p.evaluate(async()=>{const el=document.getElementById('gl');const fire=(t,scale,rotation)=>{const e=new Event(t,{bubbles:true,cancelable:true});Object.assign(e,{scale,rotation,clientX:700,clientY:380});el.dispatchEvent(e);};

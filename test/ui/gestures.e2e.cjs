@@ -106,6 +106,15 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
    await run((t)=>[[C[0]-60,C[1]-40*Math.min(1,t*3)],[C[0]+60,C[1]-40*Math.min(1,t*3)]].map(([x,y],i)=>{const a=Math.max(0,t-0.33)*1.5*(Math.PI/2);const cx=C[0],cy=C[1]-40;const r=60;return i?[cx+r*Math.cos(a),cy+r*Math.sin(a)]:[cx-r*Math.cos(a),cy-r*Math.sin(a)];}));
    const q1=await state(...C);
    check('slide that turns into a twist ends up turning', Math.abs(wrap(q1.az-q0.az))>40, `Δaz=${wrap(q1.az-q0.az).toFixed(1)}° Δtilt=${(q1.pol-q0.pol).toFixed(1)}°`); }
+ // all at once: both fingers keep sliding up (tilt) while they also twist and spread (spin and zoom);
+ // the tilt must keep going once the twist starts, not freeze
+ { await reset(); const q0=await state(...C);
+   await run((t)=>{const up=100*t, k=Math.max(0,t-0.15)/0.85, a=k*Math.PI/3, r=60*(1+0.8*k), cx=C[0], cy=C[1]-up;
+     return [[cx-r*Math.cos(a),cy-r*Math.sin(a)],[cx+r*Math.cos(a),cy+r*Math.sin(a)]];},36);
+   const q1=await state(...C);
+   check('slide, twist and spread in one gesture tilts, spins and zooms together',
+     Math.abs(q1.pol-q0.pol)>25 && Math.abs(wrap(q1.az-q0.az))>25 && q1.dist<q0.dist*0.8,
+     `Δtilt=${(q1.pol-q0.pol).toFixed(1)}° Δaz=${wrap(q1.az-q0.az).toFixed(1)}° dist ${q0.dist.toFixed(1)}→${q1.dist.toFixed(1)}`); }
  await reset(); await run((t)=>{const a=t*Math.PI*0.7;return [[C[0]-80*Math.cos(a),C[1]-80*Math.sin(a)],[C[0]+80*Math.cos(a),C[1]+80*Math.sin(a)]];});
  await p.waitForTimeout(300);
  const nd=await p.evaluate(()=>{const S=window.__mwm,{camera,controls}=S.view,T=controls.target;
