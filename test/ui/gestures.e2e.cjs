@@ -13,7 +13,8 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
  await p.goto('http://localhost:8771/?demo=1'); await p.waitForTimeout(9000);
  await p.evaluate(()=>{const S=window.__mwm;S.view.renderer.render=(sc,cam)=>cam.updateMatrixWorld();document.getElementById('labels').style.display='none';});
  const cdp=await ctx.newCDPSession(p);
- const touch=(type,pts)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map(([x,y],i)=>({x,y,id:i+1}))});
+ let clock=Date.now()/1000; const tick=(dt=1/60)=>(clock+=dt); const freshClock=()=>{clock=Math.max(clock,Date.now()/1000);}; // each gesture starts at real time, then 60 Hz finger time
+ const touch=(type,pts,dt)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map(([x,y],i)=>({x,y,id:i+1})),timestamp:tick(dt)});
  const reset=()=>p.evaluate(()=>{const S=window.__mwm,{camera,controls}=S.view;S.rig.cancel();controls.target.set(0,0.5,0);camera.position.set(0,22,22);controls.update();camera.updateMatrixWorld();});
  const state=(sx,sy)=>p.evaluate(([sx,sy])=>{const S=window.__mwm,{camera,controls}=S.view,T=controls.target,P=camera.position;
    const o=P.clone().sub(T),r=o.length();
@@ -22,17 +23,17 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
    const v=new P.constructor(ndc.x,ndc.y,0.5).unproject(camera).sub(P).normalize();const t=(T.y-P.y)/v.y;const g=P.clone().add(v.multiplyScalar(t));
    return {az:Math.atan2(o.x,o.z)*180/Math.PI,pol:Math.acos(o.y/r)*180/Math.PI,dist:r,gx:g.x,gz:g.z};},[sx,sy]);
  let MODE='together';
- const run=async(path,steps=24)=>{const p0=path(0);await touch('touchStart',p0);let prev=p0;
+ const run=async(path,steps=24,snap)=>{freshClock();const p0=path(0);await touch('touchStart',p0);let prev=p0;
    for(let s=1;s<=steps;s++){const q=path(s/steps);
      if(MODE==='split'&&q.length===2){await touch('touchMove',[q[0],prev[1]]);await p.waitForTimeout(8);await touch('touchMove',q);} // one finger at a time, like iOS
      else await touch('touchMove',q);
      prev=q;await p.waitForTimeout(16);}
-   await touch('touchEnd',[]);};
+   const before=snap?await snap():null; await touch('touchEnd',[]); return before;};
  const C=[195,380], res=[];
  const check=(name,ok,detail)=>{res.push(ok);console.log((ok?'PASS ':'FAIL ')+name+'  '+detail);};
  const near=(a,b,tol)=>Math.abs(a-b)<=tol; const wrap=(a)=>((a+540)%360)-180;
  for (MODE of ['together','split','slow']) { console.log('--- fingers reported '+MODE);
- if(MODE==='slow') await p.evaluate(()=>{window.__mwm.view.renderer.render=(sc,cam)=>{const t=performance.now();while(performance.now()-t<45);cam.updateMatrixWorld();};});
+ if(MODE==='slow') await p.evaluate(()=>{const v=window.__mwm.view;v.draw=()=>{const t=performance.now();while(performance.now()-t<45);v.camera.updateMatrixWorld();};});
 
  // 1. twist 90° clockwise about the middle
  await reset(); let s0=await state(...C);
@@ -42,7 +43,12 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
  check('twist keeps the point between the fingers in place',Math.hypot(s1.gx-s0.gx,s1.gz-s0.gz)<0.05*s0.dist,`moved ${Math.hypot(s1.gx-s0.gx,s1.gz-s0.gz).toFixed(2)} km`);
  check('twist does not zoom much',s1.dist/s0.dist>0.9&&s1.dist/s0.dist<1.1,`dist ${s0.dist.toFixed(1)}→${s1.dist.toFixed(1)}`);
  await p.waitForTimeout(1500); let s1b=await state(...C);
- check('twist coasts gently (≤ 25° after lifting)',Math.abs(wrap(s1b.az-s1.az))<25,`coast ${wrap(s1b.az-s1.az).toFixed(1)}°`);
+ check('a quick twist coasts on a little after lifting (2°–20°)',Math.abs(wrap(s1b.az-s1.az))>2&&Math.abs(wrap(s1b.az-s1.az))<20&&Math.sign(wrap(s1b.az-s1.az))===Math.sign(wrap(s1.az-s0.az)),`coast ${wrap(s1b.az-s1.az).toFixed(1)}°`);
+ // twist, hold still, then lift: no coast
+ await reset(); freshClock(); { const q0=await state(...C); const f=(t)=>{const a=t*Math.PI/2;return [[C[0]-80*Math.cos(a),C[1]-80*Math.sin(a)],[C[0]+80*Math.cos(a),C[1]+80*Math.sin(a)]];};
+   await touch('touchStart',f(0)); for(let s=1;s<=24;s++){await touch('touchMove',f(s/24));await p.waitForTimeout(16);} await p.waitForTimeout(300); await touch('touchEnd',[],0.3);
+   const q1=await state(...C); await p.waitForTimeout(1200); const q2=await state(...C);
+   check('twist, hold, lift: the map stays put',Math.abs(wrap(q2.az-q1.az))<0.5&&Math.abs(q2.dist-q1.dist)<0.01,`Δaz after lift ${wrap(q2.az-q1.az).toFixed(2)}°`); }
 
  // 1b. one finger still, the other circles round it (how many people spin)
  await reset(); s0=await state(...C);
@@ -68,11 +74,12 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
 
  // 2. pinch out ×3
  await reset(); s0=await state(...C);
- await run((t)=>{const d=40+80*t;return [[C[0]-d,C[1]],[C[0]+d,C[1]]];});
- s1=await state(...C);
+ s1=await run((t)=>{const d=40+80*t;return [[C[0]-d,C[1]],[C[0]+d,C[1]]];},24,()=>state(...C));
  check('pinch out zooms in ~3×',near(s0.dist/s1.dist,3,0.15),`ratio ${(s0.dist/s1.dist).toFixed(2)}`);
  check('pinch keeps the point between the fingers in place',Math.hypot(s1.gx-s0.gx,s1.gz-s0.gz)<0.03*s0.dist,`moved ${Math.hypot(s1.gx-s0.gx,s1.gz-s0.gz).toFixed(2)} km`);
  check('pinch does not spin',Math.abs(wrap(s1.az-s0.az))<3,`Δaz=${wrap(s1.az-s0.az).toFixed(1)}°`);
+ await p.waitForTimeout(1200); { const s2=await state(...C); const extra=s1.dist/s2.dist;
+   check('a quick pinch glides on a little after lifting (1.03×–1.4×; slower pinch, less), about the same point',extra>(MODE==='split'?1.005:1.03)&&extra<1.4&&Math.hypot(s2.gx-s1.gx,s2.gz-s1.gz)<0.03*s1.dist,`extra zoom ×${extra.toFixed(2)}`); }
 
  // 3. two fingers slide up together: tilt
  await reset(); s0=await state(...C);
@@ -89,8 +96,7 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
 
  // 5. one-finger drag: the point under the finger stays under it
  await reset(); s0=await state(150,420);
- await run((t)=>[[150+90*t,420-120*t]]);
- s1=await state(240,300);
+ s1=await run((t)=>[[150+90*t,420-120*t]],24,()=>state(240,300));
  check('one-finger drag keeps the ground under the finger',Math.hypot(s1.gx-s0.gx,s1.gz-s0.gz)<0.03*s0.dist,`moved ${Math.hypot(s1.gx-s0.gx,s1.gz-s0.gz).toFixed(2)} km`);
 
  // 6. lift one finger mid-pinch and carry on dragging: no jump

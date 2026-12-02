@@ -542,17 +542,81 @@ export function createScene(canvas, terrain) {
   });
   const cloudBox = new THREE.Mesh(new THREE.BoxGeometry(4 * HALF_X, topY, 4 * HALF_Z), cloudMat); // twice the data domain, see EXT
   cloudBox.position.y = topY / 2; cloudBox.renderOrder = 10; cloudBox.frustumCulled = false;
-  scene.add(cloudBox);
+  // Clouds are soft, so they are ray-marched into their own, smaller image and blended over the
+  // sharp terrain: a fraction of the pixels for the costliest pass. `cloudScale` follows the frame
+  // rate (see adapt()), so a phone keeps its 60 fps and a strong GPU gets full-resolution clouds.
+  const cloudScene = new THREE.Scene();
+  cloudScene.add(cloudBox);
+  const cloudRT = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false, stencilBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+  const compMat = new THREE.ShaderMaterial({
+    uniforms: { uTex: { value: cloudRT.texture }, uTexel: { value: new THREE.Vector2(1, 1) } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    // The ray start is dithered per pixel (it hides banding); a small soft filter here takes the
+    // dither out again, so cloud edges read as soft rather than as sparkling dots. Five bilinear
+    // taps make a ~3x3 tent over the cloud image's own pixels.
+    fragmentShader: `uniform sampler2D uTex; uniform vec2 uTexel; varying vec2 vUv;
+      void main(){
+        vec2 o = uTexel * 0.75;
+        vec4 c = texture2D(uTex, vUv) * 0.28
+          + (texture2D(uTex, vUv + vec2(o.x, o.y)) + texture2D(uTex, vUv + vec2(-o.x, o.y))
+           + texture2D(uTex, vUv + vec2(o.x, -o.y)) + texture2D(uTex, vUv + vec2(-o.x, -o.y))) * 0.18;
+        gl_FragColor = c;
+      }`,
+    transparent: true, depthTest: false, depthWrite: false,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, // premultiplied
+  });
+  const compQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), compMat); compQuad.frustumCulled = false;
+  const compScene = new THREE.Scene(); compScene.add(compQuad);
+  const compCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
   scene.onBeforeRender = () => { U.uFrame.value = (U.uFrame.value + 1) % 8; };
   const overlay = new THREE.Group(); // webcam cones, wind arrows: drawn over the clouds
   overlay.renderOrder = 20;
-  scene.add(overlay);
+  const overlayScene = new THREE.Scene();
+  overlayScene.add(overlay);
+
+  const coarse = matchMedia('(pointer: coarse)').matches;
+  const SCALES = [1, 0.85, 0.7, 0.6, 0.5];
+  let scaleIdx = coarse ? 2 : 1; // start a step lower on phones; adapt() settles it within seconds
+  const view = { cloudScale: SCALES[scaleIdx] };
+  function sizeClouds() {
+    const b = renderer.getDrawingBufferSize(new THREE.Vector2());
+    const w = Math.max(1, Math.round(b.x * view.cloudScale)), h = Math.max(1, Math.round(b.y * view.cloudScale));
+    if (cloudRT.width !== w || cloudRT.height !== h) { cloudRT.setSize(w, h); compMat.uniforms.uTexel.value.set(1 / w, 1 / h); }
+  }
+  const clear = new THREE.Color();
+  function draw() {
+    sizeClouds(); // cheap; follows any change of the canvas size or pixel ratio
+    renderer.render(scene, camera);                       // sky, sea, land (and their depth)
+    const prevTarget = renderer.getRenderTarget(), prevAlpha = renderer.getClearAlpha(), prevAuto = renderer.autoClear;
+    renderer.getClearColor(clear);
+    renderer.setRenderTarget(cloudRT); renderer.setClearColor(0x000000, 0); renderer.clear(true, false, false);
+    renderer.render(cloudScene, camera);                  // clouds, smaller
+    renderer.setRenderTarget(prevTarget); renderer.setClearColor(clear, prevAlpha);
+    renderer.autoClear = false;
+    renderer.render(compScene, compCam);                  // blended over the terrain
+    renderer.render(overlayScene, camera);                // cones, sightings, wind: on top, depth-tested against the land
+    renderer.autoClear = prevAuto;
+  }
+  // Frame-rate governor: a step down after a run of slow frames, a step up after a long run of
+  // fast ones (hysteresis, so it never hunts). Only the cloud image changes size, never the canvas.
+  let ema = 16, slowRun = 0, fastRun = 0;
+  function adapt(dtMs) {
+    ema += (Math.min(dtMs, 100) - ema) * 0.1;
+    if (ema > 22) { slowRun++; fastRun = 0; } else if (ema < 15) { fastRun++; slowRun = 0; } else { slowRun = 0; fastRun = 0; }
+    if (slowRun > 30 && scaleIdx < SCALES.length - 1) { scaleIdx++; slowRun = 0; ema = 18; }
+    else if (fastRun > 240 && scaleIdx > 0) { scaleIdx--; fastRun = 0; }
+    else return false;
+    view.cloudScale = SCALES[scaleIdx]; sizeClouds();
+    return true;
+  }
+  const atLowest = () => scaleIdx === SCALES.length - 1;
 
   function resize() {
     const w = window.innerWidth, h = window.innerHeight;
     renderer.setSize(w, h, false);
     camera.aspect = w / h; camera.updateProjectionMatrix();
+    sizeClouds();
   }
   window.addEventListener('resize', resize);
   resize();
@@ -595,5 +659,6 @@ export function createScene(canvas, terrain) {
   function setWinds(winds, scale = 1) {
     winds.forEach((w, k) => cloudMat.uniforms.uWind.value[k].set(w[0] * 3.6 * scale, -w[1] * 3.6 * scale));
   }
-  return { renderer, scene, camera, controls, cloudMat, overlay, setSun, setVolumes, setRain, setWinds };
+  Object.assign(view, { renderer, scene, camera, controls, cloudMat, overlay, cloudRT, draw, adapt, sizeClouds, atLowest, setSun, setVolumes, setRain, setWinds });
+  return view;
 }

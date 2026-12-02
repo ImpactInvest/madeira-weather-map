@@ -725,12 +725,14 @@ async function init() {
     S.rig.update(dt);
     const h = S.rig.heading();
     if (Math.abs(h - lastHeading) > 0.15) { needle.style.transform = `rotate(${h.toFixed(1)}deg)`; lastHeading = h; }
-    renderer.render(scene, camera);
+    S.view.draw();
     updateLabels(dt);
     if (shown < 8 && ++shown === 8) liftVeil(); // lift the veil once real frames are flowing steadily
     // adapt resolution if the volume render is too heavy for this GPU
     frames++; if (dt > 45) slow++;
-    if (frames === 90) { if (slow > 60 && renderer.getPixelRatio() > 0.6) { renderer.setPixelRatio(renderer.getPixelRatio() * 0.7); pipe.report('render', 'warn', `slow GPU → resolution scaled to ${renderer.getPixelRatio().toFixed(2)}×`); } frames = 0; slow = 0; }
+    // keep the frame rate: the cloud image shrinks or grows first; the whole canvas only as a last resort
+    if (S.view.adapt(dt)) pipe.report('render', 'ok', `WebGL2 ray-marched volume · clouds at ${Math.round(S.view.cloudScale * 100)}% resolution`);
+    if (frames === 90) { if (S.view.atLowest() && slow > 60 && renderer.getPixelRatio() > 0.6) { renderer.setPixelRatio(renderer.getPixelRatio() * 0.7); pipe.report('render', 'warn', `slow GPU → resolution scaled to ${renderer.getPixelRatio().toFixed(2)}×`); } frames = 0; slow = 0; }
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
