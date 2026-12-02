@@ -14,6 +14,9 @@ import { createCameraRig } from './camera.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
+// ?glass=flat draws the panels without the live blur, to compare smoothness on a phone (Safari pays for
+// re-blurring the moving 3D map behind every glass panel on every frame)
+if (params.get('glass') === 'flat') document.body.classList.add('flat-glass');
 const fmtTime = new Intl.DateTimeFormat('en-GB', { timeZone: TIMEZONE, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const fmtHM = new Intl.DateTimeFormat('en-GB', { timeZone: TIMEZONE, hour: '2-digit', minute: '2-digit' });
 const fmtDay = new Intl.DateTimeFormat('en-GB', { timeZone: TIMEZONE, weekday: 'short', day: 'numeric' });
@@ -710,7 +713,7 @@ async function init() {
     setTimeout(off, 16000);
   }
   gl.addEventListener('dblclick', (ev) => S.rig.zoom(-5.5, ev));
-  let last = performance.now(), frames = 0, slow = 0, lastHeading = -1;
+  let last = performance.now(), frames = 0, slow = 0, lastHeading = -1, fpsTick = 0;
   const needle = $('needle');
   $('compass').onclick = () => S.rig.faceNorth();
   const { renderer, scene, camera, controls, cloudMat } = S.view;
@@ -731,7 +734,9 @@ async function init() {
     // adapt resolution if the volume render is too heavy for this GPU
     frames++; if (dt > 45) slow++;
     // keep the frame rate: the cloud image shrinks or grows first; the whole canvas only as a last resort
-    if (S.view.adapt(dt)) pipe.report('render', 'ok', `WebGL2 ray-marched volume · clouds at ${Math.round(S.view.cloudScale * 100)}% resolution`);
+    if (document.body.classList.contains('settled')) S.view.adapt(dt); // loading hiccups do not count
+    // the render line in the pipeline view shows the live frame rate, so it can be read on a real phone
+    if (++fpsTick % 60 === 0) pipe.report('render', S.view.fps() < 40 ? 'warn' : 'ok', `${Math.round(S.view.fps())} fps · clouds at ${Math.round(S.view.cloudScale * 100)}% resolution · ${renderer.getPixelRatio().toFixed(2)}× pixels`);
     if (frames === 90) { if (S.view.atLowest() && slow > 60 && renderer.getPixelRatio() > 0.6) { renderer.setPixelRatio(renderer.getPixelRatio() * 0.7); pipe.report('render', 'warn', `slow GPU → resolution scaled to ${renderer.getPixelRatio().toFixed(2)}×`); } frames = 0; slow = 0; }
     requestAnimationFrame(tick);
   };

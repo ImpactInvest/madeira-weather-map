@@ -371,3 +371,7 @@ body.settled #compass { animation: none; }
 #sunset .fold > * { flex: none; }
 #sunset .fold #sunsetBest { flex: 0 1 auto; }
 #sunsetTabs { flex: none; margin-left: auto; }
+
+/* ?glass=flat: the same panels without the live background blur (a comparison switch for phones) */
+body.flat-glass .glass, body.flat-glass .round, body.flat-glass #hint, body.flat-glass #banner { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+body.flat-glass .glass, body.flat-glass .round:not(.solid), body.flat-glass #hint { background: rgba(28, 30, 36, 0.9); }

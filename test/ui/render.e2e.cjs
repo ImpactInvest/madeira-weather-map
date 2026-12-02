@@ -20,23 +20,28 @@ const srv = http.createServer((q, r) => { let u = decodeURIComponent(q.url.split
     let cloudy = 0; for (let i = 3; i < px.length; i += 4) if (px[i] > 20) cloudy++;
     const buf = renderer.domElement, rtW = rt.width;
     const start = v.cloudScale;
-    // governor: slow frames (40 ms) shrink the cloud image, fast frames (10 ms) grow it back
-    const steps = []; let changes = 0;
-    for (let i = 0; i < 400; i++) { if (v.adapt(40)) { changes++; steps.push(v.cloudScale); } }
+    // governor, fed frame times as a real screen delivers them
+    let changes = 0; const run = (n, dtOf) => { for (let k = 0; k < n; k++) if (v.adapt(dtOf(v.cloudScale))) changes++; };
+    run(400, () => 40);                                   // a slow spell (loading, a heavy moment)
     const low = v.cloudScale;
-    for (let i = 0; i < 2000; i++) { if (v.adapt(10)) { changes++; steps.push(v.cloudScale); } }
+    run(6000, () => 16.7);                                // then a 60 Hz screen keeping up
     const high = v.cloudScale;
-    // steady 18 ms frames (between the thresholds): no change at all
-    let hunting = 0; for (let i = 0; i < 1000; i++) if (v.adapt(18)) hunting++;
-    return { cloudyShare: cloudy / (px.length / 4), rtW, canvasW: buf.width, start, low, high, steps, hunting };
+    // a GPU on the edge: 60 fps at 70% clouds, 33 fps above that. Five minutes of frames.
+    changes = 0; let at70 = 0; const N = 18000;
+    for (let k = 0; k < N; k++) { if (v.adapt(v.cloudScale > 0.7 ? 30 : 16.7)) changes++; if (v.cloudScale === 0.7) at70++; }
+    const edge = { changes, share70: at70 / N, final: v.cloudScale };
+    // frames between the thresholds (about 50 fps): nothing moves
+    let hunting = 0; for (let k = 0; k < 3000; k++) if (v.adapt(20)) hunting++;
+    return { cloudyShare: cloudy / (px.length / 4), rtW, canvasW: buf.width, start, low, high, edge, hunting, fpsShown: typeof v.fps === 'function' };
   });
   console.log(JSON.stringify(r));
   const checks = [
     ['clouds are drawn into the cloud image', r.cloudyShare > 0.05],
     ['the cloud image is smaller than the screen on a phone', r.rtW < r.canvasW],
     ['slow frames shrink the cloud image', r.low < r.start],
-    ['fast frames grow it back to full resolution', r.high === 1],
-    ['steady frames leave it alone (no hunting)', r.hunting === 0],
+    ['on a 60 Hz screen it grows back to full resolution', r.high === 1],
+    ['a GPU on the edge settles at the scale it can hold (≥ 85% of the time, ≤ 12 changes in 5 min)', r.edge.share70 >= 0.85 && r.edge.changes <= 12],
+    ['frames between the thresholds leave it alone', r.hunting === 0],
     ['no page errors', errs.length === 0],
   ];
   for (const [n, ok] of checks) console.log((ok ? 'PASS ' : 'FAIL ') + n);

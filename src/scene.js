@@ -576,7 +576,7 @@ export function createScene(canvas, terrain) {
   overlayScene.add(overlay);
 
   const coarse = matchMedia('(pointer: coarse)').matches;
-  const SCALES = [1, 0.85, 0.7, 0.6, 0.5];
+  const SCALES = [1, 0.85, 0.7, 0.6, 0.5, 0.42, 0.35];
   let scaleIdx = coarse ? 2 : 1; // start a step lower on phones; adapt() settles it within seconds
   const view = { cloudScale: SCALES[scaleIdx] };
   function sizeClouds() {
@@ -598,15 +598,27 @@ export function createScene(canvas, terrain) {
     renderer.render(overlayScene, camera);                // cones, sightings, wind: on top, depth-tested against the land
     renderer.autoClear = prevAuto;
   }
-  // Frame-rate governor: a step down after a run of slow frames, a step up after a long run of
-  // fast ones (hysteresis, so it never hunts). Only the cloud image changes size, never the canvas.
-  let ema = 16, slowRun = 0, fastRun = 0;
+  // Frame-rate governor. Only the cloud image changes size, never the canvas.
+  // - a run of slow frames (average over 22 ms, under ~45 fps): one step smaller;
+  // - a few seconds of on-time frames (a 60 Hz screen delivers one every 16.7 ms): try one step
+  //   larger. If that step soon proves too slow, step back and wait twice as long before trying
+  //   again, so a GPU on the edge settles instead of hunting.
+  let ema = 16.7, slowRun = 0, goodRun = 0, upWait = 300, sinceUp = Infinity, probing = false;
   function adapt(dtMs) {
     ema += (Math.min(dtMs, 100) - ema) * 0.1;
-    if (ema > 22) { slowRun++; fastRun = 0; } else if (ema < 15) { fastRun++; slowRun = 0; } else { slowRun = 0; fastRun = 0; }
-    if (slowRun > 30 && scaleIdx < SCALES.length - 1) { scaleIdx++; slowRun = 0; ema = 18; }
-    else if (fastRun > 240 && scaleIdx > 0) { scaleIdx--; fastRun = 0; }
-    else return false;
+    sinceUp++;
+    if (ema > 22) { slowRun++; goodRun = 0; } else if (ema < 18.5) { goodRun++; slowRun = 0; } else { slowRun = 0; goodRun = 0; }
+    // right after trying a step up, retreat quickly if it does not hold (a short hiccup, not a second of it)
+    if (slowRun > (probing ? 8 : 30) && scaleIdx < SCALES.length - 1) {
+      scaleIdx++; slowRun = 0; ema = 18;
+      if (probing) upWait = Math.min(upWait * 2, 9000); // that step up was too much: wait twice as long
+      probing = false;
+    } else if (goodRun > upWait && scaleIdx > 0) {
+      scaleIdx--; goodRun = 0; sinceUp = 0; probing = true;
+    } else {
+      if (probing && sinceUp > 1200) { probing = false; upWait = Math.max(300, upWait / 2); } // it held: be braver again
+      return false;
+    }
     view.cloudScale = SCALES[scaleIdx]; sizeClouds();
     return true;
   }
@@ -659,6 +671,7 @@ export function createScene(canvas, terrain) {
   function setWinds(winds, scale = 1) {
     winds.forEach((w, k) => cloudMat.uniforms.uWind.value[k].set(w[0] * 3.6 * scale, -w[1] * 3.6 * scale));
   }
+  view.fps = () => 1000 / ema;
   Object.assign(view, { renderer, scene, camera, controls, cloudMat, overlay, cloudRT, draw, adapt, sizeClouds, atLowest, setSun, setVolumes, setRain, setWinds });
   return view;
 }
