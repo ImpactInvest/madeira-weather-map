@@ -206,7 +206,7 @@ function setTime(t, fromSlider) {
   const hours = (S.t - d.times[0]) / 3600000;
   S.view.cloudMat.uniforms.uDrift.value.set(-w[0] * 3.6 * hours * 0.085, 0, w[1] * 3.6 * hours * 0.085);
   $('clock').textContent = fmtHM.format(S.t);
-  $('sunInfo').textContent = dayKey(S.t);
+  $('sunInfo').textContent = fmtDay.format(S.t); // weekday and date: the forecast spans only a few days
   const k = nearestSunset();
   if (k !== S.sunsetIdx) { S.sunsetIdx = k; renderSunset(); }
 }
