@@ -45,7 +45,9 @@ export function createCameraRig(THREE, view, terrain) {
   //   two-finger scroll     up / down zooms (as a mouse wheel does), sideways spins the map
   // Each scroll burst keeps the axis it started with, so a slightly diagonal swipe does not wobble.
   let pinchLog = 0, spinPend = 0, axis = null, axisT = 0, safari = null;
-  el.addEventListener('wheel', (ev) => {
+  // On window, so a cursor resting on a map marker still zooms and spins the map.
+  window.addEventListener('wheel', (ev) => {
+    if (!onMap(ev)) return;
     ev.preventDefault(); ev.stopImmediatePropagation();
     if (fly || safari) return; // Safari also sends a few ctrl+wheel events during its own pinch
     turnTo = null;
@@ -66,7 +68,8 @@ export function createCameraRig(THREE, view, terrain) {
   // Safari on a Mac: pinch and twist arrive together as gesture events (scale, rotation in degrees).
   // On iPhone / iPad the same events come from the touch screen, which the touch code handles.
   const SAFARI_SPIN_START = 5; // degrees of twist before the map turns, so a pinch does not wobble it
-  el.addEventListener('gesturestart', (ev) => {
+  window.addEventListener('gesturestart', (ev) => {
+    if (!onMap(ev)) return;
     ev.preventDefault();
     if (touches.size) return;
     fly = null; turnTo = null; zoomVel = 0; pinchLog = 0; spinVel = 0; panVel.set(0, 0, 0);
@@ -74,9 +77,9 @@ export function createCameraRig(THREE, view, terrain) {
     pickAnchor(ev);
     safari = { P0: camera.position.clone(), T0: controls.target.clone(), dist0: orbitDist(), off: null, turn: 0, t: performance.now() };
   });
-  el.addEventListener('gesturechange', (ev) => {
-    ev.preventDefault();
+  window.addEventListener('gesturechange', (ev) => {
     if (!safari || touches.size) return;
+    ev.preventDefault();
     const G = safari, now = performance.now();
     camera.position.copy(G.P0); controls.target.copy(G.T0);
     const sc = clamp(1 / Math.max(ev.scale || 1, 0.01), controls.minDistance / G.dist0, controls.maxDistance / G.dist0);
@@ -89,7 +92,8 @@ export function createCameraRig(THREE, view, terrain) {
     G.turn = turn; G.t = now;
     sync();
   });
-  el.addEventListener('gestureend', (ev) => {
+  window.addEventListener('gestureend', (ev) => {
+    if (!safari) return;
     ev.preventDefault();
     if (safari && performance.now() - safari.t > 70) spinVel = 0; // only coast if still turning on release
     safari = null;
@@ -163,7 +167,8 @@ export function createCameraRig(THREE, view, terrain) {
   const isTouch = (ev) => ev.pointerType === 'touch';
   // A plain left-button press (mouse, or a click on a laptop trackpad) drags the map like one finger.
   // With ctrl / ⌘ / shift held, or with the right button, OrbitControls turns and tilts instead.
-  const isMouseDrag = (ev) => ev.pointerType !== 'touch' && ev.button === 0 && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey && ev.target === el;
+  // A press on a marker counts too: a click still opens it, a drag moves the map.
+  const isMouseDrag = (ev) => ev.pointerType !== 'touch' && ev.button === 0 && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey && onMap(ev);
   window.addEventListener('pointerdown', (ev) => {
     const mouse = isMouseDrag(ev);
     if (!mouse && (!isTouch(ev) || !onMap(ev))) return;
@@ -171,7 +176,8 @@ export function createCameraRig(THREE, view, terrain) {
     if (ev.target === el) { ev.stopImmediatePropagation(); ev.preventDefault(); }
     if (mouse) el.classList.add('dragging');
     api.onGrab?.();
-    try { el.setPointerCapture(ev.pointerId); } catch { /* synthetic events */ }
+    // a mouse is captured only once it drags (see below), so a plain click still reaches a marker
+    if (!mouse) try { el.setPointerCapture(ev.pointerId); } catch { /* synthetic events */ }
     touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, onMap: ev.target === el, ts: ev.timeStamp, mouse });
     clearTimeout(tapTimer);
     if (touches.size > 1) lastTap = 0; // two fingers down is never a tap
@@ -191,7 +197,10 @@ export function createCameraRig(THREE, view, terrain) {
     if (gesture.kind === 'pan') {
       const px = Math.hypot(t.x - gesture.x, t.y - gesture.y);
       // a drag, not a tap (a mouse is steady, so it starts at once and the map never jumps)
-      if (!gesture.moved && Math.hypot(t.x - gesture.x0, t.y - gesture.y0) > (gesture.mouse ? 2 : 8)) { gesture.moved = true; lastTap = 0; }
+      if (!gesture.moved && Math.hypot(t.x - gesture.x0, t.y - gesture.y0) > (gesture.mouse ? 2 : 8)) {
+        gesture.moved = true; lastTap = 0;
+        if (gesture.mouse) try { el.setPointerCapture(ev.pointerId); } catch { /* synthetic events */ } // keep the drag if the cursor leaves the window
+      }
       if (!gesture.moved) return;
       let dx, dz;
       sync(); // an earlier event in this frame may have moved the camera already
@@ -263,6 +272,11 @@ export function createCameraRig(THREE, view, terrain) {
     ev.stopImmediatePropagation();
     touches.delete(ev.pointerId);
     const was = gesture;
+    if (was?.mouse && was.moved && !was.onMap) { // a drag that began on a marker must not also open it
+      const eat = (e) => { e.stopPropagation(); e.preventDefault(); };
+      window.addEventListener('click', eat, { capture: true, once: true });
+      setTimeout(() => window.removeEventListener('click', eat, { capture: true }), 0);
+    }
     // a quick, still, single tap on bare map (not the first half of a double tap)
     if (!touches.size && was?.kind === 'pan' && !was.mouse && !was.moved && was.onMap && ev.timeStamp - was.t0 < 350 && lastTap) {
       tapTimer = setTimeout(() => api.onTap?.(), 310);

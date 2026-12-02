@@ -13,7 +13,8 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
  const b=await engine.launch();const ctx=await b.newContext({viewport:{width:1280,height:800},deviceScaleFactor:1});const p=await ctx.newPage();
  p.on('pageerror',e=>console.log('ERR',e.message));
  await p.goto('http://localhost:8791/?demo=1'); await p.waitForTimeout(9000);
- await p.evaluate(()=>{const S=window.__mwm;S.view.renderer.render=(sc,cam)=>cam.updateMatrixWorld();document.getElementById('labels').style.display='none';});
+ await p.evaluate(()=>{const S=window.__mwm;S.view.renderer.render=(sc,cam)=>cam.updateMatrixWorld();document.getElementById('labels').style.display='none';
+   window.__home={T:S.view.controls.target.clone(),P:S.view.camera.position.clone()};}); // the app's opening view, over the island
  // ctrl + wheel is what Chrome, Edge and Firefox send for a trackpad pinch
  const wheel=async(x,y,dx,dy,mod=0)=>{await p.mouse.move(x,y);if(mod)await p.keyboard.down('Control');await p.mouse.wheel(dx,dy);if(mod)await p.keyboard.up('Control');await p.waitForTimeout(16);};
  const reset=async()=>{await p.waitForTimeout(300);await p.evaluate(()=>{const S=window.__mwm,{camera,controls}=S.view;S.rig.cancel();controls.target.set(0,0.5,0);camera.position.set(0,22,22);controls.update();camera.updateMatrixWorld();});};
@@ -94,5 +95,43 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
  check('dragging on a panel leaves the map alone',Math.hypot(s1.tx-s0.tx,s1.tz-s0.tz)<0.001,`moved ${Math.hypot(s1.tx-s0.tx,s1.tz-s0.tz).toFixed(3)} km`);
  const cursor=await p.evaluate(()=>getComputedStyle(document.getElementById('gl')).cursor);
  check('map shows the open-hand cursor',cursor==='grab',cursor);
+ // 8. markers on screen: a cursor over a marker still zooms, a drag from a marker moves the map
+ // without opening it, a click opens it
+ await p.evaluate(()=>{document.getElementById('labels').style.display='';});
+ const home=async()=>{await p.waitForTimeout(300);await p.evaluate(()=>{const S=window.__mwm,{camera,controls}=S.view;S.rig.cancel();controls.target.copy(window.__home.T);camera.position.copy(window.__home.P);controls.update();camera.updateMatrixWorld();});};
+ const findMarker=()=>p.evaluate(()=>{const ls=[...document.querySelectorAll('.lab.spot')].map(e=>({e,r:e.querySelector('.b').getBoundingClientRect(),o:+getComputedStyle(e).opacity}))
+   .filter(m=>m.o>0.35&&m.e.style.pointerEvents!=='none'&&m.r.left>200&&m.r.right<innerWidth-360&&m.r.top>120&&m.r.bottom<innerHeight-160);
+   const m=ls[0];if(!m)return null;return [m.r.left+m.r.width/2,m.r.top+m.r.height/2];});
+ const marked=()=>p.evaluate(()=>document.querySelectorAll('.lab.picked').length);
+ await home(); await p.waitForTimeout(1200); let mk=await findMarker();
+ check('a marker is on screen for these checks',!!mk,JSON.stringify(mk));
+ if(mk){
+   const hit=await p.evaluate(([x,y])=>!!document.elementFromPoint(x,y).closest('.lab'),mk);
+   check('…and the cursor really lands on it',hit,'');
+   s0=await state(...mk);
+   for(let i=0;i<10;i++) await wheel(mk[0],mk[1],0,-5,2);
+   await p.waitForTimeout(60); s1=await state(...mk);
+   check('pinch with the cursor on a marker zooms',Math.abs(s0.dist/s1.dist-Math.exp(0.5))<0.03,`ratio ${(s0.dist/s1.dist).toFixed(3)}`);
+   await home(); await p.waitForTimeout(1200); mk=await findMarker(); s0=await state(...mk);
+   for(let i=0;i<10;i++) await wheel(mk[0],mk[1],0,-20);
+   await settle(); s1=await state(...mk);
+   check('scroll with the cursor on a marker zooms',s1.dist<s0.dist*0.85,`dist ${s0.dist.toFixed(1)}→${s1.dist.toFixed(1)}`);
+   await home(); await p.waitForTimeout(1200); mk=await findMarker(); s0=await state(...mk);
+   await drag(mk[0],mk[1],mk[0]+200,mk[1]+60,15); await p.waitForTimeout(300); s1=await state(mk[0]+200,mk[1]+60);
+   check('a drag that starts on a marker moves the map with the cursor',gd(s0,s1)<0.05&&Math.hypot(s1.tx-s0.tx,s1.tz-s0.tz)>2,`ground moved ${gd(s0,s1).toFixed(3)} km, centre ${Math.hypot(s1.tx-s0.tx,s1.tz-s0.tz).toFixed(1)} km`);
+   check('…and does not open the marker',(await marked())===0&&!(await p.evaluate(()=>window.__mwm.rig.busy)),`picked=${await marked()}`);
+   await home(); await p.waitForTimeout(1200); mk=await findMarker();
+   await p.mouse.click(mk[0],mk[1]); await p.waitForTimeout(300);
+   check('a click on a marker opens it',(await marked())>0||(await p.evaluate(()=>window.__mwm.rig.busy)),`picked=${await marked()}`);
+ }
+ // 9. a click on the map closes an open popover
+ await p.waitForTimeout(2500);
+ for (const [btn,pop] of [['layersBtn','layers'],['infoBtn','info']]) {
+   await p.click('#'+btn); await p.waitForTimeout(600);
+   const open=await p.evaluate((id)=>!document.getElementById(id).hidden,pop);
+   await p.mouse.click(560,300); await p.waitForTimeout(700);
+   const closed=await p.evaluate((id)=>document.getElementById(id).hidden,pop);
+   check(`clicking the map closes the ${pop} popover`,open&&closed,`open=${open} closed=${closed}`);
+ }
  console.log(res.every(Boolean)?'ALL PASS':`${res.filter(x=>!x).length} FAILED`);process.exitCode=res.every(Boolean)?0:1;
  await b.close();srv.close();});
