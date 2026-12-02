@@ -9,7 +9,9 @@ The front end has to feel like an Apple app: smooth, calm, and never janky. "It 
   Map markers fade at the screen edges, behind terrain and when crowded, and never overlap.
 - **Touch.** The page itself never moves: only the map and the lists inside panels do. Gestures
   follow the fingers exactly, as in Google/Apple Maps: one-finger drag, pinch, twist to spin,
-  two-finger slide to tilt, double tap to zoom, single tap on the map to hide the panels.
+  two-finger slide to tilt, double tap to zoom, single tap on the map to hide the panels. On a laptop:
+  press and drag moves the map, trackpad pinch zooms 1:1 about the cursor, twist (Safari) or a sideways
+  two-finger swipe spins, right-drag turns and tilts (`test/ui/trackpad.e2e.cjs`).
 - **Layout.** No text overlaps or runs off the screen at any size: portrait phone, landscape
   phone, small window, desktop.
 

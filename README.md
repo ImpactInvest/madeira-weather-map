@@ -23,9 +23,9 @@ A free, open-source 3D map of **Madeira** showing where the clouds, rain and win
 
 | | Phone / tablet | Mouse / trackpad | Keyboard |
 | --- | --- | --- | --- |
-| Move the map | one finger drag | right-drag | |
-| Spin and tilt | two fingers: twist to spin, slide up/down to tilt | drag | |
-| Zoom | pinch, or double tap | scroll, or double click | `+` `-` |
+| Move the map | one finger drag | press and drag | |
+| Spin and tilt | two fingers: twist to spin, slide up/down to tilt | twist (Safari), two-finger swipe sideways, or right-drag / ⌘-drag | |
+| Zoom | pinch, or double tap | pinch, scroll, or double click | `+` `-` |
 | Time | drag the timeline | drag the timeline | `←` `→` (15 min, with Shift 1 h), `Space` to play |
 | Close a panel | × | × | `Esc` |
 

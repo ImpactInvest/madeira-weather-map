@@ -3,7 +3,7 @@
 const { chromium } = require('playwright');
 const http=require('http'),fs=require('fs'),path=require('path');
 const root=process.argv[2]||path.join(__dirname,'..','..');
-const types={js:'text/javascript',css:'text/css',html:'text/html',json:'application/json',png:'image/png'};
+const types={js:'text/javascript',css:'text/css',html:'text/html',json:'application/json',png:'image/png',svg:'image/svg+xml'};
 const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]);if(u==='/')u='/index.html';const f=path.join(root,u);
  try{const b=fs.readFileSync(f);r.writeHead(200,{'content-type':types[f.split('.').pop()]||'application/octet-stream'});r.end(b)}catch{r.writeHead(404);r.end('{}')}}).listen(8786,async()=>{
  const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:390,height:760},deviceScaleFactor:1});const p=await ctx.newPage();
@@ -12,9 +12,9 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
  // layout audit: no two pieces of text in the visible chrome may overlap, and none may stick out of the screen
  const audit=(name)=>p.evaluate((name)=>{
    const vis=(e)=>{for(let n=e;n&&n!==document.body;n=n.parentElement){const cs=getComputedStyle(n);if(cs.display==='none'||cs.visibility==='hidden'||+cs.opacity<0.05||n.hidden)return false;}return true;};
-   const leaves=[...document.querySelectorAll('#top *, #sunset *, #timeline *, #info *, #layers *, #camCard *, #hint, #banner, #compass')].filter(e=>(e.tagName==='svg'&&!e.closest('#timeline #track')||[...e.childNodes].some(c=>c.nodeType===3&&c.textContent.trim()))&&!e.closest('svg:not(:scope)')&&vis(e));
+   const leaves=[...document.querySelectorAll('#top *, #sunset *, #timeline *, #info *, #layers *, #camCard *, #hint, #banner, #compass')].filter(e=>(e.matches('img.logo')||e.tagName==='svg'&&!e.closest('#timeline #track')||[...e.childNodes].some(c=>c.nodeType===3&&c.textContent.trim()))&&!e.closest('svg:not(:scope)')&&vis(e));
    // text and icons (svg) alike
-   const boxes=leaves.map(e=>{let r;if(e.tagName==='svg')r=e.getBoundingClientRect();else{const rg=document.createRange();rg.selectNodeContents(e);r=rg.getBoundingClientRect();}return {e,r,t:e.tagName==='svg'?('icon in '+(e.closest('[id]')?.id||'?')):e.textContent.trim().slice(0,24)};}).filter(b=>b.r.width>0);
+   const boxes=leaves.map(e=>{let r;if(e.tagName==='svg'||e.tagName==='IMG')r=e.getBoundingClientRect();else{const rg=document.createRange();rg.selectNodeContents(e);r=rg.getBoundingClientRect();}return {e,r,t:e.tagName==='svg'||e.tagName==='IMG'?('icon in '+(e.closest('[id]')?.id||'?')):e.textContent.trim().slice(0,24)};}).filter(b=>b.r.width>0);
    const bad=[];
    for(let i=0;i<boxes.length;i++){const a=boxes[i];
      if(a.r.left<-1||a.r.right>innerWidth+1)bad.push(`"${a.t}" sticks out of the screen`);

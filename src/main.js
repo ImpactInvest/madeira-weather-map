@@ -17,7 +17,7 @@ const params = new URLSearchParams(location.search);
 const fmtTime = new Intl.DateTimeFormat('en-GB', { timeZone: TIMEZONE, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const fmtHM = new Intl.DateTimeFormat('en-GB', { timeZone: TIMEZONE, hour: '2-digit', minute: '2-digit' });
 const fmtDay = new Intl.DateTimeFormat('en-GB', { timeZone: TIMEZONE, weekday: 'short', day: 'numeric' });
-const scoreColor = (s) => (s >= 65 ? '#30d158' : s >= 40 ? '#ffd60a' : s >= 20 ? '#ff9f0a' : '#8e8e93');
+const scoreColor = (s) => (s >= 65 ? '#8cc56f' : s >= 40 ? '#e9c04c' : s >= 20 ? '#ec8f3e' : '#9c907e'); // fern, mustard, pumpkin, bark
 const fmtDate = new Intl.DateTimeFormat('en-GB', { timeZone: TIMEZONE, weekday: 'short', day: 'numeric', month: 'short' });
 const dayKey = (t) => fmtDate.format(t);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -290,7 +290,7 @@ function renderSunset() {
     L.score = r ? r.score : -1;
     b.textContent = r ? r.score : '';
     L.el.classList.toggle('dim', !r || r.score < 10);
-    b.style.setProperty('--c', r ? scoreColor(r.score) : '#8e8e93');
+    b.style.setProperty('--c', r ? scoreColor(r.score) : '#9c907e');
     L.el.title = r ? `${L.ref.name} — ${r.why}` : L.ref.name;
   }
 }
@@ -703,10 +703,11 @@ async function init() {
   try { hinted = localStorage.getItem('mwm-hint') === '1'; } catch { /* private mode */ }
   if (!hinted) {
     const touch = matchMedia('(pointer: coarse)').matches;
-    $('hint').textContent = touch ? 'Drag to move · pinch to zoom · tap the map to hide the panels' : 'Drag to look around · scroll to zoom · right-drag to move';
+    $('hint').textContent = touch ? 'Drag to move · pinch to zoom · tap the map to hide the panels' : 'Drag to move · pinch or scroll to zoom · right-drag or twist to turn';
     setTimeout(() => $('hint').classList.add('on'), 4200);
     const off = () => { $('hint').classList.remove('on'); try { localStorage.setItem('mwm-hint', '1'); } catch { /* ignore */ } };
     gl.addEventListener('pointerdown', off, { once: true }); gl.addEventListener('wheel', off, { once: true, passive: true });
+    S.rig.onGrab = () => { off(); S.rig.onGrab = null; };
     setTimeout(off, 16000);
   }
   gl.addEventListener('dblclick', (ev) => S.rig.zoom(-5.5, ev));
@@ -744,4 +745,4 @@ function liftVeil() {
   // once the panels have arrived, drop their entrance animations so they can be hidden and shown
   setTimeout(() => document.body.classList.add('settled'), 2800);
 }
-init().catch((e) => { console.error(e); $('veilMsg').textContent = 'Something went wrong'; liftVeil(); if ($('banner').hidden) { $('banner').hidden = false; $('banner').textContent = `Error: ${e.message}`; } });
+init().catch((e) => { console.error(e); $('veilMsg').dataset.fixed = '1'; $('veilMsg').textContent = 'Something went wrong'; liftVeil(); if ($('banner').hidden) { $('banner').hidden = false; $('banner').textContent = `Error: ${e.message}`; } });

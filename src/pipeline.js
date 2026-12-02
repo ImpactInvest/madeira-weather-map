@@ -78,7 +78,7 @@ export function overall() {
 }
 
 
-const COLORS = { idle: '#636366', running: '#0a84ff', ok: '#30d158', warn: '#ffd60a', fail: '#ff453a', skipped: '#636366' };
+const COLORS = { idle: '#6f6a5e', running: '#5fb3c4', ok: '#8cc56f', warn: '#e9c04c', fail: '#df5a3f', skipped: '#6f6a5e' };
 const DIM = 'rgba(255,255,255,0.2)';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 

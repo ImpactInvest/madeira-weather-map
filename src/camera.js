@@ -18,6 +18,9 @@ export function createCameraRig(THREE, view, terrain) {
   controls.maxDistance = 190;
   controls.maxPolarAngle = Math.PI * 0.492;
   controls.minPolarAngle = 0.12;    // never perfectly top-down: avoids the gimbal flip
+  // Mouse / trackpad, as in Google Maps: press and drag moves the map (handled below, like a finger),
+  // right-drag (two-finger click on a trackpad) or ctrl/⌘/shift + drag turns and tilts the view.
+  controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
 
   const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3();
   // --- eased wheel zoom about the point under the cursor
@@ -29,20 +32,68 @@ export function createCameraRig(THREE, view, terrain) {
     const r = el.getBoundingClientRect();
     ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
+    ground.constant = -controls.target.y; // the same ground the fingers grab, so the point stays put
     const hit = ray.ray.intersectPlane(ground, anchor);
+    ground.constant = -0.6;
     // looking at the sky, or a point absurdly far away: zoom about the orbit centre instead
     if (!hit || anchor.distanceTo(camera.position) > 400) anchor.copy(controls.target);
   }
+  // --- laptop trackpad
+  //   pinch                 zoom about the point between the fingers, following them exactly
+  //                         (Chrome, Edge, Firefox send it as ctrl + wheel; Safari as gesture events)
+  //   twist (Safari)        spin the map about that point
+  //   two-finger scroll     up / down zooms (as a mouse wheel does), sideways spins the map
+  // Each scroll burst keeps the axis it started with, so a slightly diagonal swipe does not wobble.
+  let pinchLog = 0, spinPend = 0, axis = null, axisT = 0, safari = null;
   el.addEventListener('wheel', (ev) => {
     ev.preventDefault(); ev.stopImmediatePropagation();
-    if (fly) return;
+    if (fly || safari) return; // Safari also sends a few ctrl+wheel events during its own pinch
     turnTo = null;
-    pickAnchor(ev);
     const unit = ev.deltaMode === 1 ? 32 : ev.deltaMode === 2 ? 400 : 1;
-    // pinch-zoom on a trackpad arrives as ctrl+wheel with small deltas: make it more responsive
-    const d = clamp(ev.deltaY * unit, -240, 240) * (ev.ctrlKey ? 3.2 : 1);
-    zoomVel = clamp(zoomVel + d * 0.0105, -9, 9);
+    const dx = ev.deltaX * unit, dy = ev.deltaY * unit;
+    if (ev.ctrlKey) { // a pinch: the browser reports the change in finger spread as -100·ln(scale)
+      if (!pinchLog) pickAnchor(ev);
+      zoomVel = 0;
+      pinchLog += clamp(dy, -60, 60) / 100;
+      return;
+    }
+    if (ev.timeStamp - axisT > 220 || !axis) axis = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y';
+    axisT = ev.timeStamp;
+    if (axis === 'x') { spinPend -= clamp(dx, -120, 120) * 0.0042; return; } // the near map follows the fingers
+    pickAnchor(ev);
+    zoomVel = clamp(zoomVel + clamp(dy, -240, 240) * 0.0105, -9, 9);
   }, { passive: false, capture: true });
+  // Safari on a Mac: pinch and twist arrive together as gesture events (scale, rotation in degrees).
+  // On iPhone / iPad the same events come from the touch screen, which the touch code handles.
+  const SAFARI_SPIN_START = 5; // degrees of twist before the map turns, so a pinch does not wobble it
+  el.addEventListener('gesturestart', (ev) => {
+    ev.preventDefault();
+    if (touches.size) return;
+    fly = null; turnTo = null; zoomVel = 0; pinchLog = 0; spinVel = 0; panVel.set(0, 0, 0);
+    sync();
+    pickAnchor(ev);
+    safari = { P0: camera.position.clone(), T0: controls.target.clone(), dist0: orbitDist(), off: null, turn: 0, t: performance.now() };
+  });
+  el.addEventListener('gesturechange', (ev) => {
+    ev.preventDefault();
+    if (!safari || touches.size) return;
+    const G = safari, now = performance.now();
+    camera.position.copy(G.P0); controls.target.copy(G.T0);
+    const sc = clamp(1 / Math.max(ev.scale || 1, 0.01), controls.minDistance / G.dist0, controls.maxDistance / G.dist0);
+    camera.position.sub(anchor).multiplyScalar(sc).add(anchor); controls.target.sub(anchor).multiplyScalar(sc).add(anchor);
+    const rot = ev.rotation || 0;
+    if (G.off == null && Math.abs(rot) > SAFARI_SPIN_START) G.off = Math.sign(rot) * SAFARI_SPIN_START;
+    const turn = G.off == null ? 0 : ((rot - G.off) * Math.PI) / 180;
+    rotateAbout(anchor, -turn);
+    spinVel = clamp(spinVel * 0.6 + ((G.turn - turn) / Math.max(now - G.t, 1)) * 400, -2.2, 2.2);
+    G.turn = turn; G.t = now;
+    sync();
+  });
+  el.addEventListener('gestureend', (ev) => {
+    ev.preventDefault();
+    if (safari && performance.now() - safari.t > 70) spinVel = 0; // only coast if still turning on release
+    safari = null;
+  });
 
   // --- touch: the gestures people know from map apps
   //   one finger          drag the map (the point under the finger stays under the finger)
@@ -96,7 +147,7 @@ export function createCameraRig(THREE, view, terrain) {
       const t = [...touches.values()][0];
       // sky or far horizon under the finger: drag as if the orbit centre had been grabbed
       sync();
-      gesture = { kind: 'pan', t: performance.now(), t0: t.ts ?? performance.now(), x: t.x, y: t.y, x0: t.x, y0: t.y, onMap: t.onMap, moved: false, far: !groundAt(t.x, t.y, grab, controls.target.y, grabReach()) };
+      gesture = { kind: 'pan', t: performance.now(), t0: t.ts ?? performance.now(), x: t.x, y: t.y, x0: t.x, y0: t.y, onMap: t.onMap, mouse: !!t.mouse, moved: false, far: !groundAt(t.x, t.y, grab, controls.target.y, grabReach()) };
     } else if (touches.size === 2) {
       const g = two();
       sync();
@@ -110,21 +161,28 @@ export function createCameraRig(THREE, view, terrain) {
   const labels = document.getElementById('labels');
   const onMap = (ev) => ev.target === el || (labels && labels.contains(ev.target));
   const isTouch = (ev) => ev.pointerType === 'touch';
+  // A plain left-button press (mouse, or a click on a laptop trackpad) drags the map like one finger.
+  // With ctrl / ⌘ / shift held, or with the right button, OrbitControls turns and tilts instead.
+  const isMouseDrag = (ev) => ev.pointerType !== 'touch' && ev.button === 0 && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey && ev.target === el;
   window.addEventListener('pointerdown', (ev) => {
-    if (!isTouch(ev) || !onMap(ev)) return;
+    const mouse = isMouseDrag(ev);
+    if (!mouse && (!isTouch(ev) || !onMap(ev))) return;
+    if (mouse && touches.size) return;
     if (ev.target === el) { ev.stopImmediatePropagation(); ev.preventDefault(); }
+    if (mouse) el.classList.add('dragging');
+    api.onGrab?.();
     try { el.setPointerCapture(ev.pointerId); } catch { /* synthetic events */ }
-    touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, onMap: ev.target === el, ts: ev.timeStamp });
+    touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, onMap: ev.target === el, ts: ev.timeStamp, mouse });
     clearTimeout(tapTimer);
     if (touches.size > 1) lastTap = 0; // two fingers down is never a tap
-    if (touches.size === 1) {
+    if (touches.size === 1 && !mouse) {
       const now = ev.timeStamp; // when the finger touched, not when a slow frame let us see it
       if (now - lastTap < 300) { pickAnchor(ev); zoomVel = -5.5; lastTap = 0; } else lastTap = now;
     }
     startGesture();
   }, { capture: true });
   window.addEventListener('pointermove', (ev) => {
-    if (!isTouch(ev) || !touches.has(ev.pointerId)) return;
+    if (!touches.has(ev.pointerId)) return;
     ev.stopImmediatePropagation();
     const t = touches.get(ev.pointerId);
     t.x = ev.clientX; t.y = ev.clientY;
@@ -132,7 +190,8 @@ export function createCameraRig(THREE, view, terrain) {
     const now = performance.now();
     if (gesture.kind === 'pan') {
       const px = Math.hypot(t.x - gesture.x, t.y - gesture.y);
-      if (!gesture.moved && Math.hypot(t.x - gesture.x0, t.y - gesture.y0) > 8) { gesture.moved = true; lastTap = 0; } // a drag, not a tap
+      // a drag, not a tap (a mouse is steady, so it starts at once and the map never jumps)
+      if (!gesture.moved && Math.hypot(t.x - gesture.x0, t.y - gesture.y0) > (gesture.mouse ? 2 : 8)) { gesture.moved = true; lastTap = 0; }
       if (!gesture.moved) return;
       let dx, dz;
       sync(); // an earlier event in this frame may have moved the camera already
@@ -199,12 +258,13 @@ export function createCameraRig(THREE, view, terrain) {
     }
   }, { capture: true });
   const end = (ev) => {
-    if (!isTouch(ev) || !touches.has(ev.pointerId)) return;
+    if (!touches.has(ev.pointerId)) return;
+    if (touches.get(ev.pointerId).mouse) el.classList.remove('dragging');
     ev.stopImmediatePropagation();
     touches.delete(ev.pointerId);
     const was = gesture;
     // a quick, still, single tap on bare map (not the first half of a double tap)
-    if (!touches.size && was?.kind === 'pan' && !was.moved && was.onMap && ev.timeStamp - was.t0 < 350 && lastTap) {
+    if (!touches.size && was?.kind === 'pan' && !was.mouse && !was.moved && was.onMap && ev.timeStamp - was.t0 < 350 && lastTap) {
       tapTimer = setTimeout(() => api.onTap?.(), 310);
     }
     if (touches.size) { startGesture(); if (was?.kind === 'two') spinVel = 0; return; }
@@ -268,7 +328,7 @@ export function createCameraRig(THREE, view, terrain) {
       const lift = Math.sin(Math.PI * k) * Math.min(fly.fromP.distanceTo(fly.toP) * 0.08, 6);
       camera.position.y += lift;
       if (fly.t >= 1) fly = null;
-    } else if (!gesture && (panVel.lengthSq() > 1e-5 || Math.abs(spinVel) > 1e-4)) {
+    } else if (!gesture && !safari && (panVel.lengthSq() > 1e-5 || Math.abs(spinVel) > 1e-4)) {
       // coast after a flick
       camera.position.x += panVel.x * dt; camera.position.z += panVel.z * dt; controls.target.x += panVel.x * dt; controls.target.z += panVel.z * dt;
       if (spinVel) rotateAbout(anchor, spinVel * dt);
@@ -281,6 +341,13 @@ export function createCameraRig(THREE, view, terrain) {
       turnTo.done = want;
       if (turnTo.t >= 1) turnTo = null;
     }
+    if (pinchLog && !fly) { // trackpad pinch: applied in full, so the map stays with the fingers
+      const dist = camera.position.distanceTo(controls.target);
+      const s = clamp(Math.exp(pinchLog), controls.minDistance / dist, controls.maxDistance / dist);
+      camera.position.sub(anchor).multiplyScalar(s).add(anchor); controls.target.sub(anchor).multiplyScalar(s).add(anchor);
+      pinchLog = 0;
+    }
+    if (spinPend && !fly) { rotateAbout(controls.target, spinPend); spinPend = 0; } // macOS adds its own coasting
     if (!fly && Math.abs(zoomVel) > 0.002) {
       const dist = camera.position.distanceTo(controls.target);
       let s = Math.exp(zoomVel * dt);
@@ -311,6 +378,6 @@ export function createCameraRig(THREE, view, terrain) {
     if (ev) pickAnchor(ev); else anchor.copy(controls.target);
     zoomVel = clamp(zoomVel + impulse, -9, 9);
   }
-  const api = { update, flyTo, lookAt, intro, zoom, cancel, heading, faceNorth, onTap: null, get busy() { return !!fly; } };
+  const api = { update, flyTo, lookAt, intro, zoom, cancel, heading, faceNorth, onTap: null, onGrab: null, get busy() { return !!fly; } };
   return api;
 }

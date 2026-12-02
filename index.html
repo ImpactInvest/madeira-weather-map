@@ -5,23 +5,42 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Madeira — clouds, rain and sunsets in 3D</title>
 <meta name="description" content="Open-source 3D map of Madeira showing where the clouds and rain are now and over the next hours, with sunset-spot scoring and live webcams.">
-<meta name="theme-color" content="#0b0d10">
+<meta name="theme-color" content="#142016">
+<link rel="icon" type="image/svg+xml" href="assets/rooster.svg">
+<link rel="icon" type="image/png" sizes="64x64" href="assets/rooster-64.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link rel="stylesheet" href="src/style.css">
 </head>
 <body>
 <canvas id="gl"></canvas>
 <div id="veil" aria-hidden="true">
+  <div class="leaves"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
   <div class="veil-in">
+    <img class="veil-bird" src="assets/rooster.svg" alt="" width="84" height="86">
     <h1>Madeira</h1>
+    <p class="veil-hello">Olá, welcome</p>
     <p id="veilMsg">Reading the sky…</p>
-    <div class="veil-bar"><i></i></div>
+    <div class="veil-dots"><i></i><i></i><i></i></div>
   </div>
 </div>
+<script>
+  // a few kind words while the map wakes up, each fading softly into the next
+  (function () {
+    var lines = ['Reading the sky…', 'Waking the laurel forest…', 'Gathering the clouds…', 'Finding a good spot for sunset…', 'Nearly there, take a breath…'];
+    var i = 0, el = document.getElementById('veilMsg');
+    var t = setInterval(function () {
+      var v = document.getElementById('veil');
+      if (!v || v.classList.contains('gone') || el.dataset.fixed) return clearInterval(t);
+      el.classList.add('swap');
+      setTimeout(function () { if (!el.dataset.fixed) el.textContent = lines[i = (i + 1) % lines.length]; el.classList.remove('swap'); }, 450);
+    }, 2600);
+  })();
+</script>
 <div id="labels"></div>
 
 <header id="top">
   <div class="brand">
-    <h1>Madeira</h1>
+    <h1><img class="logo" src="assets/rooster.svg" alt="" width="26" height="26">Madeira</h1>
     <p class="statusline"><span id="status">Loading…</span><button id="infoBtn" class="info" title="About this forecast" aria-label="About this forecast" aria-expanded="false" aria-controls="info"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="8" cy="8" r="7.1" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="8" cy="4.9" r="0.95" fill="currentColor"/><path d="M8 7.2v4.3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></p>
   </div>
   <div class="actions">
@@ -34,7 +53,7 @@
 
 <button id="compass" class="round" title="Turn north up" aria-label="Compass: turn north up">
   <svg id="needle" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-    <path d="M12 3.2 15 12h-6z" fill="#ff453a"/>
+    <path d="M12 3.2 15 12h-6z" fill="#df5a3f"/>
     <path d="M12 20.8 9 12h6z" fill="rgba(255,255,255,0.85)"/>
   </svg>
 </button>

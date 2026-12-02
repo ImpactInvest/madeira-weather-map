@@ -31,9 +31,9 @@ export async function loadTerrain() {
   return { meta, h, W, H, max, heightAt };
 }
 
-// Terrain tint (sRGB-ish): warm coastal greens -> dark laurel forest -> heath -> bare rock.
+// Terrain tint (sRGB-ish): warm coastal greens -> dark laurel forest -> golden-russet heath -> bare rock.
 function terrainColor(hKm, slope, out) {
-  const stops = [[0, 0.46, 0.46, 0.26], [0.25, 0.33, 0.42, 0.21], [0.8, 0.17, 0.32, 0.15], [1.3, 0.30, 0.37, 0.19], [1.6, 0.40, 0.37, 0.25], [1.9, 0.44, 0.38, 0.31]];
+  const stops = [[0, 0.50, 0.46, 0.25], [0.25, 0.35, 0.42, 0.20], [0.8, 0.17, 0.32, 0.15], [1.3, 0.36, 0.36, 0.17], [1.6, 0.46, 0.35, 0.22], [1.9, 0.46, 0.38, 0.30]];
   let k = 1;
   while (k < stops.length - 1 && stops[k][0] < hKm) k++;
   const a = stops[k - 1], b = stops[k], f = Math.min(Math.max((hKm - a[0]) / (b[0] - a[0]), 0), 1);
