@@ -44,7 +44,7 @@ test('a steady 30 Hz cap (low power mode) is not mistaken for a slow GPU', () =>
   const g = createGovernor({ levels: LV, start: 2 });
   const tr = run(g, { cost: gpu(5), cap: 1000 / 30, seconds: 120 });
   assert.equal(g.level, 0);
-  assert.ok(changes(tr) <= 10, `${changes(tr)} changes in two minutes`); // an occasional, brief check only
+  assert.ok(changes(tr) <= 6, `${changes(tr)} changes in two minutes`); // climbs to full, then at most two brief checks, never again
   assert.ok(g.vsync > 30);
 });
 

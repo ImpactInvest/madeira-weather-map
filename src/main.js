@@ -163,7 +163,7 @@ try {
   worker.onmessage = (e) => {
     const m = e.data;
     if (m.gen !== warmToken || S.volumes.has(m.i)) return; // an answer to an older request
-    S.volumes.set(m.i, m.vol); S.lastBuild = { diag: m.diag, usedRH: m.usedRH, columns: m.columns };
+    S.volumes.set(m.i, m.vol); S.fromWorker = (S.fromWorker || 0) + 1; S.lastBuild = { diag: m.diag, usedRH: m.usedRH, columns: m.columns };
     if (S.volumes.size > 64) S.volumes.delete(S.volumes.keys().next().value);
   };
   worker.onerror = () => { worker = null; if (S.data) warmVolumes(); };
@@ -173,10 +173,12 @@ function warmVolumes() {
   const cur = Math.round((S.t - d.times[0]) / 3600000);
   const order = d.times.map((_, i) => i).sort((a, b) => Math.abs(a - cur) - Math.abs(b - cur));
   if (worker) {
-    if (workerData !== d) { worker.postMessage({ type: 'data', data: d, tgrid: S.tgrid }); workerData = d; }
-    const jobs = order.filter((i) => !S.volumes.has(i)).map((i) => ({ i, opts: { orographic: S.orographic && S.windOk, baseShiftKm: shiftFor(i), obs: obsFor(i) } }));
-    worker.postMessage({ type: 'build', gen: token, jobs });
-    return;
+    try {
+      if (workerData !== d) { worker.postMessage({ type: 'data', data: d, tgrid: S.tgrid }); workerData = d; }
+      const jobs = order.filter((i) => !S.volumes.has(i)).map((i) => ({ i, opts: { orographic: S.orographic && S.windOk, baseShiftKm: shiftFor(i), obs: obsFor(i) } }));
+      worker.postMessage({ type: 'build', gen: token, jobs });
+      return;
+    } catch (e) { console.warn('cloud worker unavailable, building in idle time', e); worker = null; } // e.g. data that can't be copied
   }
   const idle = window.requestIdleCallback || ((f) => setTimeout(() => f({ timeRemaining: () => 8 }), 60));
   const step = (deadline) => {
@@ -353,6 +355,7 @@ new ResizeObserver(() => {
 
 // ---------- clean view: tap the map to put the panels away, tap again to bring them back
 function setCalm(on) {
+  settleIntro();
   document.body.classList.toggle('calm', on);
   if (on) { setPopover('layers', 'layersBtn', false); setPopover('info', 'infoBtn', false); }
 }
@@ -748,7 +751,7 @@ async function init() {
   for (const e of ['wheel', 'gesturechange']) addEventListener(e, input, { capture: true, passive: true });
   addEventListener('pointermove', (e) => { if (!e.buttons && e.pointerType === 'mouse') pointers = 0; else input(); }, { capture: true, passive: true });
   addEventListener('blur', () => { pointers = 0; });
-  const touching = () => pointers > 0 || performance.now() - lastInput < 600;
+  const touching = () => pointers > 0 || performance.now() - lastInput < 600 || S.rig.busy; // fingers down, or the camera still gliding
   const needle = $('needle');
   $('compass').onclick = () => S.rig.faceNorth();
   const { cloudMat } = S.view;
@@ -767,18 +770,27 @@ async function init() {
     updateLabels(dt);
     if (shown < 8 && ++shown === 8) liftVeil(); // lift the veil once real frames are flowing steadily
     // keep motion smooth: draw less detail when the GPU can't keep up, more when it can
-    const lv = shown >= 8 ? gov.frame(now - prev, !touching()) : gov.level; prev = now;
-    if (lv !== level) { level = lv; S.view.setQuality(...QUALITY[lv]); }
+    // (it waits until the welcome screen and the panels' entrance have finished: they are not the clouds' doing)
+    const lv = liftedAt && now - liftedAt > 3200 ? gov.frame(now - prev, !touching()) : gov.level; prev = now;
+    if (lv !== level) { level = lv; S.quality = lv; S.view.setQuality(...QUALITY[lv]); }
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
   pipe.report('render', 'ok', 'WebGL2 ray-marched volume');
 }
 
+let liftedAt = 0;
+// The panels' entrance animations are dropped one by one as each finishes (all at once would cost a
+// frame), so showing a panel again later never replays its entrance.
+const introEls = () => ['top', 'sunset', 'timeline', 'credits', 'compass'].map($);
+const settleIntro = () => introEls().forEach((el) => { el.style.animation = 'none'; });
 function liftVeil() {
   // the veil's words drift away first, then the colour dissolves into the map and the panels follow
   $('veil').classList.add('gone');
   document.body.classList.add('ready');
+  liftedAt = performance.now();
+  introEls().forEach((el) => el.addEventListener('animationend', () => { el.style.animation = 'none'; }, { once: true }));
+  setTimeout(settleIntro, 3000); // ones that never showed (hidden on a small screen)
   // once it has faded, take the veil out of the page so its looping leaves and dots stop costing frames
   setTimeout(() => { $('veil').style.display = 'none'; }, 2000);
 }

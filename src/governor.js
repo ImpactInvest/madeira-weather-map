@@ -12,7 +12,7 @@ export function createGovernor({ levels, start = 0, explore = levels - 1, window
     level: start, vsync: 1000 / 60,
     mins: [], fr: 0, miss: 0, ms: 0, minDt: Infinity, // the current half-second window
     calm: 0, slow: 0, probe: null, t: 0, quick: false,
-    upAt: 0, upWait: 10000, tryAt: 0, tryWait: 15000,
+    upAt: 0, upWait: 10000, tryAt: 0, tryWait: 20000, fails: 0,
   };
   const step = (to, mean) => { st.probe = { from: st.level, mean, skip: 1, left: 2, worst: 0, sum: 0 }; st.level = to; st.calm = st.slow = 0; };
   // dt: ms since the previous frame; canChange: false while the person is touching the map
@@ -35,7 +35,7 @@ export function createGovernor({ levels, start = 0, explore = levels - 1, window
       const after = P.sum / 2;
       if (st.level > P.from) {
         if (after < P.mean * 0.85) st.quick = true; // much faster: climb back briskly
-        else { st.level = P.from; st.tryAt = st.t + st.tryWait; st.tryWait = Math.min(st.tryWait * 2, 300000); }
+        else { st.level = P.from; st.tryAt = ++st.fails >= 2 ? Infinity : st.t + st.tryWait; } // twice no better: it's a capped display, stop asking
       } else if (P.worst > 0.08 || after > P.mean * 1.15) { // richer cost frames: back, and wait longer next time
         st.level = P.from; st.quick = false; st.upAt = st.t + st.upWait; st.upWait = Math.min(st.upWait * 3, 300000);
       }
