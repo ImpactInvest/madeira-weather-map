@@ -268,7 +268,7 @@ function updateGraph(el) {
       if (u.sub.textContent) { u.sub.classList.remove('pl-fresh'); u.sub.getBoundingClientRect(); u.sub.classList.add('pl-fresh'); }
       u.sub.textContent = sub;
     }
-    u.title.textContent = `${n.label} — ${s.status}${s.detail ? `: ${s.detail}` : ''}`;
+    u.title.textContent = `${n.label}: ${s.status}${s.detail ? `: ${s.detail}` : ''}`;
   }
 
   // the log: rows are kept and updated in place; new ones ease in instead of the table being rebuilt

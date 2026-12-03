@@ -259,7 +259,7 @@ export async function runPipeline({ trigger = 'manual', model = null, forceForec
         await db().query(`insert into observations (kind, station, observed_at, data) values ('webcam', $1, $2, $3) on conflict do nothing`, [cam.id, r.time, JSON.stringify(r)]);
       } catch (e) { failed++; camObs[cam.id] = { status: `fetch failed: ${String(e.message).slice(0, 60)}`, time: new Date(now).toISOString() }; }
     });
-    if (night && !fetched) return { status: 'skipped', detail: 'night — colour analysis needs daylight' };
+    if (night && !fetched) return { status: 'skipped', detail: 'night: colour analysis needs daylight' };
     const inCloud = Object.values(camObs).filter((o) => o.in_cloud).length;
     return { status: failed > fetched ? 'warn' : 'ok', detail: `${fetched} frames analysed, ${inCloud} cameras inside cloud, ${failed} failed, ${calib.size} calibrated` };
   });

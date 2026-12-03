@@ -86,7 +86,7 @@ function renderInfo() {
   const ranked = S.state?.models || [], auto = S.modelPick === 'auto', cur = S.data?.model || pickedModel();
   const byModel = new Map(ranked.map((m) => [m.model, m]));
   const learned = ranked.some((m) => m.eligible);
-  const why = S.data?.model === 'demo' ? 'Demo mode — synthetic weather, not a forecast.'
+  const why = S.data?.model === 'demo' ? 'Demo mode: synthetic weather, not a forecast.'
     : auto ? (learned ? `Chosen automatically: it has matched the webcams and airport reports best over the last 7 days.` : 'Chosen by default until there are enough webcam checks to compare models.')
       : 'Chosen by you. Automatic picks the model that matches the webcams best.';
   const row = (key, label, note, on) => `<li><button data-m="${key}" class="${on ? 'on' : ''}" aria-pressed="${on}"><span class="mn">${esc(label)}</span><span class="mv">${note}</span><svg class="ck" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li>`;
@@ -290,7 +290,7 @@ function renderSunset() {
     b.textContent = r ? r.score : '';
     L.el.classList.toggle('dim', !r || r.score < 10);
     b.style.setProperty('--c', r ? scoreColor(r.score) : '#9c907e');
-    L.el.title = r ? `${L.ref.name} — ${r.why}` : L.ref.name;
+    L.el.title = r ? `${L.ref.name}: ${r.why}` : L.ref.name;
   }
 }
 $('sunsetMore').onclick = () => { S.sunsetAll = !S.sunsetAll; renderSunset(); };
@@ -634,7 +634,7 @@ async function loadData() {
   const isDemo = S.data.model === 'demo', stale = String(S.data.source).startsWith('stale');
   $('banner').hidden = !(isDemo || stale);
   $('banner').className = 'warn';
-  $('banner').textContent = isDemo ? 'Demo mode — synthetic weather, not a forecast' : `Live sources unreachable — showing the forecast from ${fmtHM.format(S.data.generated)}`;
+  $('banner').textContent = isDemo ? 'Demo mode: synthetic weather, not a forecast' : `Live sources unreachable. Showing the forecast from ${fmtHM.format(S.data.generated)}`;
   setTime(Math.min(Math.max(Date.now(), S.data.times[0]), S.data.times[S.data.times.length - 1]));
   computeScores();
   S.sunsetIdx = nearestSunset(); renderSunset();

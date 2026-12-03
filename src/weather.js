@@ -30,7 +30,7 @@ export async function loadForecast({ model = DEFAULT_MODEL, forceDemo = false } 
   pipe.report('ingest', 'running', 'choosing a source');
   const t0 = performance.now();
   if (forceDemo) {
-    pipe.report('ingest', 'warn', 'synthetic demo data (?demo=1) — not real weather', performance.now() - t0);
+    pipe.report('ingest', 'warn', 'synthetic demo data (?demo=1), not real weather', performance.now() - t0);
     return demoData();
   }
   // 1. database via the server
@@ -55,13 +55,13 @@ export async function loadForecast({ model = DEFAULT_MODEL, forceDemo = false } 
   if (recent && Date.now() - recent.generated < 60 * 60000) {
     pipe.report('src_cache', 'ok', `fresh, ${age(recent.generated)}`);
     pipe.report('src_live', 'skipped', 'cache is fresh (saves API quota)');
-    pipe.report('ingest', 'warn', `server unavailable — using this browser's copy, ${age(recent.generated)}`, performance.now() - t0);
+    pipe.report('ingest', 'warn', `server unavailable, using this browser's copy, ${age(recent.generated)}`, performance.now() - t0);
     return recent;
   }
   try {
     const d = await pipe.run('src_live', () => fetchLive(model));
     pipe.report('src_live', 'ok', `${d.points.length} columns × ${d.times.length} h`, pipe.get('src_live').ms);
-    pipe.report('ingest', 'warn', 'server unavailable — fetched directly from Open-Meteo', performance.now() - t0);
+    pipe.report('ingest', 'warn', 'server unavailable, fetched directly from Open-Meteo', performance.now() - t0);
     writeCache(d);
     return d;
   } catch { /* reported */ }
@@ -69,12 +69,12 @@ export async function loadForecast({ model = DEFAULT_MODEL, forceDemo = false } 
   const cached = readCache(model);
   if (cached && cached.times[cached.times.length - 1] > Date.now()) {
     pipe.report('src_cache', 'warn', `stale, ${age(cached.generated)}`);
-    pipe.report('ingest', 'warn', `all live sources failed — forecast from ${age(cached.generated)}`, performance.now() - t0);
+    pipe.report('ingest', 'warn', `all live sources failed, forecast from ${age(cached.generated)}`, performance.now() - t0);
     return { ...cached, source: 'stale cache' };
   }
   pipe.report('src_cache', 'skipped', cached ? 'expired' : 'empty');
   pipe.report('ingest', 'fail', 'no forecast source is reachable', performance.now() - t0);
-  throw new Error('No forecast available right now — every source failed. Open the data pipeline for details.');
+  throw new Error('No forecast available right now. Every source failed; open the data pipeline for details.');
 }
 
 // Coverage check: which variable groups actually carry numbers.
