@@ -11,6 +11,7 @@ import { createWind } from './wind.js';
 import { VOL } from './cloudfield.js';
 import { modelSkyCover, modelInCloud } from './compare.js';
 import { createCameraRig } from './camera.js';
+import { createGovernor } from './governor.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -31,6 +32,15 @@ const S = {
   events: [], sunsetIdx: 0, scores: new Map(),
 };
 window.__mwm = S; // handy for debugging in the console
+// The cloud and sea textures take a moment to make, so a worker starts on them right away,
+// alongside the downloads, and the welcome screen keeps moving.
+const noiseReady = new Promise((res) => {
+  try {
+    const w = new Worker(new URL('./noiseworker.js', import.meta.url), { type: 'module' });
+    w.onmessage = (e) => { res(e.data); w.terminate(); };
+    w.onerror = () => res(undefined);
+  } catch { res(undefined); }
+});
 
 // ---------- pipeline UI
 function refreshPipeUI() {
@@ -144,13 +154,30 @@ function volumeAt(i) {
   }
   return v;
 }
-// Build the cloud volumes for the other forecast hours while the browser is idle, nearest hours
-// first, so dragging or playing the timeline never has to stop and compute.
-let warmToken = 0;
+// Build the cloud volumes for the other forecast hours ahead of time, nearest hours first, so
+// dragging or playing the timeline never has to stop and compute. The work happens in a worker
+// thread, so the map keeps every frame; without workers it falls back to idle time here.
+let warmToken = 0, worker = null, workerData = null;
+try {
+  worker = new Worker(new URL('./volworker.js', import.meta.url), { type: 'module' });
+  worker.onmessage = (e) => {
+    const m = e.data;
+    if (m.gen !== warmToken || S.volumes.has(m.i)) return; // an answer to an older request
+    S.volumes.set(m.i, m.vol); S.lastBuild = { diag: m.diag, usedRH: m.usedRH, columns: m.columns };
+    if (S.volumes.size > 64) S.volumes.delete(S.volumes.keys().next().value);
+  };
+  worker.onerror = () => { worker = null; if (S.data) warmVolumes(); };
+} catch { worker = null; }
 function warmVolumes() {
   const token = ++warmToken, d = S.data;
   const cur = Math.round((S.t - d.times[0]) / 3600000);
   const order = d.times.map((_, i) => i).sort((a, b) => Math.abs(a - cur) - Math.abs(b - cur));
+  if (worker) {
+    if (workerData !== d) { worker.postMessage({ type: 'data', data: d, tgrid: S.tgrid }); workerData = d; }
+    const jobs = order.filter((i) => !S.volumes.has(i)).map((i) => ({ i, opts: { orographic: S.orographic && S.windOk, baseShiftKm: shiftFor(i), obs: obsFor(i) } }));
+    worker.postMessage({ type: 'build', gen: token, jobs });
+    return;
+  }
   const idle = window.requestIdleCallback || ((f) => setTimeout(() => f({ timeRemaining: () => 8 }), 60));
   const step = (deadline) => {
     if (token !== warmToken) return;
@@ -326,7 +353,6 @@ new ResizeObserver(() => {
 
 // ---------- clean view: tap the map to put the panels away, tap again to bring them back
 function setCalm(on) {
-  document.body.classList.add('settled');
   document.body.classList.toggle('calm', on);
   if (on) { setPopover('layers', 'layersBtn', false); setPopover('info', 'infoBtn', false); }
 }
@@ -647,7 +673,8 @@ async function init() {
     S.terrain = await pipe.run('src_terrain', loadTerrain);
     pipe.report('src_terrain', 'ok', `${S.terrain.W}×${S.terrain.H}, max ${Math.round(S.terrain.max * 1000)} m`, pipe.get('src_terrain').ms);
     S.tgrid = terrainGrid(S.terrain.heightAt);
-    S.view = await pipe.run('render', async () => createScene($('gl'), S.terrain));
+    S.view = await pipe.run('render', async () => createScene($('gl'), S.terrain, await noiseReady));
+    await S.view.compile().catch(() => {});
   } catch (e) {
     $('banner').hidden = false; $('banner').textContent = `Cannot start the 3D map: ${e.message}`;
     $('status').textContent = '';
@@ -710,10 +737,21 @@ async function init() {
     setTimeout(off, 16000);
   }
   gl.addEventListener('dblclick', (ev) => S.rig.zoom(-5.5, ev));
-  let last = performance.now(), frames = 0, slow = 0, lastHeading = -1;
+  let last = performance.now(), prev = last, lastHeading = -1;
+  // [cloud buffer pixels per CSS pixel, share of full screen resolution], richest first
+  const QUALITY = [[1, 1], [0.85, 1], [0.72, 1], [0.6, 1], [0.5, 1], [0.42, 1], [0.42, 0.8], [0.36, 0.67]];
+  const gov = createGovernor({ levels: QUALITY.length, start: 2, explore: 5 }); // past 5 the screen resolution drops too
+  let level = 2, pointers = 0, lastInput = 0;
+  const input = () => { lastInput = performance.now(); };
+  addEventListener('pointerdown', () => { pointers++; input(); }, true);
+  for (const e of ['pointerup', 'pointercancel']) addEventListener(e, () => { pointers = Math.max(0, pointers - 1); input(); }, true);
+  for (const e of ['wheel', 'gesturechange']) addEventListener(e, input, { capture: true, passive: true });
+  addEventListener('pointermove', (e) => { if (!e.buttons && e.pointerType === 'mouse') pointers = 0; else input(); }, { capture: true, passive: true });
+  addEventListener('blur', () => { pointers = 0; });
+  const touching = () => pointers > 0 || performance.now() - lastInput < 600;
   const needle = $('needle');
   $('compass').onclick = () => S.rig.faceNorth();
-  const { renderer, scene, camera, controls, cloudMat } = S.view;
+  const { cloudMat } = S.view;
   const tick = (now) => {
     const dt = Math.min(now - last, 100); last = now;
     if (S.playing) {
@@ -725,12 +763,12 @@ async function init() {
     S.rig.update(dt);
     const h = S.rig.heading();
     if (Math.abs(h - lastHeading) > 0.15) { needle.style.transform = `rotate(${h.toFixed(1)}deg)`; lastHeading = h; }
-    renderer.render(scene, camera);
+    S.view.render();
     updateLabels(dt);
     if (shown < 8 && ++shown === 8) liftVeil(); // lift the veil once real frames are flowing steadily
-    // adapt resolution if the volume render is too heavy for this GPU
-    frames++; if (dt > 45) slow++;
-    if (frames === 90) { if (slow > 60 && renderer.getPixelRatio() > 0.6) { renderer.setPixelRatio(renderer.getPixelRatio() * 0.7); pipe.report('render', 'warn', `slow GPU → resolution scaled to ${renderer.getPixelRatio().toFixed(2)}×`); } frames = 0; slow = 0; }
+    // keep motion smooth: draw less detail when the GPU can't keep up, more when it can
+    const lv = shown >= 8 ? gov.frame(now - prev, !touching()) : gov.level; prev = now;
+    if (lv !== level) { level = lv; S.view.setQuality(...QUALITY[lv]); }
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
@@ -741,7 +779,7 @@ function liftVeil() {
   // the veil's words drift away first, then the colour dissolves into the map and the panels follow
   $('veil').classList.add('gone');
   document.body.classList.add('ready');
-  // once the panels have arrived, drop their entrance animations so they can be hidden and shown
-  setTimeout(() => document.body.classList.add('settled'), 2800);
+  // once it has faded, take the veil out of the page so its looping leaves and dots stop costing frames
+  setTimeout(() => { $('veil').style.display = 'none'; }, 2000);
 }
 init().catch((e) => { console.error(e); $('veilMsg').dataset.fixed = '1'; $('veilMsg').textContent = 'Something went wrong'; liftVeil(); if ($('banner').hidden) { $('banner').hidden = false; $('banner').textContent = `Error: ${e.message}`; } });

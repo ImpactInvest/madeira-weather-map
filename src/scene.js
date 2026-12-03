@@ -3,6 +3,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import { HALF_X, HALF_Z, VEX, H_TOP, GRID_NX, GRID_NY, ISLAND, lonLatToWorld } from './config.js';
 import { VOL } from './cloudfield.js';
+import { noiseData } from './noise.js';
 
 export { THREE };
 
@@ -44,129 +45,21 @@ function terrainColor(hKm, slope, out) {
   }
 }
 
-// ---------------------------------------------------------------- procedural tileable 3D noise
-function hash3(x, y, z, s) {
-  let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 1274126177) ^ Math.imul(s, 2246822519);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  h ^= h >>> 16;
-  return (h >>> 0) / 4294967296;
-}
-// inverted, tiling Worley noise in [0,1] (1 = at a feature point) with F cells per tile
-function worley3(N, F, seed) {
-  const fp = new Float32Array(F * F * F * 3);
-  for (let z = 0; z < F; z++) for (let y = 0; y < F; y++) for (let x = 0; x < F; x++) {
-    const i = ((z * F + y) * F + x) * 3;
-    fp[i] = hash3(x, y, z, seed) * 0.9 + 0.05; fp[i + 1] = hash3(x, y, z, seed + 1) * 0.9 + 0.05; fp[i + 2] = hash3(x, y, z, seed + 2) * 0.9 + 0.05;
-  }
-  const out = new Float32Array(N * N * N);
-  const wrap = (v) => ((v % F) + F) % F;
-  for (let k = 0; k < N; k++) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const px = ((i + 0.5) / N) * F, py = ((j + 0.5) / N) * F, pz = ((k + 0.5) / N) * F;
-    const cx = Math.floor(px), cy = Math.floor(py), cz = Math.floor(pz);
-    let m = 9;
-    for (let dz = -1; dz <= 1; dz++) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-      const q = ((wrap(cz + dz) * F + wrap(cy + dy)) * F + wrap(cx + dx)) * 3;
-      const ex = cx + dx + fp[q] - px, ey = cy + dy + fp[q + 1] - py, ez = cz + dz + fp[q + 2] - pz;
-      const d = ex * ex + ey * ey + ez * ez;
-      if (d < m) m = d;
-    }
-    out[(k * N + j) * N + i] = Math.min(Math.max(1 - Math.sqrt(m) * 1.05, 0), 1);
-  }
-  return out;
-}
-// tiling gradient (Perlin) noise in [0,1] with F cells per tile
-function perlin3(N, F, seed) {
-  const gr = new Float32Array(F * F * F * 3);
-  for (let i = 0; i < F * F * F; i++) {
-    let x, y, z, l;
-    do { x = hash3(i, 1, 7, seed) * 2 - 1; y = hash3(i, 2, 9, seed) * 2 - 1; z = hash3(i, 3, 11, seed) * 2 - 1; l = x * x + y * y + z * z; seed++; } while (l > 1 || l < 0.01);
-    l = Math.sqrt(l); gr[i * 3] = x / l; gr[i * 3 + 1] = y / l; gr[i * 3 + 2] = z / l;
-  }
-  const fade = (t) => t * t * t * (t * (t * 6 - 15) + 10);
-  const out = new Float32Array(N * N * N);
-  for (let k = 0; k < N; k++) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const px = (i / N) * F, py = (j / N) * F, pz = (k / N) * F;
-    const x0 = Math.floor(px), y0 = Math.floor(py), z0 = Math.floor(pz);
-    const fx = px - x0, fy = py - y0, fz = pz - z0, u = fade(fx), v = fade(fy), w = fade(fz);
-    const dotc = (ox, oy, oz) => {
-      const q = (((z0 + oz) % F) * F * F + ((y0 + oy) % F) * F + ((x0 + ox) % F)) * 3;
-      return gr[q] * (fx - ox) + gr[q + 1] * (fy - oy) + gr[q + 2] * (fz - oz);
-    };
-    const l = (a, b, t) => a + (b - a) * t;
-    const n = l(
-      l(l(dotc(0, 0, 0), dotc(1, 0, 0), u), l(dotc(0, 1, 0), dotc(1, 1, 0), u), v),
-      l(l(dotc(0, 0, 1), dotc(1, 0, 1), u), l(dotc(0, 1, 1), dotc(1, 1, 1), u), v), w);
-    out[(k * N + j) * N + i] = Math.min(Math.max(0.5 + n * 0.85, 0), 1);
-  }
-  return out;
-}
-function makeNoiseTextures() {
-  const N = 64;
-  const p1 = perlin3(N, 4, 11), p2 = perlin3(N, 8, 23), p3 = perlin3(N, 16, 37);
-  const w4 = worley3(N, 4, 101), w8 = worley3(N, 8, 202), w16 = worley3(N, 16, 303);
-  const data = new Uint8Array(N * N * N * 4);
-  for (let i = 0; i < N * N * N; i++) {
-    const perl = p1[i] * 0.55 + p2[i] * 0.3 + p3[i] * 0.15;
-    const wf = w4[i] * 0.6 + w8[i] * 0.28 + w16[i] * 0.12;
-    const pw = Math.min(Math.max(wf + perl * (1 - wf) * 1.0, 0), 1) ; // Perlin-Worley: worley base lifted by perlin
-    data[i * 4] = Math.round(pw * 255);
-    data[i * 4 + 1] = Math.round(w4[i] * 255);
-    data[i * 4 + 2] = Math.round(w8[i] * 255);
-    data[i * 4 + 3] = Math.round(w16[i] * 255);
-  }
-  const shape = new THREE.Data3DTexture(data, N, N, N);
-  shape.format = THREE.RGBAFormat; shape.type = THREE.UnsignedByteType;
-  shape.minFilter = shape.magFilter = THREE.LinearFilter;
-  shape.wrapS = shape.wrapT = shape.wrapR = THREE.RepeatWrapping; shape.unpackAlignment = 1; shape.needsUpdate = true;
-  const M = 32;
-  const d1 = worley3(M, 2, 7), d2 = worley3(M, 4, 8), d3 = worley3(M, 8, 9);
-  const dd = new Uint8Array(M * M * M * 4);
-  for (let i = 0; i < M * M * M; i++) {
-    dd[i * 4] = Math.round(d1[i] * 255); dd[i * 4 + 1] = Math.round(d2[i] * 255); dd[i * 4 + 2] = Math.round(d3[i] * 255); dd[i * 4 + 3] = 255;
-  }
-  const detail = new THREE.Data3DTexture(dd, M, M, M);
-  detail.format = THREE.RGBAFormat; detail.type = THREE.UnsignedByteType;
-  detail.minFilter = detail.magFilter = THREE.LinearFilter;
-  detail.wrapS = detail.wrapT = detail.wrapR = THREE.RepeatWrapping; detail.unpackAlignment = 1; detail.needsUpdate = true;
-  return { shape, detail };
+// ---------------------------------------------------------------- procedural textures (see noise.js)
+function makeNoiseTextures(noise) {
+  const tex3 = (data, n) => {
+    const t = new THREE.Data3DTexture(data, n, n, n);
+    t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType;
+    t.minFilter = t.magFilter = THREE.LinearFilter;
+    t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.unpackAlignment = 1; t.needsUpdate = true;
+    return t;
+  };
+  const water = new THREE.DataTexture(noise.water, 256, 256, THREE.RGBAFormat);
+  water.wrapS = water.wrapT = THREE.RepeatWrapping; water.minFilter = THREE.LinearMipmapLinearFilter; water.magFilter = THREE.LinearFilter;
+  water.generateMipmaps = true; water.anisotropy = 4; water.needsUpdate = true;
+  return { shape: tex3(noise.shape, 64), detail: tex3(noise.detail, 32), water };
 }
 
-// ---------------------------------------------------------------- water surface texture
-// A tileable height field made of several octaves of smooth noise. RG = surface slope, B = height.
-// The sea shader scrolls three differently scaled copies over each other, which never visibly
-// repeats and has none of the regular "corrugated" look of summed sine waves.
-function makeWaterTexture(THREE) {
-  const N = 256, h = new Float32Array(N * N);
-  let seed = 9001;
-  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-  let amp = 1, total = 0;
-  for (const F of [4, 8, 16, 32, 64]) {
-    const g = new Float32Array(F * F);
-    for (let i = 0; i < g.length; i++) g[i] = rnd();
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      const fx = (x / N) * F, fy = (y / N) * F, x0 = Math.floor(fx), y0 = Math.floor(fy);
-      let tx = fx - x0, ty = fy - y0; tx = tx * tx * tx * (tx * (tx * 6 - 15) + 10); ty = ty * ty * ty * (ty * (ty * 6 - 15) + 10);
-      const a = g[(y0 % F) * F + (x0 % F)], b = g[(y0 % F) * F + ((x0 + 1) % F)], c = g[((y0 + 1) % F) * F + (x0 % F)], d = g[((y0 + 1) % F) * F + ((x0 + 1) % F)];
-      // ridged shaping gives the slightly pointed crests of real wind waves
-      const v = (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty;
-      h[y * N + x] += amp * (1 - Math.abs(2 * v - 1) * 0.7);
-    }
-    total += amp; amp *= 0.52;
-  }
-  const data = new Uint8Array(N * N * 4);
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const i = y * N + x, l = y * N + ((x + N - 1) % N), r = y * N + ((x + 1) % N), u = ((y + N - 1) % N) * N + x, d = ((y + 1) % N) * N + x;
-    const sx = ((h[r] - h[l]) / total) * 14, sy = ((h[d] - h[u]) / total) * 14;
-    data[i * 4] = Math.max(0, Math.min(255, 128 + sx * 127)); data[i * 4 + 1] = Math.max(0, Math.min(255, 128 + sy * 127));
-    data[i * 4 + 2] = Math.round((h[i] / total) * 255); data[i * 4 + 3] = 255;
-  }
-  const t = new THREE.DataTexture(data, N, N, THREE.RGBAFormat);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
-  t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
-  return t;
-}
-
-// ---------------------------------------------------------------- shared GLSL
 const GLSL_COMMON = `
   uniform vec3 uSunV, uZenith, uHorizon, uGlow, uSunCol, uAmbTop, uAmbBot, uGrade;
   uniform float uNight, uExposure, uHazeK, uFrame;
@@ -216,10 +109,9 @@ const GLSL_VOL = `
 `;
 const PRE = 'precision highp float; precision highp sampler3D;';
 
-export function createScene(canvas, terrain) {
+export function createScene(canvas, terrain, noise = noiseData()) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   if (!renderer.capabilities.isWebGL2) throw new Error('WebGL2 is required');
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(42, 1, 0.2, 4000);
   const c0 = lonLatToWorld(ISLAND.lon, ISLAND.lat);
@@ -269,7 +161,7 @@ export function createScene(canvas, terrain) {
     return t;
   };
   const volA = volOf(), volB = volOf();
-  const { shape: shapeTex, detail: detailTex } = makeNoiseTextures();
+  const { shape: shapeTex, detail: detailTex, water: waterTex } = makeNoiseTextures(noise);
 
   const HW = 768, HH = 544, hd = new Uint8Array(HW * HH);
   for (let z = 0; z < HH; z++) for (let x = 0; x < HW; x++) {
@@ -282,12 +174,14 @@ export function createScene(canvas, terrain) {
   rainTex.minFilter = rainTex.magFilter = THREE.LinearFilter; rainTex.unpackAlignment = 1; rainTex.needsUpdate = true;
 
   const topY = H_TOP * VEX;
+  // the two forecast hours being blended; shared by every material so they can swap places
+  const volAU = { value: volA }, volBU = { value: volB };
   const mixU = { value: 0 }, halfU = { value: new THREE.Vector3(HALF_X, topY, HALF_Z) };
   const sunDirU = { value: new THREE.Vector3(0, 1, 0) };
 
   // --- terrain material
   const landMat = new THREE.ShaderMaterial({
-    uniforms: { ...U, uVolA: { value: volA }, uVolB: { value: volB }, uMix: mixU, uHalf: halfU, uShape: { value: shapeTex } },
+    uniforms: { ...U, uVolA: volAU, uVolB: volBU, uMix: mixU, uHalf: halfU, uShape: { value: shapeTex } },
     vertexShader: `attribute vec3 aCol; varying vec3 vW, vN, vC;
       void main(){ vW = position; vN = normal; vC = aCol; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `${PRE} uniform sampler3D uShape; ${GLSL_COMMON} ${GLSL_VOL}
@@ -326,7 +220,7 @@ export function createScene(canvas, terrain) {
 
   // --- sea
   const seaMat = new THREE.ShaderMaterial({
-    uniforms: { ...U, uHeight: { value: hTex }, uWater: { value: makeWaterTexture(THREE) }, uVolA: { value: volA }, uVolB: { value: volB }, uMix: mixU, uHalf: halfU },
+    uniforms: { ...U, uHeight: { value: hTex }, uWater: { value: waterTex }, uVolA: volAU, uVolB: volBU, uMix: mixU, uHalf: halfU },
     vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `${PRE} uniform sampler2D uHeight, uWater; uniform float uClock; ${GLSL_COMMON} ${GLSL_VOL}
       varying vec3 vW;
@@ -417,7 +311,7 @@ export function createScene(canvas, terrain) {
     side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false, premultipliedAlpha: true,
     uniforms: {
       ...U,
-      uVolA: { value: volA }, uVolB: { value: volB }, uMix: mixU, uShape: { value: shapeTex }, uDetail: { value: detailTex }, uHeight: { value: hTex }, uRain: { value: rainTex },
+      uVolA: volAU, uVolB: volBU, uMix: mixU, uShape: { value: shapeTex }, uDetail: { value: detailTex }, uHeight: { value: hTex }, uRain: { value: rainTex },
       uHalf: halfU, uSunDir: sunDirU,
       uDrift: { value: new THREE.Vector3() }, uClouds: { value: 1 }, uRainOn: { value: 1 }, uHigh: { value: 1 },
       uWind: { value: [0, 1, 2, 3].map(() => new THREE.Vector2()) },
@@ -541,18 +435,56 @@ export function createScene(canvas, terrain) {
       }`,
   });
   const cloudBox = new THREE.Mesh(new THREE.BoxGeometry(4 * HALF_X, topY, 4 * HALF_Z), cloudMat); // twice the data domain, see EXT
-  cloudBox.position.y = topY / 2; cloudBox.renderOrder = 10; cloudBox.frustumCulled = false;
-  scene.add(cloudBox);
+  cloudBox.position.y = topY / 2; cloudBox.frustumCulled = false;
+  // The ray-marched clouds are most of the GPU's work, and they are soft, so they are drawn into a
+  // smaller buffer and laid over the terrain at full size. The governor in main.js picks its size.
+  const cloudScene = new THREE.Scene(); cloudScene.add(cloudBox);
+  const cloudRT = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+  const cloudLayer = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false,
+    uniforms: { tC: { value: cloudRT.texture } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: 'uniform sampler2D tC; varying vec2 vUv; void main(){ gl_FragColor = texture2D(tC, vUv); }',
+  }));
+  cloudLayer.renderOrder = 10; cloudLayer.frustumCulled = false;
+  scene.add(cloudLayer);
 
   scene.onBeforeRender = () => { U.uFrame.value = (U.uFrame.value + 1) % 8; };
   const overlay = new THREE.Group(); // webcam cones, wind arrows: drawn over the clouds
   overlay.renderOrder = 20;
   scene.add(overlay);
 
+  const basePR = Math.min(window.devicePixelRatio, 1.5);
+  renderer.setPixelRatio(basePR);
+  let cloudPR = 0.72; // cloud buffer pixels per CSS pixel
+  const sizeClouds = () => {
+    const w = window.innerWidth, h = window.innerHeight, c = Math.min(cloudPR, renderer.getPixelRatio());
+    cloudRT.setSize(Math.max(1, Math.round(w * c)), Math.max(1, Math.round(h * c)));
+  };
   function resize() {
     const w = window.innerWidth, h = window.innerHeight;
     renderer.setSize(w, h, false);
+    sizeClouds();
     camera.aspect = w / h; camera.updateProjectionMatrix();
+  }
+  // cloud: buffer pixels per CSS pixel; pr: share of the full screen resolution.
+  // Resizing the canvas itself costs a frame, so it only happens when the screen resolution changes.
+  function setQuality(cloud, pr) {
+    cloudPR = cloud;
+    if (Math.abs(renderer.getPixelRatio() - basePR * pr) > 1e-3) { renderer.setPixelRatio(basePR * pr); resize(); } else sizeClouds();
+  }
+  const clear = new THREE.Color();
+  // compile every shader without blocking, where the browser can (KHR_parallel_shader_compile)
+  async function compile() {
+    await renderer.compileAsync(cloudScene, camera);
+    await renderer.compileAsync(scene, camera);
+  }
+  function render() {
+    renderer.getClearColor(clear); const alpha = renderer.getClearAlpha();
+    renderer.setRenderTarget(cloudRT); renderer.setClearColor(0x000000, 0);
+    renderer.render(cloudScene, camera);
+    renderer.setRenderTarget(null); renderer.setClearColor(clear, alpha);
+    renderer.render(scene, camera);
   }
   window.addEventListener('resize', resize);
   resize();
@@ -583,9 +515,14 @@ export function createScene(canvas, terrain) {
     sunLight.color.setRGB(...sunCol.map((v) => Math.min(v / 3, 1))); sunLight.intensity = 2.6 * up;
     hemi.intensity = 0.25 + 1.0 * day; hemi.color.setRGB(...mix3([0.3, 0.35, 0.6], [0.75, 0.84, 1.0], day));
   }
+  // Stepping one hour on, the old second hour becomes the first: the two textures swap places and only
+  // the new hour is uploaded, which halves the upload while the forecast plays.
   function setVolumes(a, b) {
-    volA.image.data = a; volA.needsUpdate = true;
-    volB.image.data = b; volB.needsUpdate = true;
+    const A = volAU.value, B = volBU.value;
+    if (B.image.data === a && A.image.data !== b) { volAU.value = B; volBU.value = A; A.image.data = b; A.needsUpdate = true; return; }
+    if (A.image.data === b && B.image.data !== a) { volAU.value = B; volBU.value = A; B.image.data = a; B.needsUpdate = true; return; }
+    if (A.image.data !== a) { A.image.data = a; A.needsUpdate = true; }
+    if (B.image.data !== b) { B.image.data = b; B.needsUpdate = true; }
   }
   function setRain(values) { // mm/h per grid point, south-west first
     for (let i = 0; i < rainData.length; i++) rainData[i] = Math.min(255, Math.round(((values[i] || 0) / 12) * 255));
@@ -595,5 +532,5 @@ export function createScene(canvas, terrain) {
   function setWinds(winds, scale = 1) {
     winds.forEach((w, k) => cloudMat.uniforms.uWind.value[k].set(w[0] * 3.6 * scale, -w[1] * 3.6 * scale));
   }
-  return { renderer, scene, camera, controls, cloudMat, overlay, setSun, setVolumes, setRain, setWinds };
+  return { renderer, scene, camera, controls, cloudMat, overlay, render, compile, setQuality, setSun, setVolumes, setRain, setWinds };
 }

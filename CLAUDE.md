@@ -17,6 +17,9 @@ The front end has to feel like an Apple app: smooth, calm, and never janky. "It 
   press and drag moves the map, trackpad pinch zooms 1:1 about the cursor, twist (Safari) or a sideways
   two-finger swipe spins (a diagonal swipe spins and zooms at once), right-drag turns and tilts and scrolling
   during it zooms (`test/ui/trackpad.e2e.cjs`).
+- **Performance.** Heavy work (cloud volumes, noise textures) runs in workers, never on the main
+  thread after load. Clouds are drawn into a smaller buffer; `src/governor.js` picks its size from the
+  measured frame rate and never changes it during a gesture. Nothing loops invisibly.
 - **Layout.** No text overlaps or runs off the screen at any size: portrait phone, landscape
   phone, small window, desktop.
 
@@ -25,7 +28,8 @@ The front end has to feel like an Apple app: smooth, calm, and never janky. "It 
 1. Run the automated UI checks: `npm run test:ui`. These run in a phone-sized Chromium with real
    multi-touch input and check gestures (including shaky fingers, wrist turns, fingers reported one at
    a time and slow frames), the compass, marker smoothness and hiding behind mountains, and a layout
-   sweep at 13 screen sizes. Also run `npm test`.
+   sweep at 13 screen sizes, and that no frame drops after load (Chrome, Safari-like and a 4x slower
+   CPU). Also run `npm test`.
 2. Then use the app as a person would, in a headless browser, on a phone (390×760, touch) and a
    desktop (1280×800), and look at a screenshot of every state:
    - pan, twist, tilt, zoom in fully and out fully, tap the compass;

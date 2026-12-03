@@ -32,7 +32,7 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
  const check=(name,ok,detail)=>{res.push(ok);console.log((ok?'PASS ':'FAIL ')+name+'  '+detail);};
  const near=(a,b,tol)=>Math.abs(a-b)<=tol; const wrap=(a)=>((a+540)%360)-180;
  for (MODE of ['together','split','slow']) { console.log('--- fingers reported '+MODE);
- if(MODE==='slow') await p.evaluate(()=>{window.__mwm.view.renderer.render=(sc,cam)=>{const t=performance.now();while(performance.now()-t<45);cam.updateMatrixWorld();};});
+ if(MODE==='slow') await p.evaluate(()=>{window.__mwm.view.renderer.render=(sc,cam)=>{const t=performance.now();while(sc===window.__mwm.view.scene&&performance.now()-t<45);cam.updateMatrixWorld();};});
 
  // 1. twist 90° clockwise about the middle
  await reset(); let s0=await state(...C);

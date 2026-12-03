@@ -32,7 +32,7 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
  const drag=async(x0,y0,x1,y1,steps=30,opts={})=>{await p.mouse.move(x0,y0);await p.mouse.down(opts);for(let i=1;i<=steps;i++){await p.mouse.move(x0+(x1-x0)*i/steps,y0+(y1-y0)*i/steps);await p.waitForTimeout(16);}await p.waitForTimeout(120);await p.mouse.up(opts);};
 
  for (const SLOW of [false,true]) { console.log(SLOW?'--- slow frames (45 ms)':'--- normal frames');
- if(SLOW) await p.evaluate(()=>{window.__mwm.view.renderer.render=(sc,cam)=>{const t=performance.now();while(performance.now()-t<45);cam.updateMatrixWorld();};});
+ if(SLOW) await p.evaluate(()=>{window.__mwm.view.renderer.render=(sc,cam)=>{const t=performance.now();while(sc===window.__mwm.view.scene&&performance.now()-t<45);cam.updateMatrixWorld();};});
  // 1. press and drag: the ground under the cursor stays under the cursor, nothing turns or tilts
  await reset(); let s0=await state(500,420);
  await drag(500,420,820,300);

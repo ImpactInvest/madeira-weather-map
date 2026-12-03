@@ -300,10 +300,10 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 #info { transform-origin: top left; }
 /* the chrome waits for the veil, then settles in one piece after another */
 body:not(.ready) #top, body:not(.ready) #sunset, body:not(.ready) #timeline, body:not(.ready) #credits { opacity: 0; }
-body.ready #top { animation: fade 1.2s ease 0.7s both; }
-body.ready #sunset { animation: rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 1.05s both; }
-body.ready #timeline { animation: rise-center 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.9s both; }
-body.ready #credits { animation: fade 1.2s ease 1.3s both; }
+body.ready #top { animation: fade 1.2s ease 0.7s backwards; }
+body.ready #sunset { animation: rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 1.05s backwards; }
+body.ready #timeline { animation: rise-center 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.9s backwards; }
+body.ready #credits { animation: fade 1.2s ease 1.3s backwards; }
 /* closing eases out too */
 @keyframes leave { to { opacity: 0; transform: translateY(6px) scale(0.985); } }
 @keyframes fade-out { to { opacity: 0; } }
@@ -383,7 +383,6 @@ button, input, a, label, #sunsetList li { touch-action: manipulation; }
 #sunset.folded #sunsetTabs { display: none; }
 
 /* clean view: a tap on the map hides the panels, another brings them back */
-body.settled #top, body.settled #sunset, body.settled #timeline, body.settled #credits { animation: none; }
 #top, #sunset, #timeline, #credits { transition: opacity 0.32s ease, transform 0.42s cubic-bezier(0.2, 0.8, 0.2, 1), padding 0.3s ease, visibility 0s linear 0s; }
 body.calm #top, body.calm #sunset, body.calm #timeline, body.calm #credits, body.calm #hint, body.calm #banner {
   opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.28s ease, transform 0.36s cubic-bezier(0.4, 0, 1, 1), visibility 0s linear 0.36s; }
@@ -395,8 +394,7 @@ body.calm #timeline { transform: translateX(-50%) translateY(16px); }
 #compass { position: fixed; right: 18px; top: calc(max(18px, env(safe-area-inset-top)) + 52px); z-index: 5; touch-action: manipulation; }
 #compass svg { display: block; will-change: transform; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35)); }
 body:not(.ready) #compass { opacity: 0; }
-body.ready #compass { animation: fade 1.2s ease 0.8s both; }
-body.settled #compass { animation: none; }
+body.ready #compass { animation: fade 1.2s ease 0.8s backwards; }
 
 /* marker names: flipped to the left near the right edge, left out where they would collide */
 .lab.flip .n { left: auto; right: 100%; margin-left: 0; margin-right: 7px; }
