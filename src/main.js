@@ -38,6 +38,7 @@ const noiseReady = new Promise((res) => {
     w.onmessage = (e) => { res(e.data); w.terminate(); };
     w.onerror = () => res(undefined);
   } catch { res(undefined); }
+  setTimeout(() => res(undefined), 4000); // never wait on it for long: the textures can be made here too
 });
 
 // ---------- pipeline UI
@@ -642,7 +643,6 @@ async function init() {
     pipe.report('src_terrain', 'ok', `${S.terrain.W}×${S.terrain.H}, max ${Math.round(S.terrain.max * 1000)} m`, pipe.get('src_terrain').ms);
     S.tgrid = terrainGrid(S.terrain.heightAt);
     S.view = await pipe.run('render', async () => createScene($('gl'), S.terrain, await noiseReady));
-    await S.view.compile().catch(() => {});
   } catch (e) {
     $('banner').hidden = false; $('banner').textContent = `Cannot start the 3D map: ${e.message}`;
     $('status').textContent = '';
