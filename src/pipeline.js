@@ -23,7 +23,6 @@ export const NODES = [
   { id: 'cloud3d', col: 2, row: 3.2, kind: 'model', label: '3D cloud model', sub: 'humidity, inversion, LCL' },
   { id: 'oro', col: 2, row: 5.25, kind: 'model', label: 'Terrain flow', sub: 'over or around the island' },
   // column 3: what you see
-  { id: 'sunset', col: 3, row: 0.55, kind: 'out', label: 'Sunset scores', sub: 'ray to the sun per spot' },
   { id: 'render', col: 3, row: 3.2, kind: 'out', label: '3D map', sub: 'WebGL2 volume render' },
   { id: 'windviz', col: 3, row: 4.4, kind: 'out', label: 'Wind flow', sub: 'streaks + cloud travel' },
   { id: 'camlayer', col: 3, row: 5.85, kind: 'out', label: 'Webcam layer', sub: 'feeds, cones, sightings' },
@@ -32,7 +31,7 @@ export const EDGES = [
   ['src_openmeteo', 'db'], ['src_metar', 'db'], ['src_cams', 'db'], ['db', 'verify'], ['db', 'ingest'],
   ['src_live', 'ingest'], ['src_cache', 'ingest'], ['ingest', 'validate'],
   ['validate', 'cloud3d'], ['src_terrain', 'oro'], ['oro', 'cloud3d'], ['verify', 'obsfix'], ['obsfix', 'cloud3d'],
-  ['cloud3d', 'render'], ['validate', 'windviz'], ['cloud3d', 'sunset'], ['sun', 'sunset'],
+  ['cloud3d', 'render'], ['sun', 'render'], ['validate', 'windviz'],
   ['src_webcams', 'campose'], ['src_cams', 'campose'], ['src_terrain', 'campose'], ['campose', 'cloudmap'],
   ['cloudmap', 'cloud3d'], ['campose', 'camlayer'], ['verify', 'camlayer'],
 ];

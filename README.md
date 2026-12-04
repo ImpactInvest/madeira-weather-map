@@ -12,7 +12,7 @@ A free, open-source 3D map of **Madeira** showing where the clouds, rain and win
 - **Volumetric clouds at the right height.** Cloud base comes from the lifting condensation level, cloud top from the trade-wind inversion, and both are corrected with what airports and mountain webcams actually report.
 - **Clouds that move with the wind.** Between forecast hours each cloud layer travels with the wind at its own height, while cap and upslope clouds stay attached to the terrain that creates them.
 - **Timeline**: drag or play from 6 hours ago to 48 hours ahead; sun and light follow.
-- **Sunset score (0–100)** for 22 viewpoints, today and tomorrow, each with a reason.
+- **22 sunset viewpoints** on the map, and a jump to the next sunset on the timeline.
 - **Wind** as animated streaks that bend around the island, **rain** as shafts under cloud.
 - **Webcams as ground truth**: 57 cameras with live feeds. Every run, each frame is analysed: is the camera inside cloud, and how cloudy is its sky? Markers show what each camera sees and whether the forecast agrees.
 - **Data pipeline view**: a live diagram of every source, store, check and model with its status and the reason when something breaks.
@@ -46,7 +46,6 @@ flowchart LR
   VF --> HC[Height correction] --> CM
   CM --> MAP[3D map]
   VA --> WIND[Wind flow]
-  CM --> SUN[Sunset scores]
   VF --> CAM[Webcam layer]
 ```
 
@@ -109,7 +108,6 @@ DATABASE_URL=... npm run pipeline
 - The forecast grid is ~7 km on a 57 km island. Placement is "which side, how high", not street level.
 - Webcam sky-cover percentages are rough until a camera has ~25 daytime frames of history to calibrate against; "inside cloud" detection is the reliable signal.
 - Webcam view directions are estimates. Corrections welcome in `data/webcams.json`.
-- The sunset score is a transparent heuristic, not a trained model.
 - No public rain radar covers Madeira; rain is forecast-only.
 
 ## Repo layout
@@ -119,7 +117,7 @@ index.html, src/       browser app (ES modules, no build)
   cloudfield.js        forecast columns -> 3D cloud volume (shared with the server)
   scene.js             three.js scene and the cloud ray-marcher
   camera.js            camera feel: eased zoom, touch gestures, guards
-  wind.js sunset.js    wind streaks, sunset scoring
+  wind.js              wind streaks
   compare.js           forecast-vs-observation helpers (shared with the server)
   pipeline.js          pipeline status graph
 api/                   Vercel functions: forecast, state, run
@@ -128,4 +126,4 @@ data/                  heightmap, viewpoints, webcam registry
 test/                  model tests (node --test)
 ```
 
-MIT licensed. Contributions welcome — good first ones: fix a webcam bearing, add a viewpoint, compare a score with a real sunset.
+MIT licensed. Contributions welcome — good first ones: fix a webcam bearing, add a viewpoint.

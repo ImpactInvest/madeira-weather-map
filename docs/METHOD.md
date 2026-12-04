@@ -102,11 +102,7 @@ Each mismatch implies a vertical shift of the low deck. The weighted median, lim
 
 First live run: 50 of 52 cameras agreed with the forecast on in-cloud, cloud base at the airports was 200–300 m too low, correction +110 m.
 
-## 6. Sunset score
-
-For each viewpoint, at 35, 18 and 4 minutes before sea-level sunset, a ray is marched toward the sun: blocked by terrain means no direct sun; otherwise optical depth accumulates through the 3D cloud (thin weighting for ice cloud), continuing out to ~260 km with earth curvature. Score = mostly the direct sun that gets through, plus a bonus for 25–70 % mid/high cloud (colour) and for standing above a low deck, minus a heavy penalty if the viewpoint is inside cloud. Not included: aerosols and dust.
-
-## 7. Considered and left for later
+## 6. Considered and left for later
 
 - Satellite cloud-top height (EUMETSAT NWC SAF CTTH) and visible imagery as a second observation source; reachable without a key but not yet used.
 - Funchal radiosonde for inversion height; availability of a current public feed was not confirmed.

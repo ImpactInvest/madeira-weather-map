@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Madeira Map</title>
-<meta name="description" content="Open-source 3D map of Madeira showing where the clouds and rain are now and over the next hours, with sunset-spot scoring and live webcams.">
+<meta name="description" content="Open-source 3D map of Madeira showing where the clouds and rain are now and over the next hours, with sunset viewpoints and live webcams.">
 <meta name="theme-color" content="#142016">
 <link rel="icon" type="image/svg+xml" href="assets/rooster.svg">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/rooster-64.png">
@@ -75,20 +75,6 @@
   <label class="sw"><span>Terrain effect</span><input type="checkbox" id="lOro" checked><i></i></label>
   <label class="sw"><span>Use observations</span><input type="checkbox" id="lObs" checked><i></i></label>
   <button id="reload" class="text">Refresh forecast</button>
-</section>
-
-<section id="sunset" class="glass">
-  <div class="head">
-    <button id="sunsetFold" class="fold" aria-expanded="true" aria-controls="sunsetBody" title="Show or hide the list">
-      <span class="cap">Sunset</span><span id="sunsetWhen"></span><span id="sunsetBest"></span>
-      <svg class="chev" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    </button>
-    <div id="sunsetTabs" class="seg"></div>
-  </div>
-  <div id="sunsetBody" class="fold-body"><div>
-    <ol id="sunsetList"></ol>
-    <button id="sunsetMore" class="text">Show all</button>
-  </div></div>
 </section>
 
 <section id="feeds" class="glass" hidden>

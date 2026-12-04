@@ -5,7 +5,6 @@ import { THREE, loadTerrain, createScene } from './scene.js';
 import { loadForecast, validate } from './weather.js';
 import { buildVolume, terrainGrid, sampleVolume, lowLevelWind, steeringWinds, deckAt, levelHeightKm } from './cloudfield.js';
 import { sunPosition, sunVector, sunEvents } from './sun.js';
-import { scoreSpot, hourIndex } from './sunset.js';
 import * as pipe from './pipeline.js';
 import { createWind } from './wind.js';
 import { VOL } from './cloudfield.js';
@@ -18,7 +17,6 @@ const params = new URLSearchParams(location.search);
 const fmtTime = new Intl.DateTimeFormat('en-GB', { timeZone: TIMEZONE, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const fmtHM = new Intl.DateTimeFormat('en-GB', { timeZone: TIMEZONE, hour: '2-digit', minute: '2-digit' });
 const fmtDay = new Intl.DateTimeFormat('en-GB', { timeZone: TIMEZONE, weekday: 'short', day: 'numeric' });
-const scoreColor = (s) => (s >= 65 ? '#8cc56f' : s >= 40 ? '#e9c04c' : s >= 20 ? '#ec8f3e' : '#9c907e'); // fern, mustard, pumpkin, bark
 const fmtDate = new Intl.DateTimeFormat('en-GB', { timeZone: TIMEZONE, weekday: 'short', day: 'numeric', month: 'short' });
 const dayKey = (t) => fmtDate.format(t);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -29,7 +27,7 @@ const S = {
   t: Date.now(), playing: false, modelPick: params.get('model') || savedModel() || 'auto',
   orographic: true, volumes: new Map(), pair: [-1, -1],
   spots: [], cams: [], obs: null, labels: [], selCam: null,
-  events: [], sunsetIdx: 0, scores: new Map(),
+  events: [],
 };
 window.__mwm = S; // handy for debugging in the console
 // The cloud and sea textures take a moment to make, so a worker starts on them right away,
@@ -236,8 +234,6 @@ function setTime(t, fromSlider) {
   S.view.cloudMat.uniforms.uDrift.value.set(-w[0] * 3.6 * hours * 0.085, 0, w[1] * 3.6 * hours * 0.085);
   $('clock').textContent = fmtHM.format(S.t);
   $('sunInfo').textContent = fmtDay.format(S.t); // weekday and date: the forecast spans only a few days
-  const k = nearestSunset();
-  if (k !== S.sunsetIdx) { S.sunsetIdx = k; renderSunset(); }
 }
 const setPlaying = (on) => { S.playing = on; $('playIcon').setAttribute('d', on ? 'M7 5h4v14H7zM13 5h4v14h-4z' : 'M8 5v14l11-7z'); $('play').setAttribute('aria-label', on ? 'Pause' : 'Play'); };
 $('time').oninput = (e) => { setPlaying(false); setTime(+e.target.value, true); };
@@ -276,63 +272,6 @@ function buildTimeline() {
   $('trackLabels').innerHTML = lbl;
 }
 
-// ---------- sunset scoring
-function sunsetsInRange() {
-  const d = S.data;
-  return S.events.filter((e) => e.type === 'sunset' && e.t > d.times[0] + 3600000 && e.t < d.times[d.times.length - 1]);
-}
-function nearestSunset() {
-  const ss = sunsetsInRange();
-  const k = ss.findIndex((e) => e.t > S.t - 45 * 60000);
-  return k < 0 ? ss.length - 1 : k;
-}
-function computeScores() {
-  S.scores.clear();
-  const ss = sunsetsInRange();
-  if (!ss.length) { pipe.report('sunset', 'warn', 'no sunset inside the forecast window'); return; }
-  const t0 = performance.now();
-  const ctx = { data: S.data, volumeAt, heightAt: S.terrain.heightAt };
-  ss.forEach((e, k) => {
-    S.scores.set(k, S.spots.map((sp) => ({ spot: sp, ...scoreSpot(sp, e.t, ctx) })).sort((x, y) => y.score - x.score));
-  });
-  pipe.report('sunset', 'ok', `${S.spots.length} spots × ${ss.length} sunsets`, performance.now() - t0);
-}
-function renderSunset() {
-  const ss = sunsetsInRange(), k = S.sunsetIdx;
-  const names = ss.map((e) => (dayKey(e.t) === dayKey(Date.now()) ? 'Today' : dayKey(e.t) === dayKey(Date.now() + 86400000) ? 'Tomorrow' : fmtDay.format(e.t)));
-  $('sunsetTabs').innerHTML = ss.length > 1 ? ss.map((e, i) => `<button class="${i === k ? 'on' : ''}" data-k="${i}">${names[i]}</button>`).join('') : '';
-  $('sunsetTabs').querySelectorAll('button').forEach((b) => { b.onclick = () => setTime(ss[+b.dataset.k].t - 20 * 60000); });
-  $('sunsetWhen').textContent = ss[k] ? fmtHM.format(ss[k].t) : '';
-  const all = S.scores.get(k) || [], list = S.sunsetAll ? all : all.slice(0, 3);
-  $('sunsetList').innerHTML = list.map((r) => `<li data-id="${r.spot.id}"><div class="score" style="--s:${r.score};--c:${scoreColor(r.score)}"><span>${r.score}</span></div><div style="min-width:0"><div class="name">${esc(r.spot.name)}</div><div class="why">${esc(r.why)}</div></div></li>`).join('')
-    || '<li style="cursor:default"><div></div><div class="why">No sunset in the forecast window</div></li>';
-  $('sunset').classList.toggle('all', !!S.sunsetAll);
-  $('sunsetBest').innerHTML = all[0] ? `· <b>${esc(all[0].spot.name)}</b> ${all[0].score}` : '';
-  $('sunsetMore').hidden = all.length <= 3;
-  $('sunsetMore').textContent = S.sunsetAll ? 'Show less' : 'Show all';
-  $('sunsetList').querySelectorAll('li[data-id]').forEach((li) => {
-    li.onclick = () => { const sp = S.spots.find((s) => s.id === li.dataset.id); flyTo(sp.lon, sp.lat, 14); setTime(ss[k].t - 20 * 60000); for (const L of S.labels) if (L.kind === 'spot') L.el.classList.toggle('picked', L.ref === sp); };
-  });
-  for (const L of S.labels) if (L.kind === 'spot') {
-    const r = all.find((x) => x.spot.id === L.ref.id), b = L.el.querySelector('.b');
-    L.score = r ? r.score : -1;
-    b.textContent = r ? r.score : '';
-    L.el.classList.toggle('dim', !r || r.score < 10);
-    b.style.setProperty('--c', r ? scoreColor(r.score) : '#9c907e');
-    L.el.title = r ? `${L.ref.name}: ${r.why}` : L.ref.name;
-  }
-}
-$('sunsetMore').onclick = () => { S.sunsetAll = !S.sunsetAll; renderSunset(); };
-// the sunset card folds to a single line; on a phone it starts folded until the user opens it
-const prefs = (() => { try { return JSON.parse(localStorage.getItem('mwm-ui') || '{}'); } catch { return {}; } })();
-const savePrefs = () => { try { localStorage.setItem('mwm-ui', JSON.stringify(prefs)); } catch { /* private mode */ } };
-function foldSunset(folded) {
-  $('sunset').classList.toggle('folded', folded);
-  $('sunsetFold').setAttribute('aria-expanded', String(!folded));
-}
-foldSunset(prefs.sunsetFolded ?? matchMedia('(max-width: 760px)').matches);
-$('sunsetFold').onclick = () => { prefs.sunsetFolded = !$('sunset').classList.contains('folded'); foldSunset(prefs.sunsetFolded); savePrefs(); };
-
 // ---------- touch: the page stays put
 // iOS ignores user-scalable=no, so page pinch-zoom is stopped here; one-finger drags that start
 // outside a scrollable list are stopped too, so the page never rubber-bands.
@@ -362,9 +301,6 @@ function setCalm(on) {
 function pickSpot(sp) {
   flyTo(sp.lon, sp.lat, 14);
   for (const L of S.labels) if (L.kind === 'spot') L.el.classList.toggle('picked', L.ref === sp);
-  S.sunsetAll = true; renderSunset();
-  const li = $('sunsetList').querySelector(`li[data-id="${sp.id}"]`);
-  if (li) { li.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); li.classList.add('hl'); setTimeout(() => li.classList.remove('hl'), 1800); }
 }
 
 // ---------- labels (HTML overlay projected each frame)
@@ -419,7 +355,7 @@ function updateLabels(dt = 16) {
   }
   // declutter: the most important marker keeps its place, ones that would sit on it step back
   // (with a little hysteresis so two markers at the threshold do not flicker)
-  const rank = (L) => (L.chosen ? 1000 : 0) + (L.hover ? 500 : 0) + (L.kind === 'spot' ? 100 + (L.score ?? -1) : 0) - L.dist * 0.01;
+  const rank = (L) => (L.chosen ? 1000 : 0) + (L.hover ? 500 : 0) + (L.kind === 'spot' ? 100 : 0) - L.dist * 0.01;
   live.sort((a, b) => rank(b) - rank(a));
   // Each marker is a dot and, when its name shows, a name box beside it. Names sit to the right
   // unless that would run off the screen. A dot that would land on a more important dot or name
@@ -632,7 +568,7 @@ async function loadState(allowTrigger = true) {
 function refreshAfterState() {
   buildCones(); buildSightings();
   S.volumes.clear(); S.pair = [-1, -1];
-  if (S.data) { setTime(S.t); computeScores(); renderSunset(); updateStatus(); warmVolumes(); }
+  if (S.data) { setTime(S.t); updateStatus(); warmVolumes(); }
   if (S.selCam) selectCam(S.selCam);
 }
 function updateStatus() {
@@ -658,15 +594,13 @@ async function loadData() {
   const v = validate(S.data);
   S.windOk = v.cov.wind >= 0.5;
   if (S.wind) S.wind.mesh.visible = $('lWind').checked && S.windOk;
-  S.volumes.clear(); S.pair = [-1, -1]; S.sunsetIdx = -1;
+  S.volumes.clear(); S.pair = [-1, -1];
   buildTimeline();
   const isDemo = S.data.model === 'demo', stale = String(S.data.source).startsWith('stale');
   $('banner').hidden = !(isDemo || stale);
   $('banner').className = 'warn';
   $('banner').textContent = isDemo ? 'Demo mode: synthetic weather, not a forecast' : `Live sources unreachable. Showing the forecast from ${fmtHM.format(S.data.generated)}`;
   setTime(Math.min(Math.max(Date.now(), S.data.times[0]), S.data.times[S.data.times.length - 1]));
-  computeScores();
-  S.sunsetIdx = nearestSunset(); renderSunset();
   updateStatus();
   warmVolumes();
 }
@@ -707,7 +641,7 @@ async function init() {
   $('lClouds').onchange = (e) => { S.view.cloudMat.uniforms.uClouds.value = e.target.checked ? 1 : 0; };
   $('lHigh').onchange = (e) => { S.view.cloudMat.uniforms.uHigh.value = e.target.checked ? 1 : 0; };
   $('lRain').onchange = (e) => { S.view.cloudMat.uniforms.uRainOn.value = e.target.checked ? 1 : 0; };
-  $('lOro').onchange = (e) => { S.orographic = e.target.checked; S.volumes.clear(); S.pair = [-1, -1]; setTime(S.t); computeScores(); renderSunset(); warmVolumes(); };
+  $('lOro').onchange = (e) => { S.orographic = e.target.checked; S.volumes.clear(); S.pair = [-1, -1]; setTime(S.t); warmVolumes(); };
   $('lWind').onchange = (e) => { S.wind.mesh.visible = e.target.checked && S.windOk; };
   S.wind.mesh.visible = $('lWind').checked && S.windOk;
   $('lCams').onchange = (e) => { camGroup.visible = e.target.checked; if (!e.target.checked) selectCam(null); };
@@ -782,7 +716,7 @@ async function init() {
 let liftedAt = 0;
 // The panels' entrance animations are dropped one by one as each finishes (all at once would cost a
 // frame), so showing a panel again later never replays its entrance.
-const introEls = () => ['top', 'sunset', 'timeline', 'credits', 'compass'].map($);
+const introEls = () => ['top', 'timeline', 'credits', 'compass'].map($);
 const settleIntro = () => introEls().forEach((el) => { el.style.animation = 'none'; });
 function liftVeil() {
   // the veil's words drift away first, then the colour dissolves into the map and the panels follow
