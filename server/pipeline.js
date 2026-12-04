@@ -7,6 +7,7 @@ import { db, ensureSchema, prune } from './db.js';
 import { fetchMetars, fetchCamFrame, METAR_STATIONS } from './sources.js';
 import { analyseImage } from './skycam.js';
 import { decodeFrame, analyseFrame } from './skyline.js';
+import { fingerprint } from '../src/camview.js';
 import { orientCameras, mapClouds, loadPoses, poseSummary } from './webcamgeo.js';
 import { loadTerrainServer } from './terrain.js';
 import { fetchLive } from '../src/openmeteo.js';
@@ -148,15 +149,23 @@ async function loadCams() {
   return JSON.parse(await readFile(new URL('../data/webcams.json', import.meta.url), 'utf8')).webcams;
 }
 
-// Per-camera colour threshold from the bluest sky each camera has shown in the last 3 weeks.
+// Per-camera references from the camera's own history: the blue/red threshold (from its bluest
+// skies) and its usual edge strength (from its sharpest frames), against which fog is judged.
 async function calibration() {
   const { rows } = await db().query(
-    `select station, percentile_cont(0.95) within group (order by (data->>'nbr_p90')::float) ref, count(*) n
-       from observations where kind = 'webcam' and observed_at > now() - interval '21 days' and data->>'nbr_p90' is not null
+    `select station,
+            percentile_cont(0.95) within group (order by (data->>'nbr_p90')::float) ref,
+            count(data->>'nbr_p90') n,
+            percentile_cont(0.9) within group (order by (data->>'edges')::float) edge_ref,
+            count(data->>'edges') n_edges
+       from observations where kind = 'webcam' and observed_at > now() - interval '21 days'
       group by station`);
-  const out = new Map();
-  for (const r of rows) if (+r.n >= 25 && r.ref > 0.16) out.set(r.station, Math.max(0.06, r.ref * 0.55));
-  return out;
+  const nbr = new Map(), edge = new Map();
+  for (const r of rows) {
+    if (+r.n >= 25 && r.ref > 0.16) nbr.set(r.station, Math.max(0.06, r.ref * 0.55));
+    if (+r.n_edges >= 8 && r.edge_ref > 2) edge.set(r.station, +r.edge_ref);
+  }
+  return { nbr, edge };
 }
 
 async function pool(items, n, fn) {
@@ -248,20 +257,20 @@ export async function runPipeline({ trigger = 'manual', model = null, forceForec
       try {
         const buf = await fetchCamFrame(cam);
         if (!buf) return;
-        const r = await analyseImage(buf, { nbrThreshold: calib.get(cam.id), noSky: cam.no_sky === true });
+        const r = await analyseImage(buf, { nbrThreshold: calib.nbr.get(cam.id), edgeRef: calib.edge.get(cam.id), elevation: cam.elevation_m, noSky: cam.no_sky === true });
         r.time = new Date(now).toISOString();
         camObs[cam.id] = r; fetched++;
         if (r.status === 'ok' || r.status === 'in cloud') {
           const img = await decodeFrame(buf);
-          const a = analyseFrame(img, { nbrThreshold: calib.get(cam.id) });
-          frames[cam.id] = { skyline: a.skyline, aspect: +(img.w / img.h).toFixed(4), feat: a, inCloud: r.in_cloud === true };
+          const a = analyseFrame(img, { nbrThreshold: calib.nbr.get(cam.id) });
+          frames[cam.id] = { skyline: a.skyline, aspect: +(img.w / img.h).toFixed(4), feat: a, inCloud: r.in_cloud === true, fp: fingerprint(img) };
         }
         await db().query(`insert into observations (kind, station, observed_at, data) values ('webcam', $1, $2, $3) on conflict do nothing`, [cam.id, r.time, JSON.stringify(r)]);
       } catch (e) { failed++; camObs[cam.id] = { status: `fetch failed: ${String(e.message).slice(0, 60)}`, time: new Date(now).toISOString() }; }
     });
     if (night && !fetched) return { status: 'skipped', detail: 'night: colour analysis needs daylight' };
     const inCloud = Object.values(camObs).filter((o) => o.in_cloud).length;
-    return { status: failed > fetched ? 'warn' : 'ok', detail: `${fetched} frames analysed, ${inCloud} cameras inside cloud, ${failed} failed, ${calib.size} calibrated` };
+    return { status: failed > fetched ? 'warn' : 'ok', detail: `${fetched} frames analysed, ${inCloud} cameras inside cloud, ${failed} failed, ${calib.nbr.size} colour-calibrated, ${calib.edge.size} with a fog reference` };
   });
 
   // 3b. which way is each camera looking? (from the skyline against the terrain model)

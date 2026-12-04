@@ -46,11 +46,12 @@ Clouds do not all move with one wind.
 
 Not modelled: lee waves and rotors, the diurnal thinning of stratocumulus beyond what the forecast contains, convection.
 
-## 4. Webcam analysis — confirming clouds
+## 4. Webcam analysis: confirming clouds
 
-Each run downloads one frame from 52 of the 57 cameras (daylight only), analyses a 160×90 thumbnail and discards the image (`server/skycam.js`).
+Each run downloads one frame from 52 of the 57 cameras (daylight only), analyses a 160×90 thumbnail and discards the image (`server/skycam.js`). The pipeline runs when anyone presses "Update now" in the options (at most once every 5 minutes; the result is then shared with every visitor) and once a day at midday.
 
 1. **Is the camera inside cloud?** A camera in cloud sees a flat, colourless frame. Test: mean edge strength < 2.6, less than 9 % of the frame showing any structure, mean colour saturation < 0.085. A featureless frame that still has colour is flagged "blurred" instead (defocused lens). For a camera at a known elevation this is direct evidence of cloud at that height; cameras below 400 m are not used for this, since sea-level fog is rare here.
+   **Fog is being in the cloud.** On Madeira's slopes fog is the base of the trade-wind cloud, and a camera in it rarely shows a perfectly blank frame: a railing or the nearest slope still shows. So each camera is also compared with itself. Fog multiplies the scene's contrast by the transmission `t = e^(−βd)` and adds grey airlight (Koschmieder's law; the same model behind dark-channel dehazing, He et al. 2009‡), so edge strength falls roughly in proportion to `t`. The pipeline keeps each camera's usual edge strength (90th percentile over 21 days, from at least 8 frames). A camera at 300 m or higher whose frame has under 45 % of its usual edges and little colour (saturation under 0.1 after a grey-world white balance, so a camera's colour cast does not count as colour) is in cloud. On frames from 4 Dec 2026 this caught the fog at Achada and Pico do Arieiro (14 % and 22 % of their usual edges) and called no clear camera foggy; on rendered fog, `t` = 0.35 to 0.6 is caught where the fixed test alone missed it (`test/fog.test.mjs`).
 2. **Sky region.** Grown downward from the top of the frame through smooth, bright pixels; it stops at the first strong edge (skyline, horizon, buildings).
 3. **Cloud or blue.** Sky pixels are classified by the normalised blue–red ratio `(B − R)/(B + R)` (Li et al. 2011‡; the red/blue idea of Long et al. 2006†), with a saturation guard. Blown-out white counts as bright overcast unless the rest of the sky is mostly blue (then it is the sun).
 4. **Per-camera calibration.** One fixed threshold cannot separate pale-blue sky from blue-grey overcast across cameras with different white balance — on test frames the same threshold read an overcast scene as 8 % or 83 % cloud. Following the clear-sky-library idea of Ghonima et al. (2012)†, the pipeline keeps each camera's bluest-sky statistic and, after ~25 daytime frames, sets that camera's threshold from its own history. Until then the percentage is marked rough.
@@ -59,7 +60,7 @@ Checked by eye against nine NetMadeira and five YouTube frames on 1 Dec 2026: fo
 
 The geometry the line-of-sight methods need (which way each camera looks) is now measured from the landscape; see 4b.
 
-## 4b. Webcam cloud map — where the cameras see cloud, in 3D
+## 4b. Webcam cloud map: where the cameras see cloud, in 3D
 
 The registry lists rough headings, many marked low confidence. A cloud seen by a camera can only be placed on the map if the camera's direction, zoom and tilt are known to about a degree, so these are measured rather than assumed.
 
@@ -73,7 +74,11 @@ The registry lists rough headings, many marked low confidence. A cloud seen by a
 3. Confidence needs all of: relief in the view (a flat sea horizon fits every bearing and is reported as "too flat to orient"), most skyline points explained (median residual ≤ 0.35°), a clear margin over the best different bearing, tilt that stays put when the zoom is forced to other values, and no parameter pinned at its limit. Low-confidence fits are stored but never used.
 4. Columns whose skyline sits well above the terrain horizon are remembered as foreground (trees, roofs).
 
-The pipeline stores skyline points from clear frames and calibrates at most two cameras per run (about 2 s each), recalibrating every 14 days. Every frame is first checked against the stored pose: if the skyline no longer fits, the camera is marked "moved" and dropped until recalibrated. Skyline points well below the terrain horizon are summits hidden by cloud, so they are not counted as a mismatch.
+**Views: cameras get turned.** Many public webcams switch between presets or are panned by hand: between two runs an hour apart on 4 Dec 2026, 19 of 52 showed a different view. A pose measured for one view says nothing about another, and skylines from two views fitted together match nothing. So each camera keeps a small library of the views it has shown (`src/camview.js`, at most 8, forgotten after 60 days unseen), recognised the way a person recognises a place: by the layout of fixed objects (buildings, roads, coastline, ridges). A frame's fingerprint is its edge energy on a 64 × 36 grid, horizontal and vertical edges kept apart as in histogram-of-gradient descriptors (Dalal & Triggs 2005‡), on a log scale so a sharp roof does not drown a soft ridge; colour and brightness are left out because they change with the light and the season. The pattern every camera shares (logos, clocks, sky over a sea horizon) is subtracted, then the frame is compared with each known view by normalised cross-correlation over shifts of up to a fifth of the frame. The best shift, refined to a fraction of a cell, is how far the camera has panned or tilted, and the view's pose is moved by that much. A score under 0.5 makes a new view, which is oriented from its own skylines. Frames in fog or at dusk show too little structure and are not matched. A view's fingerprint learns slowly from frames that line up with it, so a passing cloud fades out of it.
+
+On 47 labelled pairs of real frames the threshold put 45 right; the two misses were the same view scored as new, which is the safe mistake (the pose is re-confirmed from the skyline instead of a wrong one being used). Run through the pipeline on a local database, the views agreed with the labels for 28 of 31 cameras, again with every miss on the safe side. Measured pans on shifted frames are within 0.3 of a cell (about 0.3°). On rendered frames a 6° pan moves the pose to within 1° of the truth, and a change of preset is never taken for the old view (`test/camview.test.mjs`).
+
+The pipeline stores skyline points from clear frames (per view) and calibrates at most two cameras per run (about 2 s each), recalibrating every 14 days. Every frame is first checked against the stored pose: if the skyline no longer fits, the camera is marked "moved" and dropped until recalibrated. Skyline points well below the terrain horizon are summits hidden by cloud, so they are not counted as a mismatch.
 
 Tested on frames rendered from the real terrain (`test/synth.mjs`, `test/webcam.test.mjs`): bearing within 1°, field of view within 2°, tilt within 0.5°; a listed bearing that is 75° off does not trap the search; an open-sea view abstains; a camera turned by 25° is caught. In a sweep of 40 random cameras and poses, 20 fits were confident and correct, 19 abstained, and 1 medium-confidence fit had the bearing right but the field of view 7° off. None was confident and pointing the wrong way.
 
@@ -82,11 +87,11 @@ Tested on frames rendered from the real terrain (`test/synth.mjs`, `test/webcam.
 2. Each "cloud somewhere on this ray" is shared out over the voxels that step 1 did not clear, weighted by the forecast's own cloud fraction (plus a floor, so cloud the forecast missed can still be placed). Part of the share goes "off the map" for rays that leave the domain.
 3. A few consensus rounds let each ray lean towards voxels that other cameras also put cloud in (multi-view consistency, as in space carving, Kutulakos & Seitz 2000‡). Where two views cross, cloud concentrates; a cloud seen by one camera stays spread along its line of sight.
 
-A camera inside cloud adds cloud at its own position. On rendered frames, two cameras put a cloud blob's strongest cell exactly in the true grid cell; one camera alone leaves it spread out; a clear frame produces no cloud cells.
+A camera inside cloud adds cloud at its own position. It needs no pose for that, so any camera at 300 m or higher that is in cloud feeds the map, oriented or not. On rendered frames, two cameras put a cloud blob's strongest cell exactly in the true grid cell; one camera alone leaves it spread out; a clear frame produces no cloud cells.
 
 **Into the model.** The app nudges the final cloud channel towards the map (strength from the evidence, full at the frame time, fading to nothing three hours either side), behind "Use observations". The part of the cloud that travels with the wind is left alone, so a correction stays where it was observed. Model verification and the automatic model choice use the uncorrected forecast, so the frames are never used to grade the correction they produced. The map layer "Webcam sightings" shows the cells (white: cloud, blue: confirmed clear air); camera cones use the measured heading.
 
-**Not verified yet:** none of this has run on real frames; the camera hosts were not reachable from the development environment. Thresholds for real JPEG noise, haze and white balance will need tuning from the first live runs.
+**Status on 4 Dec 2026.** The live database had no usable pose: every camera's fit had failed (33 "zoom and tilt not separable", 8 "skyline does not match", 7 "horizon too flat"), so the cloud map never ran and clouds the cameras showed never reached the model. Part of the "does not match" failures came from skylines of different presets being fitted together, which views now prevent. Mountain cameras in cloud now feed the map without a pose. Separating zoom from tilt on short skylines is still open.
 
 ## 5. Forecast vs reality, and the height correction
 
@@ -112,7 +117,9 @@ First live run: 50 of 52 cameras agreed with the forecast on in-cloud, cloud bas
 ## References
 
 - Baatz, G., Saurer, O., Köser, K. & Pollefeys, M. (2012). Large scale visual geo-localization of images in mountainous terrain. *ECCV 2012*. ‡
+- Dalal, N. & Triggs, B. (2005). Histograms of oriented gradients for human detection. *CVPR 2005*, 886–893. ‡
 - Elfes, A. (1989). Using occupancy grids for mobile robot perception and navigation. *Computer* 22(6), 46–57. ‡
+- He, K., Sun, J. & Tang, X. (2009). Single image haze removal using dark channel prior. *CVPR 2009*. ‡
 - Kutulakos, K. N. & Seitz, S. M. (2000). A theory of shape by space carving. *IJCV* 38, 199–218. ‡
 
 - Bolton, D. (1980). The computation of equivalent potential temperature. *Mon. Wea. Rev.* 108, 1046–1053. ‡

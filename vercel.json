@@ -12,7 +12,7 @@
   "crons": [
     {
       "path": "/api/run?trigger=daily",
-      "schedule": "40 5 * * *"
+      "schedule": "40 12 * * *"
     }
   ],
   "headers": [

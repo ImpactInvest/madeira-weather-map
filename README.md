@@ -49,7 +49,7 @@ flowchart LR
   VF --> CAM[Webcam layer]
 ```
 
-One server pipeline (`server/pipeline.js`) runs hourly (the forecast itself is refreshed every two hours, within a hard call budget — see the method notes): fetch forecast → fetch airport reports → fetch and analyse webcam frames → compare forecast with observations → store everything. The browser reads the result from two endpoints and builds the 3D clouds locally.
+One server pipeline (`server/pipeline.js`) runs when someone taps **Update now** in the app's options, and once a day at midday (the forecast itself is refreshed every two hours, within a hard call budget — see the method notes): fetch forecast → fetch airport reports → fetch and analyse webcam frames → compare forecast with observations → store everything. The browser reads the result from two endpoints and builds the 3D clouds locally.
 
 | Endpoint | Returns |
 | --- | --- |
@@ -63,7 +63,7 @@ Method, formulas and sources: [docs/METHOD.md](docs/METHOD.md).
 
 ## Cost
 
-Free tiers throughout: Vercel Hobby (static site + three small functions), Neon free plan, Open-Meteo without a key, NOAA aviation weather API, GitHub Actions for the hourly trigger.
+Free tiers throughout: Vercel Hobby (static site + three small functions), Neon free plan, Open-Meteo without a key, NOAA aviation weather API.
 
 ## Run it locally
 
@@ -89,7 +89,6 @@ DATABASE_URL=... npm run pipeline
 
 1. Import the repo in Vercel (no framework, no build step).
 2. Add a Postgres database (Vercel → Storage → Neon) so `DATABASE_URL` is set.
-3. Optional: set the repo variable `SITE_URL` so the hourly GitHub Action pings your deployment.
 
 ## Data sources and terms
 

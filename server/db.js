@@ -63,6 +63,20 @@ const SCHEMA = [
      aspect real not null,
      pts jsonb not null)`,
   `create index if not exists camera_skyline_cam on camera_skyline (cam_id, at desc)`,
+  `alter table camera_skyline add column if not exists view_id bigint`,
+  // the views each webcam has shown (cameras get turned and switch presets): an edge fingerprint
+  // to recognise the view by, and its pose once known
+  `create table if not exists camera_view (
+     id bigserial primary key,
+     cam_id text not null,
+     aspect real not null,
+     fp text not null,               -- base64, 2 x 64 x 36 bytes (src/camview.js)
+     n int not null default 1,       -- frames recognised as this view
+     pose jsonb,
+     fit jsonb,
+     created_at timestamptz not null default now(),
+     last_seen timestamptz not null default now())`,
+  `create index if not exists camera_view_cam on camera_view (cam_id)`,
   `create table if not exists camera_pose (
      cam_id text primary key,
      pose jsonb,
@@ -98,5 +112,6 @@ export async function prune() {
   await db().query(`delete from forecast_runs where fetched_at < now() - interval '7 days'`);
   await db().query(`delete from observations where observed_at < now() - interval '90 days'`);
   await db().query(`delete from pipeline_runs where started_at < now() - interval '30 days'`);
+  await db().query(`delete from camera_view where last_seen < now() - interval '60 days'`);
   await db().query(`delete from api_calls where at < now() - interval '7 days'`);
 }

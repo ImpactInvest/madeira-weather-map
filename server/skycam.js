@@ -11,6 +11,12 @@
 //     the red/blue ratio of Long et al. 2006). Cameras differ in white balance, so the threshold
 //     is calibrated per camera from its own history once enough frames exist.
 //  4. Quality flags decide whether the number may be used as evidence.
+//
+// Fog is cloud: in Madeira a camera in fog is inside the cloud deck. Fog takes away detail and
+// colour but rarely all of it (a railing or a near slope still shows), so besides the absolute
+// test a camera is also in cloud when its frame has much less detail than the same camera shows
+// on ordinary days (its own reference, like the clear-sky reference used for colour) and almost
+// no colour once the camera's colour cast is taken out (grey-world correction).
 import sharp from 'sharp';
 
 const W = 160, H = 90;
@@ -27,6 +33,9 @@ export async function analyseImage(buf, opts = {}) {
 
 // opts.skyTop: 0..1 fraction of the frame to skip at the top (burned-in clocks), default 0.08
 // opts.noSky: true for cameras that never show sky (looking down at the sea / a street)
+// opts.edgeRef: this camera's usual edge strength (90th percentile of its recent frames)
+// opts.elevation: camera height (m). The relative fog test is only used from 300 m up: low on the
+//   coast a flat grey frame is more often rain or spray than cloud.
 export function analyseRgb(data, channels, opts = {}) {
   const r = new Float32Array(W * H), g = new Float32Array(W * H), b = new Float32Array(W * H);
   for (let i = 0; i < W * H; i++) { r[i] = data[i * channels]; g[i] = data[i * channels + 1]; b[i] = data[i * channels + 2]; }
@@ -36,6 +45,11 @@ export function analyseRgb(data, channels, opts = {}) {
   mean /= W * H;
   const top = Math.round(H * (opts.skyTop ?? 0.08)), bottom = Math.round(H * 0.92); // ignore overlays / watermarks
   let varSum = 0, edgeSum = 0, n = 0, sat = 0, busy = 0;
+  // colour cast of the frame, for the grey-world corrected saturation
+  let mr = 0, mg = 0, mb = 0, nc = 0;
+  for (let y = top; y < bottom; y++) for (let x = 0; x < W; x++) { const i = y * W + x; mr += r[i]; mg += g[i]; mb += b[i]; nc++; }
+  const ma = (mr + mg + mb) / 3, kr = mr > 0 ? ma / mr : 1, kg = mg > 0 ? ma / mg : 1, kb = mb > 0 ? ma / mb : 1;
+  let satGw = 0;
   for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
     const i = y * W + x;
     edge[i] = Math.hypot(lum[i + 1] - lum[i - 1], lum[i + W] - lum[i - W]) / 2;
@@ -44,12 +58,19 @@ export function analyseRgb(data, channels, opts = {}) {
       if (edge[i] > 6) busy++;
       const mx = Math.max(r[i], g[i], b[i]), mn = Math.min(r[i], g[i], b[i]);
       sat += mx > 0 ? (mx - mn) / mx : 0;
+      const cr = r[i] * kr, cg = g[i] * kg, cb = b[i] * kb, cx = Math.max(cr, cg, cb), cn = Math.min(cr, cg, cb);
+      satGw += cx > 0 ? (cx - cn) / cx : 0;
     }
   }
   const contrast = Math.sqrt(varSum / n), edges = edgeSum / n, saturation = sat / n;
   const detail = busy / n; // share of the frame that shows any structure
-  const out = { contrast: +contrast.toFixed(1), edges: +edges.toFixed(2), detail: +detail.toFixed(3), brightness: +mean.toFixed(0), saturation: +saturation.toFixed(2) };
+  const out = { contrast: +contrast.toFixed(1), edges: +edges.toFixed(2), detail: +detail.toFixed(3), brightness: +mean.toFixed(0), saturation: +saturation.toFixed(2), sat_gw: +(satGw / n).toFixed(3) };
   if (mean < 28) return { status: 'dark', ...out };
+  // 1a. in fog: far less detail than this camera usually shows, and colourless once the cast is removed
+  if (opts.edgeRef > 0 && (opts.elevation ?? 0) >= 300) {
+    out.fog_ratio = +(edges / opts.edgeRef).toFixed(2);
+    if (out.fog_ratio < 0.45 && out.sat_gw < 0.1 && mean > 60) return { status: 'in cloud', in_cloud: true, fog: true, cloud_fraction: 1, ...out };
+  }
   // 1. inside cloud: grey, flat, featureless
   // (a smooth brightness gradient is fine - what fog removes is detail and colour)
   if (edges < 2.6 && detail < 0.09) {

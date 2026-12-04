@@ -514,7 +514,7 @@ function buildFeeds() {
 }
 // ---------- server pipeline state: what ran, what the cameras and airports saw
 const STAGE_NODE = { forecast: 'src_openmeteo', metar: 'src_metar', webcams: 'src_cams', verify: 'verify', orient: 'campose', cloudmap: 'cloudmap' };
-async function loadState(allowTrigger = true) {
+async function loadState() {
   if (params.has('demo')) { ['src_openmeteo', 'src_metar', 'src_cams', 'verify', 'db', 'obsfix', 'campose', 'cloudmap'].forEach((n) => pipe.report(n, 'skipped', 'demo mode')); return; }
   let st;
   try {
@@ -560,10 +560,41 @@ async function loadState(allowTrigger = true) {
   $('pipeSkill').textContent = bits.length ? `Forecast against reality, last 7 days: ${bits.join(' · ')}. ${st.counts.forecasts} forecasts and ${st.counts.observations} observations stored.` : '';
   const usable = fresh ? Object.values(a.cams).filter((o) => o.in_cloud != null).length : 0;
   pipe.report('camlayer', 'ok', `${S.cams.length} cameras, ${usable} confirming right now`);
-  // keep the pipeline moving while people are looking: ask the server for a fresh run when stale
-  if (allowTrigger && ageMin > 30 && !st.running) {
-    fetch('/api/run?trigger=visitor').then(() => loadState(false)).then(refreshAfterState).catch(() => {});
-  }
+  showUpdated();
+}
+// ---------- update now: one tap fetches new camera frames and airport reports, for everyone
+// (the server stores the result; every visitor sees it on their next load)
+function showUpdated(text) {
+  const at = S.state?.last?.started_at;
+  $('updWhen').textContent = text || (at ? `Updated ${fmtHM.format(Date.parse(at))}` : '');
+}
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+async function updateNow() {
+  const box = $('update'), arc = $('updRing').querySelector('.arc');
+  if (box.classList.contains('busy')) return;
+  // the ring fills over about as long as the last run took, slows near the end and closes when done
+  const last = S.state?.last;
+  const took = last?.finished_at ? Date.parse(last.finished_at) - Date.parse(last.started_at) : NaN;
+  const expect = Number.isFinite(took) ? Math.min(55000, Math.max(8000, took)) : 25000;
+  arc.style.transition = 'none'; arc.style.strokeDashoffset = '100';
+  box.classList.add('busy');
+  arc.getBoundingClientRect();
+  arc.style.transition = `stroke-dashoffset ${expect / 1000}s cubic-bezier(0.3, 0.7, 0.4, 1)`;
+  arc.style.strokeDashoffset = '8';
+  let failed = false;
+  try {
+    if (!params.has('demo')) {
+      const r = await fetch('/api/run?trigger=button');
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      // someone else's update is still running: wait for it rather than start another
+      for (let i = 0; i < 20; i++) { await loadState(); if (!S.state?.running) break; await wait(3000); }
+    }
+    await loadData(); await loadState(); refreshAfterState();
+  } catch (e) { console.error(e); failed = true; }
+  arc.style.transition = 'stroke-dashoffset 0.35s ease-out'; arc.style.strokeDashoffset = '0';
+  await wait(450);
+  box.classList.remove('busy');
+  showUpdated(failed ? 'Could not update' : '');
 }
 function refreshAfterState() {
   buildCones(); buildSightings();
@@ -647,9 +678,9 @@ async function init() {
   $('lCams').onchange = (e) => { camGroup.visible = e.target.checked; if (!e.target.checked) selectCam(null); };
   $('lFeeds').onchange = (e) => { $('feeds').hidden = !e.target.checked; document.body.classList.toggle('feeds-open', e.target.checked); };
   $('feedsClose').onclick = () => { $('lFeeds').checked = false; $('feeds').hidden = true; document.body.classList.remove('feeds-open'); };
-  $('lObs').onchange = () => { loadState(false).then(refreshAfterState); };
+  $('lObs').onchange = () => { loadState().then(refreshAfterState); };
   $('lSeen').onchange = (e) => { if (seenPts) seenPts.visible = e.target.checked; };
-  $('reload').onclick = () => loadData().then(() => loadState()).then(refreshAfterState).catch(console.error);
+  $('reload').onclick = updateNow;
   setInterval(() => {
     if (S.playing) return;
     loadState().then(refreshAfterState).catch(console.error);

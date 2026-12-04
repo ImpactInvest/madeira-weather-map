@@ -95,6 +95,19 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .sw input:focus-visible + i { outline: 2px solid rgba(255, 236, 208, 0.75); outline-offset: 2px; }
 #layers hr { border: 0; border-top: 0.5px solid var(--faint); margin: 6px 0; }
 #layers .text { margin: 2px 0 0 -10px; color: var(--dim); }
+/* update now: a light grey ring fills while the server fetches new camera frames and reports */
+#update { display: flex; align-items: center; gap: 8px; min-width: 0; }
+#update .text { flex: none; }
+#update .st { display: grid; align-items: center; min-width: 0; }
+#update .st > * { grid-area: 1 / 1; }
+#updWhen { color: var(--dim); font: var(--t-footnote); letter-spacing: var(--ls-footnote); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; transition: opacity 0.3s ease; }
+#updRing { flex: none; transform: rotate(-90deg); opacity: 0; transition: opacity 0.3s ease; }
+#updRing circle { fill: none; stroke-width: 2.2; }
+#updRing .track { stroke: rgba(225, 225, 225, 0.2); }
+#updRing .arc { stroke: rgba(225, 225, 225, 0.8); stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; }
+#update.busy #updRing { opacity: 1; }
+#update.busy #updWhen { opacity: 0; }
+#update.busy #reload { pointer-events: none; opacity: 0.5; }
 
 /* webcams */
 #feeds { top: 68px; left: 22px; width: 454px; max-height: calc(100dvh - 200px); overflow: auto; padding: 12px 14px 14px; z-index: 3; }
