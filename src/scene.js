@@ -153,6 +153,19 @@ export function createScene(canvas, terrain, noise = noiseData()) {
   }
   geo.setAttribute('aCol', new THREE.BufferAttribute(col, 3));
   geo.computeVertexNormals();
+  // Height of the drawn ground at (x, z): the same triangles the GPU draws, so anything laid on the
+  // land with it (hiking routes) sits exactly on the surface, neither floating nor sinking.
+  // PlaneGeometry splits each cell along the diagonal from its south-west to its north-east corner.
+  const cellX = (2 * HALF_X) / SX, cellZ = (2 * HALF_Z) / SZ;
+  const surfaceY = (x, z) => {
+    const fx = (x + HALF_X) / cellX, fz = (z + HALF_Z) / cellZ;
+    const i = Math.min(Math.max(Math.floor(fx), 0), SX - 1), j = Math.min(Math.max(Math.floor(fz), 0), SZ - 1);
+    const u = Math.min(Math.max(fx - i, 0), 1), v = Math.min(Math.max(fz - j, 0), 1);
+    const at = (ii, jj) => pos.array[(jj * (SX + 1) + ii) * 3 + 1];
+    const a = at(i, j), b = at(i, j + 1), c = at(i + 1, j + 1), d = at(i + 1, j);
+    return u + v <= 1 ? a + u * (d - a) + v * (b - a) : c + (1 - u) * (b - c) + (1 - v) * (d - c);
+  };
+  surfaceY.cell = [cellX, cellZ];
 
   // --- noise, height and rain textures
   const volOf = () => {
@@ -181,11 +194,19 @@ export function createScene(canvas, terrain, noise = noiseData()) {
 
   // --- terrain material
   const landMat = new THREE.ShaderMaterial({
-    uniforms: { ...U, uVolA: volAU, uVolB: volBU, uMix: mixU, uHalf: halfU, uShape: { value: shapeTex } },
+    uniforms: { ...U, uVolA: volAU, uVolB: volBU, uMix: mixU, uHalf: halfU, uShape: { value: shapeTex }, uContour: { value: 0 } },
     vertexShader: `attribute vec3 aCol; varying vec3 vW, vN, vC;
       void main(){ vW = position; vN = normal; vC = aCol; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `${PRE} uniform sampler3D uShape; ${GLSL_COMMON} ${GLSL_VOL}
+    fragmentShader: `${PRE} uniform sampler3D uShape; uniform float uContour; ${GLSL_COMMON} ${GLSL_VOL}
       varying vec3 vW, vN, vC;
+      // Altitude rings: a thin line every 100 m and a stronger one every 500 m, measured on the surface
+      // itself. Rings packed tighter than the screen can show fade out instead of turning to moire.
+      float ring(float m, float step, float px){
+        float f = m / step, w = max(fwidth(f), 1e-5);
+        float d = abs(fract(f + 0.5) - 0.5) / w;               // distance to the nearest ring, in pixels
+        float line = 1.0 - smoothstep(px * 0.5, px * 0.5 + 1.0, d);
+        return line * (1.0 - smoothstep(0.12, 0.3, w));        // rings closer than ~4 px apart fade away
+      }
       void main(){
         if (vW.y < 0.004) discard; // the sea floor skirt must never show through the water
         vec3 n = normalize(vN), V = vW - cameraPosition; float dist = length(V); vec3 rd = V / dist;
@@ -211,6 +232,13 @@ export function createScene(canvas, terrain, noise = noiseData()) {
         vec3 amb = mix(uAmbBot, uAmbTop, hh) * mix(0.62, 1.0, sh);
         vec3 c = alb * (uSunCol * ndl * sh + amb);
         // faint warm rim from low sun on lit slopes
+        if (uContour > 0.0) {
+          float m = vW.y / ${VEX.toFixed(2)} * 1000.0;            // metres above the sea
+          float above = smoothstep(40.0, 70.0, m);                 // no ring along the coast itself
+          float major = ring(m, 500.0, 1.6) * above, minor = ring(m, 100.0, 1.0) * (1.0 - major) * above;
+          vec3 ink = mix(uAmbTop, vec3(1.0), 0.55) * (0.65 + 0.35 * ndl * sh);
+          c = mix(c, ink * 0.9, (major * 0.55 + minor * 0.24) * uContour);
+        }
         c = mix(c, hazeCol(rd), hazeAmt(dist, cameraPosition.y, vW.y));
         gl_FragColor = vec4(finalize(c), 1.0);
       }`,
@@ -459,7 +487,13 @@ export function createScene(canvas, terrain, noise = noiseData()) {
   let cloudPR = 0.72; // cloud buffer pixels per CSS pixel
   const sizeClouds = () => {
     const w = window.innerWidth, h = window.innerHeight, c = Math.min(cloudPR, renderer.getPixelRatio());
-    cloudRT.setSize(Math.max(1, Math.round(w * c)), Math.max(1, Math.round(h * c)));
+    const nw = Math.max(1, Math.round(w * c)), nh = Math.max(1, Math.round(h * c));
+    if (nw === cloudRT.width && nh === cloudRT.height) return;
+    cloudRT.setSize(nw, nh);
+    // a resized buffer starts out clear: WebKit can hand back an uncleared one, which shows as a black sky
+    const prev = renderer.getRenderTarget(), cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
+    renderer.setRenderTarget(cloudRT); renderer.setClearColor(0x000000, 0); renderer.clear(true, false, false);
+    renderer.setRenderTarget(prev); renderer.setClearColor(cc, ca);
   };
   function resize() {
     const w = window.innerWidth, h = window.innerHeight;
@@ -527,5 +561,5 @@ export function createScene(canvas, terrain, noise = noiseData()) {
   function setWinds(winds, scale = 1) {
     winds.forEach((w, k) => cloudMat.uniforms.uWind.value[k].set(w[0] * 3.6 * scale, -w[1] * 3.6 * scale));
   }
-  return { renderer, scene, camera, controls, cloudMat, overlay, render, setQuality, setSun, setVolumes, setRain, setWinds };
+  return { renderer, scene, camera, controls, cloudMat, landMat, surfaceY, overlay, render, setQuality, setSun, setVolumes, setRain, setWinds };
 }
