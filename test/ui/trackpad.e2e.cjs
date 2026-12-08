@@ -127,7 +127,8 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
    for(let i=0;i<10;i++) await wheel(mk[0],mk[1],0,-20);
    await settle(); s1=await state(...mk);
    check('scroll with the cursor on a marker zooms',s1.dist<s0.dist*0.85,`dist ${s0.dist.toFixed(1)}→${s1.dist.toFixed(1)}`);
-   await home(); await p.waitForTimeout(1200); mk=await findMarker(); s0=await state(...mk);
+   // whole pixels: WebKit reports mouse positions rounded to the pixel, and far out one pixel is ~0.1 km
+   await home(); await p.waitForTimeout(1200); mk=(await findMarker()).map(Math.round); s0=await state(...mk);
    await drag(mk[0],mk[1],mk[0]+200,mk[1]+60,15); await p.waitForTimeout(300); s1=await state(mk[0]+200,mk[1]+60);
    check('a drag that starts on a marker moves the map with the cursor',gd(s0,s1)<0.05&&Math.hypot(s1.tx-s0.tx,s1.tz-s0.tz)>2,`ground moved ${gd(s0,s1).toFixed(3)} km, centre ${Math.hypot(s1.tx-s0.tx,s1.tz-s0.tz).toFixed(1)} km`);
    check('…and does not open the marker',(await marked())===0&&!(await p.evaluate(()=>window.__mwm.rig.busy)),`picked=${await marked()}`);
