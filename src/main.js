@@ -271,7 +271,22 @@ function buildTimeline() {
   }
   if (Date.now() > a && Date.now() < b) lbl += `<span class="nowtick" style="left:${pct(Date.now())}"></span>`;
   $('trackLabels').innerHTML = lbl;
+  declutterLabels();
 }
+
+// a day name that would touch a sunset time or another day name is faded out, measured in pixels so
+// it holds on the narrowest phone; sunset times win, then days from left to right
+function declutterLabels() {
+  const box = $('trackLabels'), W = box.clientWidth, kept = [];
+  const spans = [...box.querySelectorAll('span:not(.nowtick)')];
+  for (const e of [...spans.filter((x) => x.classList.contains('sun')), ...spans.filter((x) => !x.classList.contains('sun'))]) {
+    const c = (parseFloat(e.style.left) / 100) * W, h = e.offsetWidth / 2 + 1.5;
+    const off = !e.classList.contains('sun') && (c - h < 0 || c + h > W || kept.some(([l, r]) => c - h < r && c + h > l));
+    e.classList.toggle('off', off);
+    if (!off) kept.push([c - h, c + h]);
+  }
+}
+new ResizeObserver(declutterLabels).observe($('trackLabels'));
 
 // ---------- touch: the page stays put
 // iOS ignores user-scalable=no, so page pinch-zoom is stopped here; one-finger drags that start

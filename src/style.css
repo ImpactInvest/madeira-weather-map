@@ -136,7 +136,8 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 #trackBg .seg-d { position: absolute; top: 0; bottom: 0; background: rgba(255, 255, 255, 0.4); }
 #trackBg .seg-g { position: absolute; top: 0; bottom: 0; background: linear-gradient(90deg, rgba(236, 143, 62, 0), var(--accent)); }
 #trackLabels { position: absolute; left: 0; right: 0; top: 24px; height: 14px; font: var(--t-caption2); letter-spacing: var(--ls-caption2); font-variant-numeric: tabular-nums; color: var(--dim); pointer-events: none; }
-#trackLabels span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+#trackLabels span { position: absolute; transform: translateX(-50%); white-space: nowrap; transition: opacity 0.3s ease; }
+#trackLabels span.off { opacity: 0; }
 #trackLabels span.sun { color: var(--accent); }
 #trackLabels span.nowtick { top: -17px; width: 1px; height: 10px; background: rgba(255, 255, 255, 0.7); transform: none; }
 #time { position: absolute; left: -9px; right: -9px; top: 0; width: calc(100% + 18px); height: 26px; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; cursor: pointer; }
