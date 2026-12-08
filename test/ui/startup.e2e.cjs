@@ -2,13 +2,13 @@
 // (KHR_parallel_shader_compile stuck at "not ready", as some Safari versions do) and a texture worker
 // that never answers: the map must still start.
 //   node test/ui/startup.e2e.cjs
-const { chromium } = require('playwright');
+const engine = require('playwright')[process.env.BROWSER || 'chromium']; // BROWSER=webkit runs it in Safari's engine
 const http=require('http'),fs=require('fs'),path=require('path');
 const root=process.argv[2]||path.join(__dirname,'..','..');
 const types={js:'text/javascript',css:'text/css',html:'text/html',json:'application/json',png:'image/png',svg:'image/svg+xml'};
 const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]);if(u==='/')u='/index.html';const f=path.join(root,u);
  try{const b=fs.readFileSync(f);r.writeHead(200,{'content-type':types[f.split('.').pop()]||'application/octet-stream'});r.end(b)}catch{r.writeHead(404);r.end('{}')}}).listen(8789,async()=>{
- const b=await chromium.launch();const res=[];
+ const b=await engine.launch();const res=[];
  for (const [name,init] of [
    ['shaders never report ready',()=>{const P=WebGL2RenderingContext.prototype,ge=P.getExtension,gp=P.getProgramParameter;
      P.getExtension=function(n){return n==='KHR_parallel_shader_compile'?{COMPLETION_STATUS_KHR:37297,maxShaderCompilerThreadsKHR(){}}:ge.call(this,n);};
