@@ -37,12 +37,10 @@ is the `ui-testing` skill (`.claude/skills/ui-testing/SKILL.md`): `npm run test:
    a time and slow frames), the compass, marker smoothness and hiding behind mountains, and a layout
    sweep at 13 screen sizes, and that no frame drops after load (Chrome, Safari-like and a 4x slower
    CPU). Also run `npm test`. `test/ui/devices.e2e.cjs` walks through the app on a phone and a laptop
-   and saves a screenshot of each state to `test/ui/shots/`. `BROWSER=webkit` runs the checks in
-   Safari's engine (`npm run test:ui:safari`); the sandbox cannot download WebKit, so the `ui` job in
-   `.github/workflows/test.yml` runs every check in Chromium and WebKit on each push, with the
-   screenshots as a downloadable artifact. Read its result before opening a pull request.
-   In the sandbox itself, `npm run test:safari` runs the route and ring checks and a layout audit in
-   WebKitGTK (Safari's engine, installed with apt), so a branch is tested in WebKit before it is pushed.
+   and saves a screenshot of each state to `test/ui/shots/`. For Safari, run `npm run test:safari`
+   in this session: it runs the checks and a layout audit on a phone and a laptop in WebKitGTK
+   (Safari's engine, installed with apt, under a virtual screen). Test in these in-session emulators,
+   not GitHub Actions (the owner's rule); the CI `ui` job is only an extra.
 2. Then use the app as a person would, in a headless browser, on a phone (390×760, touch) and a
    desktop (1280×800), and look at a screenshot of every state:
    - pan, twist, tilt, zoom in fully and out fully, tap the compass;

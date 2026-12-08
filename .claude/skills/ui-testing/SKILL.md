@@ -19,32 +19,31 @@ first-time install.
 | Chrome, hiking routes and rings only | `node test/ui/trails.e2e.cjs` | anywhere | about 5 min |
 | Safari engine, phone | `npm run test:safari -- --only phone` | sandbox or Linux (WebKitGTK) | about 3 min |
 | Safari engine, laptop | `npm run test:safari -- --only laptop` | sandbox or Linux (WebKitGTK) | about 3 min |
-| Safari engine, every UI check | `npm run test:ui:safari` | CI, or a Mac/PC that can download Playwright's WebKit | about 15 min |
+| Safari engine, phone and laptop | `npm run test:safari` | in this session (WebKitGTK emulator) | about 6 min |
 | Everything that runs in the sandbox | `npm run test:all` | sandbox | about 25 min |
-| Chrome and Safari engine, phone and laptop, every check | push the branch: the `ui` job in `.github/workflows/test.yml` | GitHub Actions | about 20 min |
 
 Add `--shots /tmp/safari` to the `test:safari` command to save a screenshot of every state it visits;
-`test/ui/devices.e2e.cjs` saves its screenshots to `test/ui/shots/`, and the CI job uploads them as
-the `screenshots-chromium` and `screenshots-webkit` artifacts.
+`test/ui/devices.e2e.cjs` saves its screenshots to `test/ui/shots/`. Look at them yourself.
 Each line of output starts with PASS or FAIL; a run passes only with no FAIL and exit code 0.
 Commands over two minutes: run them in the background and read the log, and never start a second
 copy while one runs (they share fixed ports; a second copy fails with EADDRINUSE).
 
 ### The order before a pull request
 
-1. In the sandbox: `npm test`, the Chrome checks for what changed, and `npm run test:safari`.
-2. Push the branch and read the `ui` job's result (`gh api repos/ImpactInvest/madeira-weather-map/actions/runs?branch=<branch>`
-   then the run's jobs); download its screenshots if the change is visual. A new check file must be
-   added as a step to that job, for both browsers.
-3. Only when both are green, open the pull request.
+Everything runs in this session, in emulators. Do not use GitHub Actions as the test step (the
+owner's rule, 8 Dec 2026): it is slow, and its results and screenshots can't be read from here.
+
+1. `npm test` and the Chrome checks for what changed (`npm run test:ui`, phone and laptop).
+2. `npm run test:safari`: the Safari engine (WebKitGTK), phone and laptop, with `--shots` if the
+   change is visual. A new feature adds its checks to `test/ui/lib/` so this runner covers it.
+3. Look at the screenshots, then open the pull request with a Testing section: what ran, the
+   results, and what could not be tested on a real device.
 
 ### What each engine is
 
 * **Chrome**: Playwright's Chromium. The phone is 390×760 with real multi-touch input sent through
   the DevTools protocol (`Input.dispatchTouchEvent`), the laptop 1280×800 with a real mouse.
-* **Safari engine in CI**: Playwright's WebKit build (`BROWSER=webkit`), with Playwright's touchscreen
-  on the phone. Its download is blocked in the cloud sandbox, so it runs in GitHub Actions.
-* **Safari engine in the sandbox**: WebKitGTK 2.5x, the same WebKit engine as Safari (layout, CSS,
+* **Safari engine (the one to use)**: WebKitGTK 2.5x, the same WebKit engine as Safari (layout, CSS,
   JavaScript, WebGL 2), driven by its own WebDriver (`WebKitWebDriver`) through Selenium under a
   virtual screen (`xvfb-run`). `scripts/safari_test.sh` installs it the first time with apt and pip.
   The phone profile has an iPhone user agent and synthetic `pointerType: 'touch'` pointer events;
@@ -87,7 +86,11 @@ a route hidden behind a ridge, toggling a layer during a camera flight.
 
 ## 4. Before opening the pull request
 
-1. `npm run test:all` passes in the sandbox, and the `ui` job is green for the pushed branch.
+1. `npm run test:all` passes in this session (Chrome and the Safari engine, phone and laptop).
 2. Screenshots of the new feature in both engines, phone and laptop, looked at.
 3. The pull request lists what was run, the results, and what could not be tested (real iOS).
 4. Do not merge or deploy: the owner merges and deploys once all tested pull requests are ready.
+
+Optional extra, not part of the recipe: the `ui` job in `.github/workflows/test.yml` also runs on
+each push, and `npm run test:ui:safari` runs Playwright's WebKit where it can be downloaded (not in
+the cloud sandbox). Neither replaces `npm run test:safari`.
