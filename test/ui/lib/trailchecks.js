@@ -11,6 +11,9 @@ window.__trailChecks = async function ({ tap, touch = false } = {}) {
   const frame = () => new Promise((r) => requestAnimationFrame((ts) => setTimeout(() => r(ts), 0))); // resolves after the app's own frame
   const { camera, controls, renderer, surfaceY } = S.view;
   const W = () => innerWidth, H = () => innerHeight;
+  // start from a clean map: an earlier check file may have left a popover or the pipeline view open
+  for (let i = 0; i < 3; i++) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await wait(600);
   const setOn = (id, on) => { if ($(id).checked !== on) $(id).click(); };
   const view = (tx, ty, tz, px, py, pz) => { S.rig.cancel(); controls.target.set(tx, ty, tz); camera.position.set(px, py, pz); controls.update(); camera.updateMatrixWorld(); };
   const project = (x, y, z) => { const v = camera.position.clone().set(x, y, z).project(camera); return { x: ((v.x + 1) / 2) * W(), y: ((1 - v.y) / 2) * H(), z: v.z }; };
