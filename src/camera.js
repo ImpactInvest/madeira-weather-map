@@ -295,8 +295,10 @@ export function createCameraRig(THREE, view, terrain) {
     }
     // a quick, still, single tap on bare map (not the first half of a double tap)
     if (!touches.size && was?.kind === 'pan' && !was.mouse && !was.moved && was.onMap && ev.timeStamp - was.t0 < 350 && lastTap) {
-      tapTimer = setTimeout(() => api.onTap?.(), 310);
+      { const at = { clientX: ev.clientX, clientY: ev.clientY }; tapTimer = setTimeout(() => api.onTap?.(at), 310); }
     }
+    // a still mouse click on the map (a drag is not a click)
+    if (!touches.size && was?.kind === 'pan' && was.mouse && !was.moved && was.onMap) api.onClick?.({ clientX: ev.clientX, clientY: ev.clientY });
     if (touches.size) {
       // Two fingers rarely lift at the same instant. Keep a pinch or twist's motion for a moment: if the
       // other finger follows without dragging, the map carries on gently, as in Maps.
@@ -421,6 +423,6 @@ export function createCameraRig(THREE, view, terrain) {
     if (ev) pickAnchor(ev); else anchor.copy(controls.target);
     zoomVel = clamp(zoomVel + impulse, -9, 9);
   }
-  const api = { update, flyTo, lookAt, intro, zoom, cancel, heading, faceNorth, onTap: null, onGrab: null, get busy() { return !!fly; } };
+  const api = { update, flyTo, lookAt, intro, zoom, cancel, heading, faceNorth, onTap: null, onClick: null, onGrab: null, get busy() { return !!fly; } };
   return api;
 }

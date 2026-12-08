@@ -23,6 +23,13 @@ The front end has to feel like an Apple app: smooth, calm, and never janky. "It 
 - **Layout.** No text overlaps or runs off the screen at any size: portrait phone, landscape
   phone, small window, desktop.
 
+### Test every branch before its pull request (the owner's rule)
+
+No pull request is opened until its branch has been tested and shown to do what it is meant to,
+in Chrome **and** the Safari engine, on a phone and a laptop. Deploy only once all the tested pull
+requests are ready, and only when the owner asks. The full recipe, one command per browser and device,
+is the `ui-testing` skill (`.claude/skills/ui-testing/SKILL.md`): `npm run test:all` runs everything.
+
 ### Test like a user before calling front-end work done
 
 1. Run the automated UI checks: `npm run test:ui`. These run in a phone-sized Chromium with real
@@ -30,10 +37,11 @@ The front end has to feel like an Apple app: smooth, calm, and never janky. "It 
    a time and slow frames), the compass, marker smoothness and hiding behind mountains, and a layout
    sweep at 13 screen sizes, and that no frame drops after load (Chrome, Safari-like and a 4x slower
    CPU). Also run `npm test`. `test/ui/devices.e2e.cjs` walks through the app on a phone and a laptop
-   and saves a screenshot of each state to `test/ui/shots/`. `BROWSER=webkit` runs the checks in
-   Safari's engine (`npm run test:ui:safari`); the sandbox cannot download WebKit, so the `ui` job in
-   `.github/workflows/test.yml` runs every check in Chromium and WebKit on each push, with the
-   screenshots as a downloadable artifact. Read its result before opening a pull request.
+   and saves a screenshot of each state to `test/ui/shots/`. `npm run test:safari` runs the walkthrough
+   (`test/ui/lib/*checks.js`) and a layout audit in WebKit, Safari's engine, in the sandbox:
+   WebKitGTK through its WebDriver under a virtual screen, phone and laptop profiles, with
+   `-- --shots DIR` for screenshots (`scripts/safari_test.sh` installs it the first time). Run it
+   here, not on GitHub Actions (the owner's choice), before opening a pull request.
 2. Then use the app as a person would, in a headless browser, on a phone (390×760, touch) and a
    desktop (1280×800), and look at a screenshot of every state:
    - pan, twist, tilt, zoom in fully and out fully, tap the compass;
