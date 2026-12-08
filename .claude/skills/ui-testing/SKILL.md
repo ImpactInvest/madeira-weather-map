@@ -54,9 +54,10 @@ owner's rule, 8 Dec 2026): it is slow, and its results and screenshots can't be 
 
 ## 2. How the checks are built (so new features get the same)
 
-* In-page checks live in `test/ui/lib/*.js` as one async function on `window` that returns
-  `[[name, ok, detail], ...]`. Both runners inject the same file, so a check written once runs in
-  Chrome and Safari. Follow `test/ui/lib/trailchecks.js`.
+* In-page checks live in `test/ui/lib/<name>checks.js` as one async function `window.__<name>Checks`
+  that returns `[[name, ok, detail], ...]`. The Safari runner (`test/ui/webkit/run.py`) loads every
+  `*checks.js` file and runs each such function, so a new file is picked up with no runner change;
+  the Chrome runner for the feature injects the same file. Follow `test/ui/lib/trailchecks.js`.
 * The runner supplies `tap(x, y)`; the checks never fake input themselves.
 * Software WebGL in the sandbox draws a frame in hundreds of milliseconds. For anything about timing
   or input (fades, taps, camera flights) swap in cheap frames:
@@ -91,6 +92,3 @@ a route hidden behind a ridge, toggling a layer during a camera flight.
 3. The pull request lists what was run, the results, and what could not be tested (real iOS).
 4. Do not merge or deploy: the owner merges and deploys once all tested pull requests are ready.
 
-Optional extra, not part of the recipe: the `ui` job in `.github/workflows/test.yml` also runs on
-each push, and `npm run test:ui:safari` runs Playwright's WebKit where it can be downloaded (not in
-the cloud sandbox). Neither replaces `npm run test:safari`.

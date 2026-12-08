@@ -37,10 +37,11 @@ is the `ui-testing` skill (`.claude/skills/ui-testing/SKILL.md`): `npm run test:
    a time and slow frames), the compass, marker smoothness and hiding behind mountains, and a layout
    sweep at 13 screen sizes, and that no frame drops after load (Chrome, Safari-like and a 4x slower
    CPU). Also run `npm test`. `test/ui/devices.e2e.cjs` walks through the app on a phone and a laptop
-   and saves a screenshot of each state to `test/ui/shots/`. For Safari, run `npm run test:safari`
-   in this session: it runs the checks and a layout audit on a phone and a laptop in WebKitGTK
-   (Safari's engine, installed with apt, under a virtual screen). Test in these in-session emulators,
-   not GitHub Actions (the owner's rule); the CI `ui` job is only an extra.
+   and saves a screenshot of each state to `test/ui/shots/`. `npm run test:safari` runs the walkthrough
+   (`test/ui/lib/*checks.js`) and a layout audit in WebKit, Safari's engine, in the sandbox:
+   WebKitGTK through its WebDriver under a virtual screen, phone and laptop profiles, with
+   `-- --shots DIR` for screenshots (`scripts/safari_test.sh` installs it the first time). Run it
+   here, not on GitHub Actions (the owner's choice), before opening a pull request.
 2. Then use the app as a person would, in a headless browser, on a phone (390×760, touch) and a
    desktop (1280×800), and look at a screenshot of every state:
    - pan, twist, tilt, zoom in fully and out fully, tap the compass;
