@@ -10,7 +10,7 @@
     "pipeline": "node scripts/run_pipeline.mjs",
     "test": "node --test test/*.test.mjs",
     "test:ui": "node test/ui/gestures.e2e.cjs && node test/ui/trackpad.e2e.cjs && node test/ui/timeline.e2e.cjs && node test/ui/markers.e2e.cjs && node test/ui/layout.e2e.cjs && node test/ui/smooth.e2e.cjs && node test/ui/startup.e2e.cjs && node test/ui/devices.e2e.cjs",
-    "test:ui:safari": "BROWSER=webkit node test/ui/devices.e2e.cjs && BROWSER=webkit node test/ui/startup.e2e.cjs && BROWSER=webkit node test/ui/layout.e2e.cjs && BROWSER=webkit node test/ui/timeline.e2e.cjs && BROWSER=webkit node test/ui/markers.e2e.cjs && BROWSER=webkit node test/ui/trackpad.e2e.cjs"
+    "test:safari": "bash scripts/safari_test.sh"
   },
   "engines": {
     "node": ">=20"
