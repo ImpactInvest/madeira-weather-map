@@ -38,6 +38,21 @@ window.__trailChecks = async function ({ tap, touch = false } = {}) {
   const until = async (cond, ms = 6000) => { const t0 = performance.now(); while (!cond() && performance.now() - t0 < ms) await wait(50); return cond(); };
   const diff = (a, b) => { let m = 0; for (let i = 0; i < a.length; i++) if (i % 4 !== 3) m = Math.max(m, Math.abs(a[i] - b[i])); return m; };
   const settle = async (ms = 900) => { await wait(ms); await frame(); };
+  // the map itself keeps drawing: the middle of the screen is never left black
+  const alive = (when) => {
+    const b = (S.view.render(), new Uint8Array(4 * 400));
+    gl.readPixels(Math.round(gl.drawingBufferWidth / 2) - 10, Math.round(gl.drawingBufferHeight / 2) - 10, 20, 20, gl.RGBA, gl.UNSIGNED_BYTE, b);
+    let s = 0; for (let i = 0; i < b.length; i += 4) s += b[i] + b[i + 1] + b[i + 2];
+    let probe = '';
+    if (s / 1200 <= 12) { // which layer turns it black?
+      const layer = S.view.scene.children.find((m) => m.renderOrder === 10);
+      layer.visible = false; S.view.render(); const c = new Uint8Array(4 * 400);
+      gl.readPixels(Math.round(gl.drawingBufferWidth / 2) - 10, Math.round(gl.drawingBufferHeight / 2) - 10, 20, 20, gl.RGBA, gl.UNSIGNED_BYTE, c);
+      let s2 = 0; for (let i = 0; i < c.length; i += 4) s2 += c[i] + c[i + 1] + c[i + 2];
+      layer.visible = true; probe = `; without the cloud layer ${(s2 / 1200).toFixed(0)}; governor level ${S.quality}`;
+    }
+    check(`the map still draws ${when}`, s / 1200 > 12, `mean brightness ${(s / 1200).toFixed(0)}${probe}`);
+  };
 
   // a calm, still scene: no clouds, rain or wind streaks in front of what we measure
   for (const id of ['lClouds', 'lRain', 'lWind', 'lHigh']) setOn(id, false);
@@ -96,6 +111,7 @@ window.__trailChecks = async function ({ tap, touch = false } = {}) {
   check('a route in open view shows on screen', seen.length > 5 && seen.filter((d) => d > 40).length / seen.length > 0.8, `${seen.filter((d) => d > 40).length} of ${seen.length} points drawn`);
   check('a route behind a ridge stays hidden', hid.length === 0 || hid.filter((d) => d > 40).length / hid.length < 0.15, `${hid.filter((d) => d > 40).length} of ${hid.length} hidden points leaked`);
 
+  alive('after the pixel checks');
   // 4. a tap on a route opens it; a tap on bare map closes it; the next tap hides the panels
   if (tap) {
     const p = open.find((q) => !document.elementsFromPoint(q.s.x, q.s.y).some((e) => e.closest('.lab')));
@@ -123,6 +139,7 @@ window.__trailChecks = async function ({ tap, touch = false } = {}) {
     } else check('found an open route point to tap', false);
   }
 
+  alive('after the taps');
   // 5. a route label opens the route and frames it
   const lab = S.labels.find((L) => L.kind === 'trail' && L.ref.code === 'PR 6');
   cheap(true); lab.el.click(); await until(() => !S.rig.busy, 8000); cheap(false); await settle(200);
@@ -137,6 +154,7 @@ window.__trailChecks = async function ({ tap, touch = false } = {}) {
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await settle(500);
   check('Escape closes the route card', S.selTrail === null && $('trailCard').hidden);
 
+  alive('after choosing routes');
   // 6. altitude rings fade in, appear on the ground and carry their heights
   view(-14, 2, -1, -14, 14, 12); await settle(300);
   const lm = S.view.landMat.uniforms.uContour;
@@ -146,20 +164,14 @@ window.__trailChecks = async function ({ tap, touch = false } = {}) {
   cheap(false);
   const alts = S.labels.filter((L) => L.kind === 'alt');
   check('ring heights are written exactly on their rings', alts.length > 6 && alts.every((L) => Math.abs(surfaceY(L.pos.x, L.pos.z) - L.pos.y) < 0.002 && Math.abs(L.pos.y * 500 - L.ref.m) < 1e-6), `${alts.length} labels`);
-  // rings drawn: pixels on the 1000 m ring change when rings are switched on
-  const ringPts = alts.map((L) => ({ L, s: project(L.pos.x, L.pos.y, L.pos.z) })).filter((q) => q.s.z < 1 && q.s.x > 30 && q.s.x < W() - 30 && q.s.y > 100 && q.s.y < H() - 200 && !hidden(q.L.pos.x, q.L.pos.y, q.L.pos.z));
-  let ringSeen = 0;
-  const block = (sx, sy, w, h) => { // a w x h block of pixels around a point, straight after a frame
-    S.view.render();
-    const pr = renderer.getPixelRatio(), b = new Uint8Array(4 * w * h);
-    gl.readPixels(Math.round(sx * pr - w / 2), Math.round((H() - sy) * pr - h / 2), w, h, gl.RGBA, gl.UNSIGNED_BYTE, b);
-    return b;
-  };
-  for (const q of ringPts) { // the label sits on its ring: the ring must show in the pixels around it
-    lm.value = 0; const a = block(q.s.x, q.s.y, 64, 20); lm.value = 1; const b = block(q.s.x, q.s.y, 64, 20);
-    if (diff(a, b) > 25) ringSeen++;
-  }
-  check('rings show on the ground', ringPts.length === 0 || ringSeen > 0, `${ringSeen} of ${ringPts.length}`);
+  // rings drawn: across the whole view, switching them on changes a good share of the land's pixels
+  // (far rings fade out on purpose where they would crowd, so single points are not a fair test)
+  const whole = () => { S.view.render(); const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, b = new Uint8Array(4 * w * h); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b); return b; };
+  lm.value = 0; const off = whole(); lm.value = 1; const on = whole();
+  let changed = 0; for (let i = 0; i < on.length; i += 4) if (Math.abs(on[i] - off[i]) + Math.abs(on[i + 1] - off[i + 1]) + Math.abs(on[i + 2] - off[i + 2]) > 40) changed++;
+  const share = changed / (on.length / 4);
+  let lit = 0; for (let i = 0; i < on.length; i += 4) lit += on[i] + on[i + 1] + on[i + 2];
+  check('rings show on the ground', share > 0.01, `${(share * 100).toFixed(1)}% of the view changed; mean ${(lit / on.length * 4 / 3).toFixed(0)}; buffer ${gl.drawingBufferWidth}x${gl.drawingBufferHeight}; cam ${camera.position.toArray().map((v) => v.toFixed(1))}; calm ${document.body.className}`);
   await until(() => S.labels.some((L) => L.kind === 'alt' && L.a > 0.5), 3000);
   const visAlt = alts.filter((L) => L.a > 0.5).length;
   check('ring heights are shown', visAlt > 0, `${visAlt} visible`);

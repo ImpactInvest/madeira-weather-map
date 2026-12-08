@@ -487,7 +487,13 @@ export function createScene(canvas, terrain, noise = noiseData()) {
   let cloudPR = 0.72; // cloud buffer pixels per CSS pixel
   const sizeClouds = () => {
     const w = window.innerWidth, h = window.innerHeight, c = Math.min(cloudPR, renderer.getPixelRatio());
-    cloudRT.setSize(Math.max(1, Math.round(w * c)), Math.max(1, Math.round(h * c)));
+    const nw = Math.max(1, Math.round(w * c)), nh = Math.max(1, Math.round(h * c));
+    if (nw === cloudRT.width && nh === cloudRT.height) return;
+    cloudRT.setSize(nw, nh);
+    // a resized buffer starts out clear: WebKit can hand back an uncleared one, which shows as a black sky
+    const prev = renderer.getRenderTarget(), cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
+    renderer.setRenderTarget(cloudRT); renderer.setClearColor(0x000000, 0); renderer.clear(true, false, false);
+    renderer.setRenderTarget(prev); renderer.setClearColor(cc, ca);
   };
   function resize() {
     const w = window.innerWidth, h = window.innerHeight;
