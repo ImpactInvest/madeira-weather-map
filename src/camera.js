@@ -110,7 +110,9 @@ export function createCameraRig(THREE, view, terrain) {
   let gesture = null, panVel = new THREE.Vector3(), spinVel = 0, lastTap = 0, tapTimer = 0;
   // Gestures are timed from the input events' own time stamps (when the finger moved), never from when a
   // busy frame got round to handling them, so momentum and glides stay true on a slow phone.
+  // A mouse keeps the clock: WebKit stamps mouse moves when it delivers them, not when they happened.
   let inputT = 0;
+  const stamp = (ev, mouse) => (mouse ? performance.now() : ev.timeStamp);
   let carry = null; // a pinch or twist still in motion when the first of its two fingers lifted
   // Ground point under a screen position. Points far beyond the orbit centre are refused: near the
   // horizon a few pixels cover tens of km, and grabbing there would fling the map away.
@@ -182,7 +184,7 @@ export function createCameraRig(THREE, view, terrain) {
     api.onGrab?.();
     // a mouse is captured only once it drags (see below), so a plain click still reaches a marker
     if (!mouse) try { el.setPointerCapture(ev.pointerId); } catch { /* synthetic events */ }
-    inputT = ev.timeStamp; carry = null;
+    inputT = stamp(ev, mouse); carry = null;
     touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, onMap: ev.target === el, ts: ev.timeStamp, mouse });
     clearTimeout(tapTimer);
     if (touches.size > 1) lastTap = 0; // two fingers down is never a tap
@@ -198,7 +200,7 @@ export function createCameraRig(THREE, view, terrain) {
     const t = touches.get(ev.pointerId);
     t.x = ev.clientX; t.y = ev.clientY;
     if (!gesture) return;
-    const now = inputT = ev.timeStamp;
+    const now = inputT = stamp(ev, t.mouse);
     if (gesture.kind === 'pan') {
       const px = Math.hypot(t.x - gesture.x, t.y - gesture.y);
       // a drag, not a tap (a mouse is steady, so it starts at once and the map never jumps)
@@ -283,7 +285,7 @@ export function createCameraRig(THREE, view, terrain) {
     if (!touches.has(ev.pointerId)) return;
     if (touches.get(ev.pointerId).mouse) el.classList.remove('dragging');
     ev.stopImmediatePropagation();
-    inputT = ev.timeStamp;
+    inputT = stamp(ev, touches.get(ev.pointerId).mouse);
     touches.delete(ev.pointerId);
     const was = gesture;
     if (was?.mouse && was.moved && !was.onMap) { // a drag that began on a marker must not also open it
@@ -304,7 +306,7 @@ export function createCameraRig(THREE, view, terrain) {
       return;
     }
     // momentum: only if the finger was still moving when it lifted
-    if (was?.kind === 'pan' && ev.timeStamp - was.t > 70) panVel.set(0, 0, 0);
+    if (was?.kind === 'pan' && inputT - was.t > 70) panVel.set(0, 0, 0);
     if (was?.kind !== 'pan') panVel.set(0, 0, 0);
     if (was?.kind !== 'two' || was.mode !== 'pinch' || ev.timeStamp - (was.t || 0) > 70) spinVel = 0;
     if (carry && was?.kind === 'pan' && !was.moved && ev.timeStamp - carry.t < 250) {
