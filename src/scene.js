@@ -502,11 +502,6 @@ export function createScene(canvas, terrain, noise = noiseData()) {
     if (Math.abs(renderer.getPixelRatio() - basePR * pr) > 1e-3) { renderer.setPixelRatio(basePR * pr); resize(); } else sizeClouds();
   }
   const clear = new THREE.Color();
-  // compile every shader without blocking, where the browser can (KHR_parallel_shader_compile)
-  async function compile() {
-    await renderer.compileAsync(cloudScene, camera);
-    await renderer.compileAsync(scene, camera);
-  }
   function render() {
     renderer.getClearColor(clear); const alpha = renderer.getClearAlpha();
     renderer.setRenderTarget(cloudRT); renderer.setClearColor(0x000000, 0);
@@ -560,5 +555,5 @@ export function createScene(canvas, terrain, noise = noiseData()) {
   function setWinds(winds, scale = 1) {
     winds.forEach((w, k) => cloudMat.uniforms.uWind.value[k].set(w[0] * 3.6 * scale, -w[1] * 3.6 * scale));
   }
-  return { renderer, scene, camera, controls, cloudMat, landMat, surfaceY, overlay, render, compile, setQuality, setSun, setVolumes, setRain, setWinds };
+  return { renderer, scene, camera, controls, cloudMat, landMat, surfaceY, overlay, render, setQuality, setSun, setVolumes, setRain, setWinds };
 }

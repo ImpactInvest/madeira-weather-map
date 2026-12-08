@@ -40,6 +40,7 @@ const noiseReady = new Promise((res) => {
     w.onmessage = (e) => { res(e.data); w.terminate(); };
     w.onerror = () => res(undefined);
   } catch { res(undefined); }
+  setTimeout(() => res(undefined), 4000); // never wait on it for long: the textures can be made here too
 });
 
 // ---------- pipeline UI
@@ -273,7 +274,22 @@ function buildTimeline() {
   }
   if (Date.now() > a && Date.now() < b) lbl += `<span class="nowtick" style="left:${pct(Date.now())}"></span>`;
   $('trackLabels').innerHTML = lbl;
+  declutterLabels();
 }
+
+// a day name that would touch a sunset time or another day name is faded out, measured in pixels so
+// it holds on the narrowest phone; sunset times win, then days from left to right
+function declutterLabels() {
+  const box = $('trackLabels'), W = box.clientWidth, kept = [];
+  const spans = [...box.querySelectorAll('span:not(.nowtick)')];
+  for (const e of [...spans.filter((x) => x.classList.contains('sun')), ...spans.filter((x) => !x.classList.contains('sun'))]) {
+    const c = (parseFloat(e.style.left) / 100) * W, h = e.offsetWidth / 2 + 1.5;
+    const off = !e.classList.contains('sun') && (c - h < 0 || c + h > W || kept.some(([l, r]) => c - h < r && c + h > l));
+    e.classList.toggle('off', off);
+    if (!off) kept.push([c - h, c + h]);
+  }
+}
+new ResizeObserver(declutterLabels).observe($('trackLabels'));
 
 // ---------- touch: the page stays put
 // iOS ignores user-scalable=no, so page pinch-zoom is stopped here; one-finger drags that start
@@ -691,7 +707,6 @@ async function init() {
     pipe.report('src_terrain', 'ok', `${S.terrain.W}×${S.terrain.H}, max ${Math.round(S.terrain.max * 1000)} m`, pipe.get('src_terrain').ms);
     S.tgrid = terrainGrid(S.terrain.heightAt);
     S.view = await pipe.run('render', async () => createScene($('gl'), S.terrain, await noiseReady));
-    await S.view.compile().catch(() => {});
   } catch (e) {
     $('banner').hidden = false; $('banner').textContent = `Cannot start the 3D map: ${e.message}`;
     $('status').textContent = '';
