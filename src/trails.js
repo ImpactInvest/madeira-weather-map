@@ -91,9 +91,10 @@ export function createTrails(THREE, data, surfaceY, heightAt) {
         varying float vOff, vW, vSel, vDim;
         vec4 clip(vec3 p){
           vec4 v = viewMatrix * vec4(p, 1.0);
-          // pull the line a hair towards the eye so the ground never covers it; the screen position does not change
+          // pull the line a hair towards the eye (a few metres, far more than the depth buffer's step) so the
+          // ground it lies on never covers it, yet a ridge in front still does; the screen position does not change
           float d = length(v.xyz);
-          v.xyz *= 1.0 - min((0.012 + (aId == uSel ? 0.01 : 0.0)) / max(d, 0.05) + 0.0025, 0.5);
+          v.xyz *= 1.0 - min((0.006 + (aId == uSel ? 0.004 : 0.0)) / max(d, 0.05) + 0.0004, 0.5);
           return projectionMatrix * v;
         }
         void main(){

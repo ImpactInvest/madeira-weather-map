@@ -22,7 +22,7 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
      else await p.mouse.click(x,y);
    });
    p.setDefaultTimeout(240000);
-   const res=await p.evaluate(()=>window.__trailChecks({tap:(x,y)=>window.__tap(x,y)}));
+   const res=await p.evaluate(()=>window.__trailChecks({tap:(x,y)=>window.__tap(x,y),touch:matchMedia('(pointer: coarse)').matches}));
    for(const [n,ok,d] of res){console.log(`${ok?'PASS':'FAIL'} [${dev.name}] ${n}${d?'  ('+d+')':''}`);if(!ok)failed++;}
    if(errs.length){console.log(`FAIL [${dev.name}] page errors: ${errs.join(' | ')}`);failed++;}
    await ctx.close();

@@ -287,6 +287,8 @@ export function createCameraRig(THREE, view, terrain) {
     if (!touches.size && was?.kind === 'pan' && !was.mouse && !was.moved && was.onMap && ev.timeStamp - was.t0 < 350 && lastTap) {
       { const at = { clientX: ev.clientX, clientY: ev.clientY }; tapTimer = setTimeout(() => api.onTap?.(at), 310); }
     }
+    // a still mouse click on the map (a drag is not a click)
+    if (!touches.size && was?.kind === 'pan' && was.mouse && !was.moved && was.onMap) api.onClick?.({ clientX: ev.clientX, clientY: ev.clientY });
     if (touches.size) { startGesture(); if (was?.kind === 'two') spinVel = 0; return; }
     // momentum: only if the finger was still moving when it lifted
     if (was?.kind === 'pan' && performance.now() - was.t > 70) panVel.set(0, 0, 0);
@@ -398,6 +400,6 @@ export function createCameraRig(THREE, view, terrain) {
     if (ev) pickAnchor(ev); else anchor.copy(controls.target);
     zoomVel = clamp(zoomVel + impulse, -9, 9);
   }
-  const api = { update, flyTo, lookAt, intro, zoom, cancel, heading, faceNorth, onTap: null, onGrab: null, get busy() { return !!fly; } };
+  const api = { update, flyTo, lookAt, intro, zoom, cancel, heading, faceNorth, onTap: null, onClick: null, onGrab: null, get busy() { return !!fly; } };
   return api;
 }

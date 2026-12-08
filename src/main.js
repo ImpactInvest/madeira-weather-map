@@ -746,13 +746,7 @@ async function init() {
   $('lSeen').onchange = (e) => { if (seenPts) seenPts.visible = e.target.checked; };
   $('lTrails').onchange = (e) => { S.trails?.setVisible(e.target.checked); if (!e.target.checked) selectTrail(null); };
   $('lAlt').onchange = (e) => { contourTarget = e.target.checked ? 1 : 0; };
-  // a mouse click on a route opens it (touch taps come through the camera rig)
-  let downAt = null;
-  $('gl').addEventListener('pointerdown', (e) => { downAt = e.pointerType === 'mouse' && e.button === 0 ? [e.clientX, e.clientY] : null; });
-  $('gl').addEventListener('click', (e) => {
-    if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 4) return;
-    tapTrail(e);
-  });
+  S.rig.onClick = (at) => { if (performance.now() - popClosedAt > 700) tapTrail(at); }; // a mouse click on a route opens it
   // the pointer turns into a hand over a route
   let hoverT = 0;
   $('gl').addEventListener('pointermove', (e) => {

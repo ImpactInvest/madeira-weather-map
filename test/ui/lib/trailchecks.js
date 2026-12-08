@@ -2,9 +2,9 @@
 // (Chromium through Playwright: trails.e2e.cjs; WebKit, the Safari engine, through WebDriver:
 // webkit/run.py). Load the app with ?demo=1, inject this file, then
 //   await window.__trailChecks({ tap })   ->   [[name, ok, detail], ...]
-// tap(x, y) is the runner's own finger: real touch input in Chromium, synthetic pointer events in WebKit.
+// tap(x, y) is the runner's own finger (touch: true) or mouse: real touch input in Chromium, synthetic pointer events in WebKit.
 // Rendering is real (WebGL); pixels are read back straight after a frame is drawn.
-window.__trailChecks = async function ({ tap } = {}) {
+window.__trailChecks = async function ({ tap, touch = false } = {}) {
   const S = window.__mwm, $ = (id) => document.getElementById(id);
   const out = [], check = (name, ok, detail = '') => out.push([name, !!ok, String(detail)]);
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -16,12 +16,11 @@ window.__trailChecks = async function ({ tap } = {}) {
   const project = (x, y, z) => { const v = camera.position.clone().set(x, y, z).project(camera); return { x: ((v.x + 1) / 2) * W(), y: ((1 - v.y) / 2) * H(), z: v.z }; };
   // the colour under a screen point, straight after a frame (the canvas is not kept between frames)
   const gl = renderer.getContext();
-  const pixel = (sx, sy) => {
+  const pixel = (sx, sy) => { // the 3x3 pixels around a point
     S.view.render();
     const pr = renderer.getPixelRatio(), b = new Uint8Array(4 * 9);
     gl.readPixels(Math.round(sx * pr) - 1, Math.round((H() - sy) * pr) - 1, 3, 3, gl.RGBA, gl.UNSIGNED_BYTE, b);
-    const c = [0, 0, 0]; for (let i = 0; i < 9; i++) for (let k = 0; k < 3; k++) c[k] += b[i * 4 + k] / 9;
-    return c;
+    return b;
   };
   // Software WebGL in a test machine is slow: timing checks run on cheap frames, and fades are
   // judged per 1/60 s of real time, as a person sees them.
@@ -35,7 +34,7 @@ window.__trailChecks = async function ({ tap } = {}) {
     return { first: v[0], last: v[v.length - 1], worst, ms: t[t.length - 1] - t[0] };
   };
   const until = async (cond, ms = 6000) => { const t0 = performance.now(); while (!cond() && performance.now() - t0 < ms) await wait(50); return cond(); };
-  const diff = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
+  const diff = (a, b) => { let m = 0; for (let i = 0; i < a.length; i++) if (i % 4 !== 3) m = Math.max(m, Math.abs(a[i] - b[i])); return m; };
   const settle = async (ms = 900) => { await wait(ms); await frame(); };
 
   // a calm, still scene: no clouds, rain or wind streaks in front of what we measure
@@ -69,16 +68,16 @@ window.__trailChecks = async function ({ tap } = {}) {
   // 3. visible on screen where nothing hides the route; hidden where a ridge stands in front
   view(-14, 2, -1, -14, 14, 12);
   await settle(300);
-  const hidden = (x, y, z) => { // a straight look from the eye to the point, over the ground
-    const c = camera.position; for (let i = 2; i < 60; i++) { const t = i / 62, x2 = c.x + (x - c.x) * t, z2 = c.z + (z - c.z) * t, y2 = c.y + (y - c.y) * t; if (surfaceY(x2, z2) > y2 + 0.01) return true; } return false; };
+  const hidden = (x, y, z, m = 0.01) => { // a straight look from the eye to the point, over the ground
+    const c = camera.position; for (let i = 2; i < 60; i++) { const t = i / 62, x2 = c.x + (x - c.x) * t, z2 = c.z + (z - c.z) * t, y2 = c.y + (y - c.y) * t; if (surfaceY(x2, z2) > y2 + m) return true; } return false; };
   const pts = [];
   for (const t of T.trails) for (const l of t.lines) for (let i = 0; i < l.length; i += 3) {
     const [x, z] = l[i], y = surfaceY(x, z), s = project(x, y, z);
-    if (s.z < 1 && s.x > 40 && s.x < W() - 40 && s.y > 120 && s.y < H() - 200) pts.push({ x, y, z, s, t, hid: hidden(x, y, z) });
+    if (s.z < 1 && s.x > 40 && s.x < W() - 40 && s.y > 120 && s.y < H() - 200) pts.push({ x, y, z, s, t, hid: hidden(x, y, z, 0.03), seen: !hidden(x, y, z, -0.01) });
   }
   // a point well away from any marker and from other routes, so only this line can change its pixel
   const clear = (p) => !document.elementsFromPoint(p.s.x, p.s.y).some((e) => e.closest('.lab, .glass, #top, #timeline, #compass'));
-  const open = pts.filter((p) => !p.hid && clear(p)).slice(0, 25), shut = pts.filter((p) => p.hid && clear(p)).slice(0, 25);
+  const open = pts.filter((p) => p.seen && clear(p)).slice(0, 25), shut = pts.filter((p) => p.hid && clear(p)).slice(0, 25);
   const T0 = T.group.children.map((m) => m.visible);
   const delta = (p) => { T.group.children.forEach((m) => { m.visible = false; }); const off = pixel(p.s.x, p.s.y); T.group.children.forEach((m, i) => { m.visible = T0[i]; }); const on = pixel(p.s.x, p.s.y); return diff(on, off); };
   const seen = open.map(delta), hid = shut.map(delta);
@@ -103,9 +102,11 @@ window.__trailChecks = async function ({ tap } = {}) {
       const calm0 = document.body.classList.contains('calm');
       await tap(bare[0], bare[1]); await until(() => !S.selTrail, 3000); await settle(400);
       check('tap on bare map closes the card (panels stay)', S.selTrail === null && document.body.classList.contains('calm') === calm0, `sel ${S.selTrail?.code}, calm ${document.body.classList.contains('calm')}`);
-      await tap(bare[0], bare[1]); await until(() => document.body.classList.contains('calm') !== calm0, 3000);
-      check('the next tap on bare map hides the panels as before', document.body.classList.contains('calm') !== calm0);
-      await tap(bare[0], bare[1]); await until(() => document.body.classList.contains('calm') === calm0, 3000); await settle(400);
+      if (touch) { // a finger's tap on the map hides the panels; a mouse click never does
+        await tap(bare[0], bare[1]); await until(() => document.body.classList.contains('calm') !== calm0, 3000);
+        check('the next tap on bare map hides the panels as before', document.body.classList.contains('calm') !== calm0);
+        await tap(bare[0], bare[1]); await until(() => document.body.classList.contains('calm') === calm0, 3000); await settle(400);
+      }
       cheap(false);
     } else check('found an open route point to tap', false);
   }

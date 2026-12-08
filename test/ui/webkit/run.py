@@ -85,7 +85,7 @@ def run_profile(name, size, phone, port, shots):
             d.execute_script(TOUCH_TAP)
             res = d.execute_async_script(
                 "const done = arguments[arguments.length - 1];"
-                "window.__trailChecks({ tap: window.__tap }).then(done, (e) => done([['checks ran', false, String(e && e.stack || e)]]));")
+                "window.__trailChecks({ tap: window.__tap, touch: true }).then(done, (e) => done([['checks ran', false, String(e && e.stack || e)]]));")
         else:
             res = run_with_mouse(d)
         results += [(name, n, ok, det) for n, ok, det in res]
