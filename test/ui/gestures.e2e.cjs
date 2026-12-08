@@ -135,5 +135,25 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
  check('compass tap turns north up', Math.abs(wrap(af.h))<0.5, `heading ${b4.h.toFixed(1)}° → (${mid.toFixed(1)}° mid-turn) → ${af.h.toFixed(2)}°`);
  check('compass turn is gradual', Math.abs(wrap(mid))>2 && Math.abs(wrap(mid))<Math.abs(wrap(b4.h)), `mid-turn ${mid.toFixed(1)}°`);
  check('compass turn keeps place, zoom and tilt', Math.hypot(af.t[0]-b4.t[0],af.t[2]-b4.t[2])<0.01 && Math.abs(af.d-b4.d)<0.01 && Math.abs(af.y-b4.y)<0.01, `centre moved ${Math.hypot(af.t[0]-b4.t[0],af.t[2]-b4.t[2]).toFixed(3)} km, dist ${b4.d.toFixed(2)}→${af.d.toFixed(2)}`);
+ // Two fingers rarely lift at the same instant. A pinch still moving when they lift glides on a little;
+ // one that had stopped, or whose second finger drags on, does not.
+ console.log('--- glide after a pinch');
+ // Real finger time stamps (CDP `timestamp`), since the sandbox's slow frames would otherwise stretch the gaps.
+ let T=0; const touchT=(type,pts,ms=16)=>{T+=ms/1000;return cdp.send('Input.dispatchTouchEvent',{type,timestamp:T,touchPoints:pts.map(([x,y],i)=>({x,y,id:i+1}))});};
+ const pinchLift=async(holdMs,dragAfter)=>{await reset(); T=Date.now()/1000;
+   await touchT('touchStart',[[C[0]-50,C[1]],[C[0]+50,C[1]]]);
+   for(let s=1;s<=10;s++){await touchT('touchMove',[[C[0]-50-8*s,C[1]],[C[0]+50+8*s,C[1]]]);await p.waitForTimeout(16);}
+   await touchT('touchEnd',[[C[0]-130,C[1]]],16+holdMs); // one finger (id 1) lifts first; the other (id 2) stays
+   // a short drag that then rests, so neither pan momentum nor the time limit hides a wrong glide
+   if(dragAfter){for(let s=1;s<=3;s++){T+=0.016;await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',timestamp:T,touchPoints:[{x:C[0]+130-12*s,y:C[1],id:2}]});await p.waitForTimeout(16);} T+=0.1;}
+   await touchT('touchEnd',[],dragAfter?16:40);
+   const a=await state(...C); await p.waitForTimeout(1000); const b2=await state(...C); return a.dist/b2.dist;};
+ let g=await pinchLift(0,false);
+ check('a pinch still moving when the fingers lift glides on gently',g>1.03&&g<1.45,`extra zoom ×${g.toFixed(3)}`);
+ g=await pinchLift(250,false);
+ check('a pinch that had stopped does not glide',Math.abs(g-1)<0.005,`extra zoom ×${g.toFixed(3)}`);
+ g=await pinchLift(0,true);
+ check('dragging on with the second finger does not glide',Math.abs(g-1)<0.005,`extra zoom ×${g.toFixed(3)}`);
+
  console.log(res.every(Boolean)?"ALL PASS":`${res.filter(x=>!x).length} FAILED`); process.exitCode=res.every(Boolean)?0:1;
  await b.close();srv.close();});

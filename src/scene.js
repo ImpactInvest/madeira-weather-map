@@ -442,9 +442,17 @@ export function createScene(canvas, terrain, noise = noiseData()) {
   const cloudRT = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
   const cloudLayer = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false,
-    uniforms: { tC: { value: cloudRT.texture } },
+    uniforms: { tC: { value: cloudRT.texture }, uTexel: { value: new THREE.Vector2(1, 1) } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-    fragmentShader: 'uniform sampler2D tC; varying vec2 vUv; void main(){ gl_FragColor = texture2D(tC, vUv); }',
+    // The ray start is dithered per pixel (it hides banding). A small soft filter takes the dither out
+    // again, so cloud edges read as soft rather than sparkling: five bilinear taps, a ~3x3 tent.
+    fragmentShader: `uniform sampler2D tC; uniform vec2 uTexel; varying vec2 vUv;
+      void main(){
+        vec2 o = uTexel * 0.75;
+        gl_FragColor = texture2D(tC, vUv) * 0.28
+          + (texture2D(tC, vUv + vec2(o.x, o.y)) + texture2D(tC, vUv + vec2(-o.x, o.y))
+           + texture2D(tC, vUv + vec2(o.x, -o.y)) + texture2D(tC, vUv + vec2(-o.x, -o.y))) * 0.18;
+      }`,
   }));
   cloudLayer.renderOrder = 10; cloudLayer.frustumCulled = false;
   scene.add(cloudLayer);
@@ -459,7 +467,8 @@ export function createScene(canvas, terrain, noise = noiseData()) {
   let cloudPR = 0.72; // cloud buffer pixels per CSS pixel
   const sizeClouds = () => {
     const w = window.innerWidth, h = window.innerHeight, c = Math.min(cloudPR, renderer.getPixelRatio());
-    cloudRT.setSize(Math.max(1, Math.round(w * c)), Math.max(1, Math.round(h * c)));
+    const cw = Math.max(1, Math.round(w * c)), ch = Math.max(1, Math.round(h * c));
+    cloudRT.setSize(cw, ch); cloudLayer.material.uniforms.uTexel.value.set(1 / cw, 1 / ch);
   };
   function resize() {
     const w = window.innerWidth, h = window.innerHeight;

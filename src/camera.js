@@ -75,12 +75,12 @@ export function createCameraRig(THREE, view, terrain) {
     fly = null; turnTo = null; zoomVel = 0; pinchLog = 0; spinVel = 0; panVel.set(0, 0, 0);
     sync();
     pickAnchor(ev);
-    safari = { P0: camera.position.clone(), T0: controls.target.clone(), dist0: orbitDist(), off: null, turn: 0, t: performance.now() };
+    safari = { P0: camera.position.clone(), T0: controls.target.clone(), dist0: orbitDist(), off: null, turn: 0, t: ev.timeStamp };
   });
   window.addEventListener('gesturechange', (ev) => {
     if (!safari || touches.size) return;
     ev.preventDefault();
-    const G = safari, now = performance.now();
+    const G = safari, now = ev.timeStamp;
     camera.position.copy(G.P0); controls.target.copy(G.T0);
     const sc = clamp(1 / Math.max(ev.scale || 1, 0.01), controls.minDistance / G.dist0, controls.maxDistance / G.dist0);
     camera.position.sub(anchor).multiplyScalar(sc).add(anchor); controls.target.sub(anchor).multiplyScalar(sc).add(anchor);
@@ -95,7 +95,7 @@ export function createCameraRig(THREE, view, terrain) {
   window.addEventListener('gestureend', (ev) => {
     if (!safari) return;
     ev.preventDefault();
-    if (safari && performance.now() - safari.t > 70) spinVel = 0; // only coast if still turning on release
+    if (safari && ev.timeStamp - safari.t > 70) spinVel = 0; // only coast if still turning on release
     safari = null;
   });
 
@@ -108,6 +108,10 @@ export function createCameraRig(THREE, view, terrain) {
   // Touch pointers are handled here and never reach OrbitControls (mouse and pen still do).
   const touches = new Map();
   let gesture = null, panVel = new THREE.Vector3(), spinVel = 0, lastTap = 0, tapTimer = 0;
+  // Gestures are timed from the input events' own time stamps (when the finger moved), never from when a
+  // busy frame got round to handling them, so momentum and glides stay true on a slow phone.
+  let inputT = 0;
+  let carry = null; // a pinch or twist still in motion when the first of its two fingers lifted
   // Ground point under a screen position. Points far beyond the orbit centre are refused: near the
   // horizon a few pixels cover tens of km, and grabbing there would fling the map away.
   const groundAt = (x, y, out, planeY, reach = 600) => {
@@ -151,12 +155,12 @@ export function createCameraRig(THREE, view, terrain) {
       const t = [...touches.values()][0];
       // sky or far horizon under the finger: drag as if the orbit centre had been grabbed
       sync();
-      gesture = { kind: 'pan', t: performance.now(), t0: t.ts ?? performance.now(), x: t.x, y: t.y, x0: t.x, y0: t.y, onMap: t.onMap, mouse: !!t.mouse, moved: false, far: !groundAt(t.x, t.y, grab, controls.target.y, grabReach()) };
+      gesture = { kind: 'pan', t: inputT, t0: t.ts ?? inputT, x: t.x, y: t.y, x0: t.x, y0: t.y, onMap: t.onMap, mouse: !!t.mouse, moved: false, far: !groundAt(t.x, t.y, grab, controls.target.y, grabReach()) };
     } else if (touches.size === 2) {
       const g = two();
       sync();
       gesture = { kind: 'two', mode: null, d0: g.d, cy0: g.cy, a0: { ...g.a }, b0: { ...g.b }, lastAng: g.ang, rot: 0, turning: false, rotOff: 0, turn: 0,
-        P0: camera.position.clone(), T0: controls.target.clone(), dist0: orbitDist(), t: performance.now() };
+        P0: camera.position.clone(), T0: controls.target.clone(), dist0: orbitDist(), t: inputT, lz: 0, zoomRate: 0 };
       if (!groundAt(g.cx, g.cy, anchor, controls.target.y, grabReach())) anchor.copy(controls.target);
     } else gesture = null;
   }
@@ -178,6 +182,7 @@ export function createCameraRig(THREE, view, terrain) {
     api.onGrab?.();
     // a mouse is captured only once it drags (see below), so a plain click still reaches a marker
     if (!mouse) try { el.setPointerCapture(ev.pointerId); } catch { /* synthetic events */ }
+    inputT = ev.timeStamp; carry = null;
     touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, onMap: ev.target === el, ts: ev.timeStamp, mouse });
     clearTimeout(tapTimer);
     if (touches.size > 1) lastTap = 0; // two fingers down is never a tap
@@ -193,7 +198,7 @@ export function createCameraRig(THREE, view, terrain) {
     const t = touches.get(ev.pointerId);
     t.x = ev.clientX; t.y = ev.clientY;
     if (!gesture) return;
-    const now = performance.now();
+    const now = inputT = ev.timeStamp;
     if (gesture.kind === 'pan') {
       const px = Math.hypot(t.x - gesture.x, t.y - gesture.y);
       // a drag, not a tap (a mouse is steady, so it starts at once and the map never jumps)
@@ -253,6 +258,8 @@ export function createCameraRig(THREE, view, terrain) {
       } else {
         // zoom about the point between the fingers
         const sc = clamp(G.d0 / Math.max(g.d, 1), controls.minDistance / G.dist0, controls.maxDistance / G.dist0);
+        const lz = Math.log(sc);
+        G.zoomRate = G.zoomRate * 0.6 + ((lz - G.lz) / Math.max(now - G.t, 1)) * 400; G.lz = lz; // log-distance per second, smoothed
         camera.position.sub(anchor).multiplyScalar(sc).add(anchor); controls.target.sub(anchor).multiplyScalar(sc).add(anchor);
         // turn, once the twist is clearly meant (so a plain pinch does not wobble the map)
         if (!G.turning && Math.abs(G.rot) > SPIN_START) { G.turning = true; G.rotOff = Math.sign(G.rot) * SPIN_START; }
@@ -276,6 +283,7 @@ export function createCameraRig(THREE, view, terrain) {
     if (!touches.has(ev.pointerId)) return;
     if (touches.get(ev.pointerId).mouse) el.classList.remove('dragging');
     ev.stopImmediatePropagation();
+    inputT = ev.timeStamp;
     touches.delete(ev.pointerId);
     const was = gesture;
     if (was?.mouse && was.moved && !was.onMap) { // a drag that began on a marker must not also open it
@@ -287,11 +295,24 @@ export function createCameraRig(THREE, view, terrain) {
     if (!touches.size && was?.kind === 'pan' && !was.mouse && !was.moved && was.onMap && ev.timeStamp - was.t0 < 350 && lastTap) {
       tapTimer = setTimeout(() => api.onTap?.(), 310);
     }
-    if (touches.size) { startGesture(); if (was?.kind === 'two') spinVel = 0; return; }
+    if (touches.size) {
+      // Two fingers rarely lift at the same instant. Keep a pinch or twist's motion for a moment: if the
+      // other finger follows without dragging, the map carries on gently, as in Maps.
+      const moving = was?.kind === 'two' && was.mode === 'pinch' && ev.timeStamp - was.t < 80;
+      const keep = moving ? { spin: spinVel, zoom: was.zoomRate, t: ev.timeStamp } : null;
+      startGesture(); carry = keep;
+      return;
+    }
     // momentum: only if the finger was still moving when it lifted
-    if (was?.kind === 'pan' && performance.now() - was.t > 70) panVel.set(0, 0, 0);
+    if (was?.kind === 'pan' && ev.timeStamp - was.t > 70) panVel.set(0, 0, 0);
     if (was?.kind !== 'pan') panVel.set(0, 0, 0);
-    if (was?.kind !== 'two' || was.mode !== 'pinch' || performance.now() - (was.t || 0) > 70) spinVel = 0;
+    if (was?.kind !== 'two' || was.mode !== 'pinch' || ev.timeStamp - (was.t || 0) > 70) spinVel = 0;
+    if (carry && was?.kind === 'pan' && !was.moved && ev.timeStamp - carry.t < 250) {
+      spinVel = clamp(carry.spin, -1.2, 1.2);    // at most about 16° of coast
+      zoomVel = clamp(carry.zoom * 0.45, -2, 2); // at most about 1.3x more zoom
+      panVel.set(0, 0, 0);
+    }
+    carry = null;
     gesture = null;
   };
   window.addEventListener('pointerup', end, { capture: true });
@@ -311,7 +332,7 @@ export function createCameraRig(THREE, view, terrain) {
     off.y = Math.max(off.y, dist * 0.38);
     flyTo(t, t.clone().add(off), ms);
   }
-  const cancel = () => { fly = null; turnTo = null; };
+  const cancel = () => { fly = null; turnTo = null; carry = null; spinVel = 0; zoomVel = 0; panVel.set(0, 0, 0); }; // stop every motion
   // --- compass: which way the view faces (0 = north up, degrees clockwise), and a gentle turn back to north
   let turnTo = null;
   const heading = () => {
