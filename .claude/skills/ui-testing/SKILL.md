@@ -12,32 +12,46 @@ first-time install.
 
 ## 1. One command per browser and device
 
-| Browser and device | Command | Time (cloud sandbox) |
-|---|---|---|
-| Unit tests | `npm test` | seconds |
-| Chrome, phone and laptop (every UI check) | `npm run test:ui` | about 10 min |
-| Chrome, hiking routes and rings only | `node test/ui/trails.e2e.cjs` | about 4 min |
-| Safari engine, phone | `npm run test:safari -- --only phone` | about 3 min |
-| Safari engine, laptop | `npm run test:safari -- --only laptop` | about 3 min |
-| Everything | `npm run test:all` | about 17 min |
+| Browser and device | Command | Where | Time (cloud sandbox) |
+|---|---|---|---|
+| Unit tests | `npm test` | anywhere | seconds |
+| Chrome, phone and laptop, every UI check | `npm run test:ui` | anywhere | about 15 min |
+| Chrome, hiking routes and rings only | `node test/ui/trails.e2e.cjs` | anywhere | about 5 min |
+| Safari engine, phone | `npm run test:safari -- --only phone` | sandbox or Linux (WebKitGTK) | about 3 min |
+| Safari engine, laptop | `npm run test:safari -- --only laptop` | sandbox or Linux (WebKitGTK) | about 3 min |
+| Safari engine, every UI check | `npm run test:ui:safari` | CI, or a Mac/PC that can download Playwright's WebKit | about 15 min |
+| Everything that runs in the sandbox | `npm run test:all` | sandbox | about 25 min |
+| Chrome and Safari engine, phone and laptop, every check | push the branch: the `ui` job in `.github/workflows/test.yml` | GitHub Actions | about 20 min |
 
-Add `--shots /tmp/safari` to the Safari command to save a screenshot of every state it visits.
+Add `--shots /tmp/safari` to the `test:safari` command to save a screenshot of every state it visits;
+`test/ui/devices.e2e.cjs` saves its screenshots to `test/ui/shots/`, and the CI job uploads them as
+the `screenshots-chromium` and `screenshots-webkit` artifacts.
 Each line of output starts with PASS or FAIL; a run passes only with no FAIL and exit code 0.
-Commands over two minutes: run them in the background and read the log, do not start a second
-copy while one runs (they share fixed ports, and a second copy fails with EADDRINUSE).
+Commands over two minutes: run them in the background and read the log, and never start a second
+copy while one runs (they share fixed ports; a second copy fails with EADDRINUSE).
+
+### The order before a pull request
+
+1. In the sandbox: `npm test`, the Chrome checks for what changed, and `npm run test:safari`.
+2. Push the branch and read the `ui` job's result (`gh api repos/ImpactInvest/madeira-weather-map/actions/runs?branch=<branch>`
+   then the run's jobs); download its screenshots if the change is visual. A new check file must be
+   added as a step to that job, for both browsers.
+3. Only when both are green, open the pull request.
 
 ### What each engine is
 
 * **Chrome**: Playwright's Chromium. The phone is 390×760 with real multi-touch input sent through
   the DevTools protocol (`Input.dispatchTouchEvent`), the laptop 1280×800 with a real mouse.
-* **Safari engine**: WebKitGTK 2.5x, the same WebKit engine as Safari (layout, CSS, JavaScript,
-  WebGL 2), driven by its own WebDriver (`WebKitWebDriver`) through Selenium under a virtual screen
-  (`xvfb-run`). `scripts/safari_test.sh` installs it the first time with apt and pip.
-  Playwright's own WebKit build cannot be downloaded in the cloud sandbox (its CDN is blocked), which is
-  why this route exists. The phone profile uses an iPhone user agent and synthetic `pointerType:
-  'touch'` pointer events; the laptop profile clicks with a real WebDriver mouse.
-* **Not covered by either**: iOS Safari itself (rubber-banding, the collapsing toolbar, Apple's touch
-  timing and GPU) and macOS Safari's trackpad gestures. Say so plainly in the pull request.
+* **Safari engine in CI**: Playwright's WebKit build (`BROWSER=webkit`), with Playwright's touchscreen
+  on the phone. Its download is blocked in the cloud sandbox, so it runs in GitHub Actions.
+* **Safari engine in the sandbox**: WebKitGTK 2.5x, the same WebKit engine as Safari (layout, CSS,
+  JavaScript, WebGL 2), driven by its own WebDriver (`WebKitWebDriver`) through Selenium under a
+  virtual screen (`xvfb-run`). `scripts/safari_test.sh` installs it the first time with apt and pip.
+  The phone profile has an iPhone user agent and synthetic `pointerType: 'touch'` pointer events;
+  the laptop profile clicks with a real WebDriver mouse. It runs the shared in-page checks
+  (`test/ui/lib/*.js`) and a layout audit.
+* **Not covered by any of them**: iOS Safari itself (rubber-banding, the collapsing toolbar, Apple's
+  touch timing and GPU) and macOS Safari's trackpad gestures. Say so plainly in the pull request.
 
 ## 2. How the checks are built (so new features get the same)
 
@@ -73,7 +87,7 @@ a route hidden behind a ridge, toggling a layer during a camera flight.
 
 ## 4. Before opening the pull request
 
-1. `npm run test:all` passes (or each command in the table, in the background).
+1. `npm run test:all` passes in the sandbox, and the `ui` job is green for the pushed branch.
 2. Screenshots of the new feature in both engines, phone and laptop, looked at.
 3. The pull request lists what was run, the results, and what could not be tested (real iOS).
 4. Do not merge or deploy: the owner merges and deploys once all tested pull requests are ready.

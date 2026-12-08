@@ -399,7 +399,8 @@ function updateLabels(dt = 16) {
       const flip = L.x + rx + 8 + L.nw > W - 6;
       if (flip !== L.flip) { L.flip = flip; L.el.classList.toggle('flip', flip); }
       const nb = flip ? { x0: L.x - rx - 8 - L.nw, x1: L.x - rx, y0: L.y - 8, y1: L.y + 8 } : { x0: L.x + rx, x1: L.x + rx + 8 + L.nw, y0: L.y - 8, y1: L.y + 8 };
-      const quiet = !L.chosen && !L.hover && hit(nb);
+      const fits = nb.x0 >= 6 && nb.x1 <= W - 6; // a name too long for either side is left out (a chosen route's card names it)
+      const quiet = !fits || (!L.chosen && !L.hover && hit(nb));
       if (quiet !== L.quiet) { L.quiet = quiet; L.el.classList.toggle('quiet', quiet); }
       if (!quiet) boxes.push(nb);
     }

@@ -8,7 +8,7 @@ window.__trailChecks = async function ({ tap, touch = false } = {}) {
   const S = window.__mwm, $ = (id) => document.getElementById(id);
   const out = [], check = (name, ok, detail = '') => out.push([name, !!ok, String(detail)]);
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+  const frame = () => new Promise((r) => requestAnimationFrame((ts) => setTimeout(() => r(ts), 0))); // resolves after the app's own frame
   const { camera, controls, renderer, surfaceY } = S.view;
   const W = () => innerWidth, H = () => innerHeight;
   const setOn = (id, on) => { if ($(id).checked !== on) $(id).click(); };
@@ -26,10 +26,12 @@ window.__trailChecks = async function ({ tap, touch = false } = {}) {
   // judged per 1/60 s of real time, as a person sees them.
   const realRender = renderer.render.bind(renderer);
   const cheap = (on) => { renderer.render = on ? (sc, c) => c.updateMatrixWorld() : realRender; };
+  // Steps are measured between the frames the app itself drew, with the app's own frame times.
   const fadeSteps = async (get, start) => {
-    const v = [get()], t = [performance.now()];
+    const v = [], t = [];
+    t.push(await frame()); v.push(get());
     start();
-    for (let i = 0; i < 60; i++) { await frame(); v.push(get()); t.push(performance.now()); }
+    for (let i = 0; i < 60; i++) { t.push(await frame()); v.push(get()); }
     let worst = 0; for (let i = 1; i < v.length; i++) worst = Math.max(worst, Math.abs(v[i] - v[i - 1]) / Math.max(1, (t[i] - t[i - 1]) / 16.7));
     return { first: v[0], last: v[v.length - 1], worst, ms: t[t.length - 1] - t[0] };
   };
@@ -77,7 +79,17 @@ window.__trailChecks = async function ({ tap, touch = false } = {}) {
   }
   // a point well away from any marker and from other routes, so only this line can change its pixel
   const clear = (p) => !document.elementsFromPoint(p.s.x, p.s.y).some((e) => e.closest('.lab, .glass, #top, #timeline, #compass'));
-  const open = pts.filter((p) => p.seen && clear(p)).slice(0, 25), shut = pts.filter((p) => p.hid && clear(p)).slice(0, 25);
+  // a hidden point must not sit on screen next to some other route that is in view (that one may show there)
+  const segs = [];
+  for (const tr of T.trails) for (const l of tr.lines) for (let i = 1; i < l.length; i++) {
+    const a = l[i - 1], b = l[i], ya = surfaceY(a[0], a[1]), yb = surfaceY(b[0], b[1]);
+    if (!hidden(a[0], ya, a[1], 0) || !hidden(b[0], yb, b[1], 0)) segs.push([project(a[0], ya, a[1]), project(b[0], yb, b[1])]);
+  }
+  const nearSeen = (p) => segs.some(([a, b]) => {
+    const dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx + dy * dy, s = L2 ? Math.min(Math.max(((p.s.x - a.x) * dx + (p.s.y - a.y) * dy) / L2, 0), 1) : 0;
+    return Math.hypot(p.s.x - a.x - s * dx, p.s.y - a.y - s * dy) < 9;
+  });
+  const open = pts.filter((p) => p.seen && clear(p)).slice(0, 25), shut = pts.filter((p) => p.hid && clear(p) && !nearSeen(p)).slice(0, 25);
   const T0 = T.group.children.map((m) => m.visible);
   const delta = (p) => { T.group.children.forEach((m) => { m.visible = false; }); const off = pixel(p.s.x, p.s.y); T.group.children.forEach((m, i) => { m.visible = T0[i]; }); const on = pixel(p.s.x, p.s.y); return diff(on, off); };
   const seen = open.map(delta), hid = shut.map(delta);
@@ -117,6 +129,11 @@ window.__trailChecks = async function ({ tap, touch = false } = {}) {
   const box = lab.ref.box, ends = [[box.x0, box.z0], [box.x1, box.z1]].map(([x, z]) => project(x, surfaceY(x, z), z));
   check('choosing a route frames all of it', ends.every((e) => e.x > 0 && e.x < W() && e.y > 0 && e.y < H()), JSON.stringify(ends.map((e) => [Math.round(e.x), Math.round(e.y)])));
   check('its card names it', $('trailCard').textContent.includes('Levada das 25 Fontes') && /\d km/.test($('trailCard').textContent), $('trailCard').textContent.trim().replace(/\s+/g, ' '));
+  // the longest name, chosen: on a phone it fits neither side of its marker and must not run off the screen
+  const lab1 = S.labels.find((L) => L.kind === 'trail' && L.ref.code === 'PR 1' && L.ref.island === 'Madeira');
+  cheap(true); lab1.el.click(); await until(() => !S.rig.busy, 8000); await settle(500); cheap(false);
+  const n1 = lab1.el.querySelector('.n'), r1 = n1.getBoundingClientRect(), shown1 = +getComputedStyle(n1).opacity > 0.5;
+  check('a chosen route\'s long name never runs off the screen', !shown1 || (r1.left >= 0 && r1.right <= W()), `${shown1 ? 'shown' : 'left out'} at ${Math.round(r1.left)}..${Math.round(r1.right)}`);
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await settle(500);
   check('Escape closes the route card', S.selTrail === null && $('trailCard').hidden);
 
@@ -132,11 +149,15 @@ window.__trailChecks = async function ({ tap, touch = false } = {}) {
   // rings drawn: pixels on the 1000 m ring change when rings are switched on
   const ringPts = alts.map((L) => ({ L, s: project(L.pos.x, L.pos.y, L.pos.z) })).filter((q) => q.s.z < 1 && q.s.x > 30 && q.s.x < W() - 30 && q.s.y > 100 && q.s.y < H() - 200 && !hidden(q.L.pos.x, q.L.pos.y, q.L.pos.z));
   let ringSeen = 0;
-  for (const q of ringPts) {
-    // step a little along the ring (the label sits on it): search a 7 px column for the line
-    let best = 0;
-    for (let dy = -3; dy <= 3; dy++) { lm.value = 0; const a = pixel(q.s.x + 14, q.s.y + dy); lm.value = 1; const b = pixel(q.s.x + 14, q.s.y + dy); best = Math.max(best, diff(a, b)); }
-    if (best > 25) ringSeen++;
+  const block = (sx, sy, w, h) => { // a w x h block of pixels around a point, straight after a frame
+    S.view.render();
+    const pr = renderer.getPixelRatio(), b = new Uint8Array(4 * w * h);
+    gl.readPixels(Math.round(sx * pr - w / 2), Math.round((H() - sy) * pr - h / 2), w, h, gl.RGBA, gl.UNSIGNED_BYTE, b);
+    return b;
+  };
+  for (const q of ringPts) { // the label sits on its ring: the ring must show in the pixels around it
+    lm.value = 0; const a = block(q.s.x, q.s.y, 64, 20); lm.value = 1; const b = block(q.s.x, q.s.y, 64, 20);
+    if (diff(a, b) > 25) ringSeen++;
   }
   check('rings show on the ground', ringPts.length === 0 || ringSeen > 0, `${ringSeen} of ${ringPts.length}`);
   await until(() => S.labels.some((L) => L.kind === 'alt' && L.a > 0.5), 3000);
@@ -151,6 +172,10 @@ window.__trailChecks = async function ({ tap, touch = false } = {}) {
     if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) over++;
   }
   check('no two visible markers overlap', over === 0, `${over} overlapping of ${rects.length}`);
+  // and no marker name runs off the screen, even a chosen route's long name near an edge
+  const offNames = S.labels.filter((L) => L.a > 0.6 && L.el.querySelector('.n')).map((L) => L.el.querySelector('.n'))
+    .filter((n) => +getComputedStyle(n).opacity > 0.5).map((n) => n.getBoundingClientRect()).filter((r) => r.left < 0 || r.right > W());
+  check('no marker name runs off the screen', offNames.length === 0, `${offNames.length} names cut off`);
 
   // 8. off again: everything fades away and stops drawing
   cheap(true); setOn('lAlt', false); setOn('lTrails', false);

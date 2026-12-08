@@ -18,7 +18,7 @@ from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.webkitgtk.options import Options
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..'))  # test/ui/webkit -> repository
 CHECKS = os.path.join(ROOT, 'test', 'ui', 'lib', 'trailchecks.js')
 MINIBROWSER = '/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser'
 IPHONE_UA = ('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 '
@@ -52,8 +52,10 @@ return [...new Set(bad)];"""
 
 
 def serve(port):
-    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=ROOT)
-    handler.log_message = lambda *a: None
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+    handler = functools.partial(Quiet, directory=ROOT)
     socketserver.TCPServer.allow_reuse_address = True
     srv = socketserver.ThreadingTCPServer(('127.0.0.1', port), handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -76,6 +78,8 @@ def run_profile(name, size, phone, port, shots):
             time.sleep(1)
             if d.execute_script("return document.body.classList.contains('ready') && !!(window.__mwm && window.__mwm.trails)"):
                 break
+            if os.environ.get('DEBUG') and _ % 10 == 0:
+                print(d.execute_script("return [document.body.className, document.title, document.readyState, location.href, document.body.innerHTML.slice(0, 200)]"), flush=True)
         else:
             return [(name, 'app became ready', False, 'timed out')]
         time.sleep(2)
