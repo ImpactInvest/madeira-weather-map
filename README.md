@@ -1,6 +1,6 @@
 # madeira-weather-map
 
-A free, open-source 3D map of **Madeira** showing where the clouds, rain and wind are now and over the next two days — so you can find the best place to watch the sunset, and know whether you will be under, inside or above the clouds.
+A free, open-source 3D map of **Madeira** showing where the clouds, rain and wind are now and over the next two days, so you can pick a sunset viewpoint and know whether you will be under, inside or above the clouds.
 
 **Live:** https://madeira-weather-map.vercel.app
 
@@ -12,7 +12,7 @@ A free, open-source 3D map of **Madeira** showing where the clouds, rain and win
 - **Volumetric clouds at the right height.** Cloud base comes from the lifting condensation level, cloud top from the trade-wind inversion, and both are corrected with what airports and mountain webcams actually report.
 - **Clouds that move with the wind.** Between forecast hours each cloud layer travels with the wind at its own height, while cap and upslope clouds stay attached to the terrain that creates them.
 - **Timeline**: drag or play from 6 hours ago to 48 hours ahead; sun and light follow.
-- **22 sunset viewpoints** on the map, and a jump to the next sunset on the timeline.
+- **22 sunset viewpoints** on the map (layer "Sunset spots"): tap one to fly there. **Sunset** on the timeline jumps to just before the next sunset, and the 90 minutes before each sunset glow on the track.
 - **Wind** as animated streaks that bend around the island, **rain** as shafts under cloud.
 - **Webcams as ground truth**: 57 cameras with live feeds. Every run, each frame is analysed: is the camera inside cloud, and how cloudy is its sky? Markers show what each camera sees and whether the forecast agrees.
 - **Data pipeline view**: a live diagram of every source, store, check and model with its status and the reason when something breaks.
@@ -49,7 +49,7 @@ flowchart LR
   VF --> CAM[Webcam layer]
 ```
 
-One server pipeline (`server/pipeline.js`) runs when someone taps **Update now** in the app's options, and once a day at midday (the forecast itself is refreshed every two hours, within a hard call budget — see the method notes): fetch forecast → fetch airport reports → fetch and analyse webcam frames → compare forecast with observations → store everything. The browser reads the result from two endpoints and builds the 3D clouds locally.
+One server pipeline (`server/pipeline.js`) runs when someone taps **Update now** in the app's options, and once a day at midday (the forecast itself is refreshed every two hours, within a hard call budget, see the method notes): fetch forecast → fetch airport reports → fetch and analyse webcam frames → compare forecast with observations → store everything. The browser reads the result from two endpoints and builds the 3D clouds locally.
 
 | Endpoint | Returns |
 | --- | --- |
@@ -125,4 +125,4 @@ data/                  heightmap, viewpoints, webcam registry
 test/                  model tests (node --test)
 ```
 
-MIT licensed. Contributions welcome — good first ones: fix a webcam bearing, add a viewpoint.
+MIT licensed. Contributions welcome. Good first ones: fix a webcam bearing, add a viewpoint in `data/spots.json`.
