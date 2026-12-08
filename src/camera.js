@@ -285,7 +285,7 @@ export function createCameraRig(THREE, view, terrain) {
     }
     // a quick, still, single tap on bare map (not the first half of a double tap)
     if (!touches.size && was?.kind === 'pan' && !was.mouse && !was.moved && was.onMap && ev.timeStamp - was.t0 < 350 && lastTap) {
-      tapTimer = setTimeout(() => api.onTap?.(), 310);
+      { const at = { clientX: ev.clientX, clientY: ev.clientY }; tapTimer = setTimeout(() => api.onTap?.(at), 310); }
     }
     if (touches.size) { startGesture(); if (was?.kind === 'two') spinVel = 0; return; }
     // momentum: only if the finger was still moving when it lifted

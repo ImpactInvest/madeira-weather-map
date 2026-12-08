@@ -11,6 +11,8 @@ import { VOL } from './cloudfield.js';
 import { modelSkyCover, modelInCloud } from './compare.js';
 import { createCameraRig } from './camera.js';
 import { createGovernor } from './governor.js';
+import { createTrails } from './trails.js';
+import { contourLabelSpots } from './contours.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -26,7 +28,7 @@ const S = {
   data: null, terrain: null, tgrid: null, view: null,
   t: Date.now(), playing: false, modelPick: params.get('model') || savedModel() || 'auto',
   orographic: true, volumes: new Map(), pair: [-1, -1],
-  spots: [], cams: [], obs: null, labels: [], selCam: null,
+  spots: [], cams: [], obs: null, labels: [], selCam: null, trails: null, selTrail: null,
   events: [],
 };
 window.__mwm = S; // handy for debugging in the console
@@ -74,6 +76,7 @@ document.addEventListener('keydown', (e) => {
     else if (isOpen($('info'))) setPopover('info', 'infoBtn', false);
     else if (isOpen($('layers'))) setPopover('layers', 'layersBtn', false);
     else if (S.selCam) selectCam(null);
+    else if (S.selTrail) selectTrail(null);
     else if (!$('feeds').hidden) $('feedsClose').click();
     return;
   }
@@ -304,18 +307,21 @@ function pickSpot(sp) {
 }
 
 // ---------- labels (HTML overlay projected each frame)
-function addLabel(kind, ref, html, onclick) {
+function addLabel(kind, ref, html, onclick, at) {
   const el = document.createElement('div');
-  el.className = `lab ${kind}`; el.innerHTML = html; el.onclick = onclick;
+  el.className = `lab ${kind}`; el.innerHTML = html; if (onclick) el.onclick = onclick;
   $('labels').appendChild(el);
-  const w = lonLatToWorld(ref.lon, ref.lat);
-  const y = Math.max(S.terrain.heightAt(w.x, w.z), 0) * VEX + 0.25;
+  const w = at || lonLatToWorld(ref.lon, ref.lat);
+  const y = at?.y ?? Math.max(S.terrain.heightAt(w.x, w.z), 0) * VEX + 0.25;
   const L = { kind, ref, el, pos: new THREE.Vector3(w.x, y, w.z) };
   el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') L.hover = true; });
   el.addEventListener('pointerleave', () => { L.hover = false; });
   S.labels.push(L);
 }
 const v3 = new THREE.Vector3();
+// how far away (km) a marker's name shows, and who gives way when two would overlap
+const NEAR = { cam: 9, spot: 30, trail: 12, alt: 0 };
+const KIND_RANK = { spot: 100, trail: 60, cam: 0, alt: -50 };
 // Markers glide with the map: positioned with GPU transforms at sub-pixel precision (no layout),
 // and they never pop. They fade at the screen edges, fade out behind mountains, and when two would
 // overlap the less important one steps back. All fades are eased here, per frame.
@@ -332,7 +338,7 @@ function occluded(L, cam) {
 }
 function updateLabels(dt = 16) {
   const cam = S.view.camera, W = window.innerWidth, H = window.innerHeight;
-  const show = { spot: $('lSpots').checked, cam: $('lCams').checked };
+  const show = { spot: $('lSpots').checked, cam: $('lCams').checked, trail: $('lTrails').checked, alt: $('lAlt').checked };
   const ease = 1 - Math.exp(-dt / 110); // ~0.3 s fades
   const occludeNow = (labelFrame++ % 3) === 0;
   const live = [];
@@ -355,7 +361,7 @@ function updateLabels(dt = 16) {
   }
   // declutter: the most important marker keeps its place, ones that would sit on it step back
   // (with a little hysteresis so two markers at the threshold do not flicker)
-  const rank = (L) => (L.chosen ? 1000 : 0) + (L.hover ? 500 : 0) + (L.kind === 'spot' ? 100 : 0) - L.dist * 0.01;
+  const rank = (L) => (L.chosen ? 1000 : 0) + (L.hover ? 500 : 0) + KIND_RANK[L.kind] - L.dist * 0.01;
   live.sort((a, b) => rank(b) - rank(a));
   // Each marker is a dot and, when its name shows, a name box beside it. Names sit to the right
   // unless that would run off the screen. A dot that would land on a more important dot or name
@@ -363,17 +369,20 @@ function updateLabels(dt = 16) {
   const kept = [], boxes = [];
   const hit = (b) => boxes.some((k) => b.x0 < k.x1 && b.x1 > k.x0 && b.y0 < k.y1 && b.y1 > k.y0);
   for (const L of live) {
+    // round dots are squares of radius rd; the code and height pills are their own measured size
     const rd = (L.kind === 'cam' ? 7 : 12) + (L.crowded ? 4 : 1);
-    const dot = { x0: L.x - rd, x1: L.x + rd, y0: L.y - rd, y1: L.y + rd };
+    if (L.pill && L.bw == null) { L.bw = L.el.querySelector('.b').offsetWidth / 2 + 3; L.bh = L.el.querySelector('.b').offsetHeight / 2 + 2; }
+    const rx = L.pill ? L.bw + (L.crowded ? 4 : 1) : rd, ry = L.pill ? L.bh + (L.crowded ? 4 : 1) : rd;
+    const dot = { x0: L.x - rx, x1: L.x + rx, y0: L.y - ry, y1: L.y + ry };
     L.crowded = hit(dot);
     if (L.crowded) { L.want = 0; continue; }
     kept.push(L); boxes.push(dot);
-    L.named = L.dist < (L.kind === 'cam' ? 9 : 30) || L.chosen || L.hover;
+    L.named = L.el.querySelector('.n') && (L.dist < NEAR[L.kind] || L.chosen || L.hover);
     if (L.named) {
       if (L.nw == null) L.nw = L.el.querySelector('.n')?.offsetWidth || 80; // measured once
-      const flip = L.x + rd + 8 + L.nw > W - 6;
+      const flip = L.x + rx + 8 + L.nw > W - 6;
       if (flip !== L.flip) { L.flip = flip; L.el.classList.toggle('flip', flip); }
-      const nb = flip ? { x0: L.x - rd - 8 - L.nw, x1: L.x - rd, y0: L.y - 8, y1: L.y + 8 } : { x0: L.x + rd, x1: L.x + rd + 8 + L.nw, y0: L.y - 8, y1: L.y + 8 };
+      const nb = flip ? { x0: L.x - rx - 8 - L.nw, x1: L.x - rx, y0: L.y - 8, y1: L.y + 8 } : { x0: L.x + rx, x1: L.x + rx + 8 + L.nw, y0: L.y - 8, y1: L.y + 8 };
       const quiet = !L.chosen && !L.hover && hit(nb);
       if (quiet !== L.quiet) { L.quiet = quiet; L.el.classList.toggle('quiet', quiet); }
       if (!quiet) boxes.push(nb);
@@ -381,7 +390,7 @@ function updateLabels(dt = 16) {
   }
   kept.forEach((L, i) => { if (L.z !== kept.length - i) { L.z = kept.length - i; L.el.style.zIndex = String(L.z); } });
   for (const L of S.labels) {
-    const near = L.dist < (L.kind === 'cam' ? 9 : 30);
+    const near = L.dist < NEAR[L.kind];
     const focus = near || L.chosen || L.hover;
     const target = L.want * (L.el.classList.contains('dim') && !focus ? 0.55 : 1);
     const a = (L.a ?? 0) + (target - (L.a ?? 0)) * ease;
@@ -491,6 +500,7 @@ function selectCam(c) {
     return;
   }
   clearTimeout(selectCam.clear);
+  if (S.selTrail) selectTrail(null);
   $('lCams').checked = true; camGroup.visible = true;
   const ob = camEvidence(c), parts = [];
   if (ob) {
@@ -507,6 +517,45 @@ function selectCam(c) {
     <div class="meta">${facingText(c)} · ${Math.round(c.elevation_m)} m · <a href="${esc(c.page_url)}" target="_blank" rel="noopener">${esc(c.source)}</a></div>`;
   $('camClose').onclick = () => selectCam(null);
   flyTo(c.lon, c.lat, 12);
+}
+// ---------- hiking routes
+let contourFade = 0, contourTarget = 0;
+// is a point on the ground hidden from the eye by the land in front of it (checked on the drawn mesh)
+function hiddenByLand(x, y, z) {
+  const c = S.view.camera.position, n = 48;
+  for (let i = 1; i < n - 1; i++) {
+    const t = i / n, px = c.x + (x - c.x) * t, pz = c.z + (z - c.z) * t, py = c.y + (y - c.y) * t;
+    if (S.view.surfaceY(px, pz) > py + 0.01 + 0.03 * (1 - t)) return true;
+  }
+  return false;
+}
+function pickTrail(at) {
+  return S.trails?.pick(at.clientX, at.clientY, S.view.camera, window.innerWidth, window.innerHeight, hiddenByLand) || null;
+}
+function tapTrail(at) {
+  const t = pickTrail(at);
+  if (t) { selectTrail(t); return true; }
+  if (S.selTrail) { selectTrail(null); return true; }
+  return false;
+}
+function selectTrail(t) {
+  if (t === S.selTrail) return;
+  S.selTrail = t;
+  S.trails?.setSelected(t);
+  for (const L of S.labels) if (L.kind === 'trail') L.el.classList.toggle('sel', L.ref === t);
+  document.body.classList.toggle('trail-open', !!t);
+  const card = $('trailCard');
+  if (!t) { hide(card); return; }
+  if (S.selCam) selectCam(null);
+  const heights = t.highM - t.lowM < 30 ? `around ${t.highM} m` : `${t.lowM} to ${t.highM} m`;
+  card.innerHTML = `<div class="head"><span class="title"><span class="code">${esc(t.code)}</span>${esc(t.name)}</span><button class="x" id="trailClose" aria-label="Close">×</button></div>
+    <div class="meta">${t.km} km · ${heights}${t.island === 'Porto Santo' ? ' · Porto Santo' : ''} · <a href="https://www.openstreetmap.org/relation/${t.osm}" target="_blank" rel="noopener">© OpenStreetMap</a></div>`;
+  $('trailClose').onclick = () => selectTrail(null);
+  show(card);
+  // frame the whole route, a little from the south so the slopes read
+  const b = t.box, span = Math.hypot(b.x1 - b.x0, b.z1 - b.z0), cam = S.view.camera;
+  const fit = Math.tan((cam.fov * Math.PI) / 360) * Math.min(cam.aspect, 1); // the narrower half-angle of the view
+  S.rig.lookAt((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, Math.min(Math.max((span * 0.62) / fit + 2, 4), 60));
 }
 function buildFeeds() {
   $('feedGrid').innerHTML = S.cams.map((c) => `<div class="feed" data-id="${esc(c.id)}">${embedHtml(c, false)}<div class="capt">${esc(c.name)}</div></div>`).join('');
@@ -650,7 +699,12 @@ async function init() {
   }
   S.rig = createCameraRig(THREE, S.view, S.terrain);
   // a tap that only closed a popover does not also hide the panels
-  S.rig.onTap = () => { if (document.body.classList.contains('ready') && performance.now() - popClosedAt > 700) setCalm(!document.body.classList.contains('calm')); };
+  // A tap on a route opens it; a tap beside an open route closes it; any other tap hides the panels.
+  S.rig.onTap = (at) => {
+    if (!document.body.classList.contains('ready') || performance.now() - popClosedAt < 700) return;
+    if (tapTrail(at)) return;
+    setCalm(!document.body.classList.contains('calm'));
+  };
   S.wind = createWind(THREE, S.terrain, S.tgrid, VOL.nx, VOL.nz);
   S.view.overlay.add(S.wind.mesh);
   pipe.report('sun', 'ok', 'NOAA solar position formulas');
@@ -658,6 +712,16 @@ async function init() {
   const getJson = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); };
   S.spots = (await getJson('data/spots.json')).spots;
   S.spots.forEach((sp) => addLabel('spot', sp, `<span class="b"></span><span class="n">${esc(sp.name)}</span>`, () => pickSpot(sp)));
+  try { // official walking routes and the heights written on the altitude rings
+    const tr = await getJson('data/trails.json');
+    S.trails = createTrails(THREE, tr, S.view.surfaceY, S.terrain.heightAt);
+    S.view.scene.add(S.trails.group);
+    for (const t of S.trails.trails) {
+      addLabel('trail', t, `<span class="b">${esc(t.code)}</span><span class="n">${esc(t.name)}</span>`, () => selectTrail(t), { x: t.mid[0], z: t.mid[1] });
+    }
+  } catch (e) { console.error('trails', e); }
+  for (const c of contourLabelSpots(S.view.surfaceY)) addLabel('alt', c, `<span class="b">${c.m} m</span>`, null, c);
+  for (const L of S.labels) if (L.kind === 'trail' || L.kind === 'alt') L.pill = true;
   try {
     const reg = await pipe.run('src_webcams', () => getJson('data/webcams.json'));
     S.cams = reg.webcams;
@@ -680,6 +744,22 @@ async function init() {
   $('feedsClose').onclick = () => { $('lFeeds').checked = false; $('feeds').hidden = true; document.body.classList.remove('feeds-open'); };
   $('lObs').onchange = () => { loadState().then(refreshAfterState); };
   $('lSeen').onchange = (e) => { if (seenPts) seenPts.visible = e.target.checked; };
+  $('lTrails').onchange = (e) => { S.trails?.setVisible(e.target.checked); if (!e.target.checked) selectTrail(null); };
+  $('lAlt').onchange = (e) => { contourTarget = e.target.checked ? 1 : 0; };
+  // a mouse click on a route opens it (touch taps come through the camera rig)
+  let downAt = null;
+  $('gl').addEventListener('pointerdown', (e) => { downAt = e.pointerType === 'mouse' && e.button === 0 ? [e.clientX, e.clientY] : null; });
+  $('gl').addEventListener('click', (e) => {
+    if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 4) return;
+    tapTrail(e);
+  });
+  // the pointer turns into a hand over a route
+  let hoverT = 0;
+  $('gl').addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse' || e.buttons || !S.trails?.on || performance.now() - hoverT < 60) return;
+    hoverT = performance.now();
+    $('gl').classList.toggle('over-trail', !!pickTrail(e));
+  }, { passive: true });
   $('reload').onclick = updateNow;
   setInterval(() => {
     if (S.playing) return;
@@ -728,6 +808,12 @@ async function init() {
     }
     cloudMat.uniforms.uClock.value = (now / 1000) * 0.35;
     S.wind.update(dt);
+    S.trails?.update(dt, S.view.renderer);
+    if (contourFade !== contourTarget) {
+      contourFade += (contourTarget - contourFade) * (1 - Math.exp(-dt / 110));
+      if (Math.abs(contourFade - contourTarget) < 0.003) contourFade = contourTarget;
+      S.view.landMat.uniforms.uContour.value = contourFade;
+    }
     S.rig.update(dt);
     const h = S.rig.heading();
     if (Math.abs(h - lastHeading) > 0.15) { needle.style.transform = `rotate(${h.toFixed(1)}deg)`; lastHeading = h; }
