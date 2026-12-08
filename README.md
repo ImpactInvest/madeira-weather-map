@@ -12,7 +12,7 @@ A free, open-source 3D map of **Madeira** showing where the clouds, rain and win
 - **Volumetric clouds at the right height.** Cloud base comes from the lifting condensation level, cloud top from the trade-wind inversion, and both are corrected with what airports and mountain webcams actually report.
 - **Clouds that move with the wind.** Between forecast hours each cloud layer travels with the wind at its own height, while cap and upslope clouds stay attached to the terrain that creates them.
 - **Timeline**: drag or play from 6 hours ago to 48 hours ahead; sun and light follow.
-- **22 sunset viewpoints** on the map (layer "Sunset spots"): tap one to fly there. **Sunset** on the timeline jumps to the next sunset, and the hour before it glows on the track.
+- **22 sunset viewpoints** on the map (layer "Sunset spots"): tap one to fly there. **Sunset** on the timeline jumps to just before the next sunset, and the 90 minutes before each sunset glow on the track.
 - **Wind** as animated streaks that bend around the island, **rain** as shafts under cloud.
 - **Webcams as ground truth**: 57 cameras with live feeds. Every run, each frame is analysed: is the camera inside cloud, and how cloudy is its sky? Markers show what each camera sees and whether the forecast agrees.
 - **Data pipeline view**: a live diagram of every source, store, check and model with its status and the reason when something breaks.
