@@ -382,6 +382,14 @@ body.ready #compass { animation: fade 1.2s ease 0.8s backwards; }
 #trailCard .code { display: inline-block; margin-right: 8px; padding: 1px 7px; border-radius: 7px; background: #ff6b42; color: #2a120a; font: 700 var(--t-footnote); letter-spacing: 0; vertical-align: 1px; }
 #trailCard .meta { color: var(--dim); font: var(--t-footnote); letter-spacing: var(--ls-footnote); margin-top: 6px; -webkit-user-select: text; user-select: text; }
 #trailCard .meta a { color: inherit; text-decoration: none; }
+#trailCard .start { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 0.5px solid var(--faint); }
+#trailCard .start svg { flex: none; color: var(--accent); }
+#trailCard .start .where { flex: 1; min-width: 0; color: var(--dim); font: var(--t-footnote); letter-spacing: var(--ls-footnote); overflow-wrap: break-word; }
+#trailCard .start .where b { color: var(--fg); font-weight: 600; }
+#trailCard .start .go { flex: none; display: inline-flex; align-items: center; min-height: 32px; padding: 0 14px; border-radius: 16px; background: var(--cream); color: var(--ink);
+  font: 600 var(--t-footnote); letter-spacing: var(--ls-footnote); text-decoration: none; transition: background 0.18s ease, transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
+#trailCard .start .go:hover { background: #fff8ec; }
+#trailCard .start .go:active { transform: scale(0.96); }
 #trailCard:not([hidden]) { animation: rise 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 /* how hard the route is, and what the day on the timeline does to it */
 #trailCard .grade { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin-top: 9px; }
