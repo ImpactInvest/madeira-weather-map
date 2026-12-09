@@ -163,18 +163,19 @@ def run_with_mouse(d, fn):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--shots', default='')
-    ap.add_argument('--port', type=int, default=8794)
+    ap.add_argument('--port', type=int, default=0, help='0: any free port, so runners can work side by side')
     ap.add_argument('--only', choices=['phone', 'laptop'], help='run one device profile')
     a = ap.parse_args()
     if a.shots:
         os.makedirs(a.shots, exist_ok=True)
     srv = serve(a.port)
+    port = srv.server_address[1]
     failed = 0
     try:
         for name, size, phone, sizes in PROFILES:
             if a.only and a.only not in name:
                 continue
-            for prof, n, ok, det in run_profile(name, size, phone, sizes, a.port, a.shots):
+            for prof, n, ok, det in run_profile(name, size, phone, sizes, port, a.shots):
                 print(f"{'PASS' if ok else 'FAIL'} [{prof}] {n}" + (f'  ({det})' if det else ''), flush=True)
                 failed += not ok
     finally:

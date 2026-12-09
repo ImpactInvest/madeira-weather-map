@@ -11,7 +11,7 @@ const types={js:'text/javascript',css:'text/css',html:'text/html',json:'applicat
 const devices = name === 'webkit' ? [['phone', pw.devices['iPhone 15']], ['laptop', { ...pw.devices['Desktop Safari'], viewport: { width: 1280, height: 800 } }]]
   : [['phone', pw.devices['Pixel 7']], ['laptop', { ...pw.devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } }]];
 const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]);if(u==='/')u='/index.html';const f=path.join(root,u);
- try{const b=fs.readFileSync(f);r.writeHead(200,{'content-type':types[f.split('.').pop()]||'application/octet-stream'});r.end(b)}catch{r.writeHead(404);r.end('{}')}}).listen(8793,async()=>{
+ try{const b=fs.readFileSync(f);r.writeHead(200,{'content-type':types[f.split('.').pop()]||'application/octet-stream'});r.end(b)}catch{r.writeHead(404);r.end('{}')}}).listen(0,async()=>{const host=`http://localhost:${srv.address().port}`;
  const b=await engine.launch(); let fails=0;
  const check=(ok,msg)=>{console.log((ok?'PASS ':'FAIL ')+msg);if(!ok)fails++;};
  for (const [dev, opts] of devices) {
@@ -23,7 +23,7 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
    const press=async(sel)=>{const el=p.locator(sel);if(opts.hasTouch)await el.tap();else await el.click();await p.waitForTimeout(500);};
    const calm=()=>p.evaluate(()=>document.body.classList.contains('calm'));
    const tapMap=async()=>{const v=p.viewportSize();const x=v.width*0.15,y=v.height*0.6; /* open map, clear of every panel */if(opts.hasTouch)await p.touchscreen.tap(x,y);else await p.mouse.click(x,y);await p.waitForTimeout(600);};
-   await p.goto('http://localhost:8793/?demo=1');
+   await p.goto(host+'/?demo=1');
    const ready=await p.waitForFunction(()=>document.body.classList.contains('ready'),null,{timeout:60000}).then(()=>true,()=>false);
    check(ready,`${tag}: the welcome screen lifts`); await p.waitForTimeout(1500);
    if (!ready) { await shot('1-start'); await ctx.close(); continue; }

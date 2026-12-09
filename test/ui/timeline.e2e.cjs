@@ -1,14 +1,15 @@
 // Timeline steadiness: while the slider is dragged or the forecast plays, the track must not change
 // size and the thumb must stay under the pointer.   node test/ui/timeline.e2e.cjs
 const engine = require('playwright')[process.env.BROWSER || 'chromium']; // BROWSER=webkit runs it in Safari's engine
+const {openApp}=require('./lib/harness.cjs');
 const http=require('http'),fs=require('fs'),path=require('path');
 const root=process.argv[2]||path.join(__dirname,'..','..');
 const types={js:'text/javascript',css:'text/css',html:'text/html',json:'application/json',png:'image/png',svg:'image/svg+xml'};
 const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]);if(u==='/')u='/index.html';const f=path.join(root,u);
- try{const b=fs.readFileSync(f);r.writeHead(200,{'content-type':types[f.split('.').pop()]||'application/octet-stream'});r.end(b)}catch{r.writeHead(404);r.end('{}')}}).listen(8792,async()=>{
+ try{const b=fs.readFileSync(f);r.writeHead(200,{'content-type':types[f.split('.').pop()]||'application/octet-stream'});r.end(b)}catch{r.writeHead(404);r.end('{}')}}).listen(0,async()=>{const host=`http://localhost:${srv.address().port}`;
  const b=await engine.launch();const ctx=await b.newContext({viewport:{width:1280,height:800},deviceScaleFactor:1});const p=await ctx.newPage();
  p.on('pageerror',e=>console.log('ERR',e.message));
- await p.goto('http://localhost:8792/?demo=1'); await p.waitForTimeout(9000);
+ await openApp(p,host+'/?demo=1');
  await p.evaluate(()=>{window.__mwm.view.renderer.render=(sc,cam)=>cam.updateMatrixWorld();});
  const res=[]; const check=(name,ok,detail)=>{res.push(ok);console.log((ok?'PASS ':'FAIL ')+name+'  '+detail);};
  const geo=()=>p.evaluate(()=>{const t=document.getElementById('track').getBoundingClientRect(),s=document.getElementById('time'),
