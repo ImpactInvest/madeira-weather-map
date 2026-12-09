@@ -65,13 +65,13 @@ test('every place belongs to a group, has a town and a short line, and opens in 
     assert.ok(p.town && p.what && p.what.length <= 52, `${p.name}: ${p.what.length}`);
     assert.ok(['north', 'south'].includes(p.side));
     assert.ok(!names.has(p.name)); names.add(p.name);
-    assert.ok(!/—/.test(p.name + p.what), 'no long dashes');
+    assert.ok(!/[—·]/.test(p.name + p.what), 'no long dashes or middle dots');
     const u = new URL(mapsUrl(p));
     assert.equal(u.host, 'www.google.com');
     assert.equal(u.searchParams.get('api'), '1');
     assert.ok(u.searchParams.get('query').startsWith(p.name));
   }
-  assert.ok(PLACES.some((p) => /poncha/i.test(p.what + p.name)));
+  assert.ok(PLACES.filter((p) => p.group === 'poncha').length >= 4);
   assert.ok(PLACES.some((p) => /kart/i.test(p.what)));
   assert.ok(PLACES.some((p) => /Casino/.test(p.name)));
   assert.equal(ordered(null).reduce((n, g) => n + g.places.length, 0), PLACES.length);

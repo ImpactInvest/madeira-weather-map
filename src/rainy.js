@@ -3,34 +3,31 @@
 import { GRID_NX, GRID_NY, TIMEZONE } from './config.js';
 
 // Real places, checked against Visit Madeira, the Regional Directorate of Culture, Time Out and
-// local guides (Dec 2026). Each opens in Google Maps by name and town. `side` is the side of the
-// island it is on: the south coast often stays dry while rain sits on the mountains and the north.
+// local guides (Dec 2026): the island's best known rainy day places, with a little character. Each
+// opens in Google Maps by name and town. `side` is the side of the island it is on: the south coast
+// often stays dry while rain sits on the mountains and the north.
 export const GROUPS = [
-  { id: 'see', title: 'Museums and caves' },
-  { id: 'taste', title: 'Poncha, wine and markets' },
-  { id: 'play', title: 'Play' },
+  { id: 'see', title: 'Museums' },
+  { id: 'poncha', title: 'Poncha bars' },
+  { id: 'play', title: 'Fun' },
 ];
 export const PLACES = [
-  { group: 'see', name: 'Museu CR7', town: 'Funchal', what: "Ronaldo's trophies, by the marina", side: 'south' },
-  { group: 'see', name: 'Museu de Arte Sacra', town: 'Funchal', what: "Flemish art in the old bishop's palace", side: 'south' },
-  { group: 'see', name: 'Casa-Museu Frederico de Freitas', town: 'Funchal', what: "A collector's townhouse and its tile wing", side: 'south' },
-  { group: 'see', name: 'Museu A Cidade do Açúcar', town: 'Funchal', what: "Madeira's sugar age, free, on weekdays", side: 'south' },
-  { group: 'see', name: '3D Fun Art Museum', town: 'Funchal', what: 'Trick-art rooms for playful photos', side: 'south' },
-  { group: 'see', name: 'Monte Palace Madeira', town: 'Monte', what: 'Minerals and art, up by cable car', side: 'south' },
-  { group: 'see', name: 'Museu da Baleia', town: 'Caniçal', what: 'Life-size whales and the whaling story', side: 'south' },
-  { group: 'see', name: 'MUDAS Museu de Arte Contemporânea', town: 'Calheta', what: 'Contemporary art, cut into the cliff', side: 'south' },
-  { group: 'see', name: 'Grutas de São Vicente', town: 'São Vicente', what: 'Walk through lava tubes, with a volcano centre', side: 'north' },
-  { group: 'see', name: 'Aquário da Madeira', town: 'Porto Moniz', what: 'Atlantic sea life in an old fort', side: 'north' },
-  { group: 'taste', name: 'Taberna da Poncha', town: 'Serra de Água', what: 'The classic, stirred in front of you', side: 'south' },
-  { group: 'taste', name: 'A Venda do André', town: 'Quinta Grande', what: 'Poncha since the 1950s', side: 'south' },
-  { group: 'taste', name: 'A Mercadora', town: 'Funchal', what: 'Poncha at the back of an old shop', side: 'south' },
-  { group: 'taste', name: 'Bar Number Two', town: 'Câmara de Lobos', what: 'Poncha by the fishing bay', side: 'south' },
-  { group: 'taste', name: 'Engenhos do Norte', town: 'Porto da Cruz', what: 'Poncha at a working rum mill', side: 'north' },
-  { group: 'taste', name: "Blandy's Wine Lodge", town: 'Funchal', what: 'Wine cellars, tours and tastings', side: 'south' },
-  { group: 'taste', name: 'Mercado dos Lavradores', town: 'Funchal', what: 'Fruit, fish and flowers under one roof', side: 'south' },
-  { group: 'play', name: 'Casino da Madeira', town: 'Funchal', what: "Niemeyer's casino, from 3 pm", side: 'south' },
-  { group: 'play', name: 'Go Kart Madeira', town: 'Água de Pena', what: 'Indoor karting', side: 'south' },
-  { group: 'play', name: 'NOS Fórum Madeira', town: 'Funchal', what: 'Cinema, films in English', side: 'south' },
+  { group: 'see', name: 'Grutas de São Vicente', town: 'São Vicente', what: 'Walk through lava tubes under the north coast', side: 'north' },
+  { group: 'see', name: 'Museu CR7', town: 'Funchal', what: 'Ronaldo\'s trophies in his home town', side: 'south' },
+  { group: 'see', name: "Blandy's Wine Lodge", town: 'Funchal', what: 'Madeira wine aging in old Funchal cellars', side: 'south' },
+  { group: 'see', name: 'Monte Palace Madeira', town: 'Monte', what: 'Up by cable car to a museum of gems and art', side: 'south' },
+  { group: 'see', name: '3D Fun Art Museum', town: 'Funchal', what: 'Trick-art rooms for silly photos', side: 'south' },
+  { group: 'see', name: 'Museu da Baleia', town: 'Caniçal', what: 'Life-size whales in an old whaling village', side: 'south' },
+  { group: 'see', name: 'Aquário da Madeira', town: 'Porto Moniz', what: 'Atlantic sea life inside an old fort', side: 'north' },
+  { group: 'poncha', name: 'Taberna da Poncha', town: 'Serra de Água', what: 'The famous one, walls full of business cards', side: 'south' },
+  { group: 'poncha', name: 'A Venda do André', town: 'Quinta Grande', what: 'Poncha since the 1950s, decor untouched', side: 'south' },
+  { group: 'poncha', name: 'A Mercadora', town: 'Funchal', what: 'A hidden bar behind an old Funchal shop', side: 'south' },
+  { group: 'poncha', name: 'Os Castrinhos', town: 'Funchal', what: 'Tamarillo poncha above the banana fields', side: 'south' },
+  { group: 'poncha', name: 'Bar Number Two', town: 'Câmara de Lobos', what: 'Odd flavours by the fishing boats', side: 'south' },
+  { group: 'poncha', name: 'Engenhos do Norte', town: 'Porto da Cruz', what: 'Poncha at a working rum mill', side: 'north' },
+  { group: 'play', name: 'Go Kart Madeira', town: 'Água de Pena', what: 'Indoor karting near Machico', side: 'south' },
+  { group: 'play', name: 'Casino da Madeira', town: 'Funchal', what: "Niemeyer's casino, open from 3 pm", side: 'south' },
+  { group: 'play', name: 'Mercado dos Lavradores', town: 'Funchal', what: 'Exotic fruit, flowers and the fish hall', side: 'south' },
 ];
 export const mapsUrl = (p) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.name}, ${p.town}, Madeira`)}`;
 

@@ -73,17 +73,17 @@ window.__rainyChecks = async function ({ tap } = {}) {
     const badLink = links.find((a) => { try { const u = new URL(a.href); return u.host !== 'www.google.com' || !u.pathname.startsWith('/maps') || a.target !== '_blank' || !/noopener/.test(a.rel); } catch { return true; } });
     check('every place opens in Google Maps, in a new tab', !badLink, badLink?.href || '');
     const names = links.map((a) => a.querySelector('.pn').textContent);
-    check('poncha, go-karting and the casino are in it', names.some((n) => /Poncha/.test(n)) && links.some((a) => /kart/i.test(a.textContent)) && names.includes('Casino da Madeira'));
+    check('poncha bars, go-karting and the casino are in it', [...card.querySelectorAll('h3')].some((h) => /Poncha/.test(h.textContent)) && links.some((a) => /kart/i.test(a.textContent)) && names.includes('Casino da Madeira'));
     check('wet in the hills, dry in the south: the lede says so', /south coast stays drier/.test(card.querySelector('.lede').textContent), card.querySelector('.lede').textContent);
-    const see = [...card.querySelectorAll('.places')][0].querySelectorAll('.pw');
-    const towns = [...see].map((e) => e.textContent.split(' · ')[0]);
-    const firstNorth = towns.findIndex((t) => /São Vicente|Porto Moniz/.test(t));
-    check('places on the drier side come first', firstNorth > 0 && towns.slice(firstNorth).every((t) => /São Vicente|Porto Moniz/.test(t)), towns.join(', '));
+    const sides = [...[...card.querySelectorAll('.places')][0].querySelectorAll('a.place')].map((a) => a.dataset.side);
+    const firstNorth = sides.indexOf('north');
+    check('places on the drier side come first', firstNorth > 0 && sides.slice(firstNorth).every((x) => x === 'north'), sides.join(', '));
+    check('no middle dots between words', !/\u00b7/.test(card.textContent + tip.textContent));
     // layout: on screen, under the buttons, above the timeline, no text cut off or on top of other text
     const r = box(card), topBtns = [...document.querySelectorAll('#top .actions button')].map(box);
     check('the guide sits on screen, below the buttons and above the timeline', onScreen(r) && topBtns.every((b) => r.top >= b.bottom - 0.5) && r.bottom <= box($('timeline')).top + 0.5,
       `${r.left.toFixed(0)},${r.top.toFixed(0)} ${r.width.toFixed(0)}x${r.height.toFixed(0)}; timeline top ${box($('timeline')).top.toFixed(0)}`);
-    const cut = [...card.querySelectorAll('.pn, .pw, .lede, .title, .cap, .foot')].filter((e) => e.scrollWidth > e.clientWidth + 1 || box(e).right > r.right + 0.5);
+    const cut = [...card.querySelectorAll('.pn, .pw, .lede, .title, .cap')].filter((e) => e.scrollWidth > e.clientWidth + 1 || box(e).right > r.right + 0.5);
     check('no text in the guide is cut off or runs past its edge', !cut.length, cut.map((e) => e.textContent.slice(0, 30)).join(' | '));
     const rows = links.map((a) => [box(a.querySelector('.pn')), box(a.querySelector('.pw')), box(a.querySelector('.go'))]);
     const clash = rows.findIndex(([n, w, g]) => overlap(n, w) || overlap(n, g) || overlap(w, g));
