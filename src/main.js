@@ -69,7 +69,11 @@ const rainy = createRainy({ show, hide, isOpen, getData: () => S.data, getTime: 
 S.rainy = rainy;
 $('layersBtn').onclick = (e) => { e.stopPropagation(); rainy.close(); setPopover('info', 'infoBtn', false); setPopover('layers', 'layersBtn', !isOpen($('layers'))); };
 $('infoBtn').onclick = (e) => { e.stopPropagation(); rainy.close(); setPopover('layers', 'layersBtn', false); if (!isOpen($('info'))) renderInfo(); setPopover('info', 'infoBtn', !isOpen($('info'))); };
-$('rainBtn').addEventListener('click', () => { setPopover('layers', 'layersBtn', false); setPopover('info', 'infoBtn', false); });
+$('rainBtn').addEventListener('click', () => { setPopover('layers', 'layersBtn', false); setPopover('info', 'infoBtn', false); setPopover('sos', 'sosBtn', false); });
+// emergency numbers: the SOS pill at the end of the timeline opens and closes its sheet
+$('sosBtn').onclick = (e) => { e.stopPropagation(); rainy.close(); setPopover('layers', 'layersBtn', false); setPopover('info', 'infoBtn', false); setPopover('sos', 'sosBtn', !isOpen($('sos'))); };
+$('sosClose').onclick = () => setPopover('sos', 'sosBtn', false);
+
 // Any touch or click outside an open popover closes it, the map included. Registered on window in
 // the capture phase, before the map's gesture handler, which keeps map touches to itself.
 let popClosedAt = -1e9;
@@ -77,12 +81,14 @@ window.addEventListener('pointerdown', (e) => {
   let closed = false;
   if (isOpen($('layers')) && !$('layers').contains(e.target) && !$('layersBtn').contains(e.target)) { setPopover('layers', 'layersBtn', false); closed = true; }
   if (isOpen($('info')) && !$('info').contains(e.target) && !$('infoBtn').contains(e.target)) { setPopover('info', 'infoBtn', false); closed = true; }
+  if (isOpen($('sos')) && !$('sos').contains(e.target) && !$('sosBtn').contains(e.target)) { setPopover('sos', 'sosBtn', false); closed = true; }
   if (rainy.isOpen() && !rainy.contains(e.target)) { rainy.close(); closed = true; }
   if (closed) popClosedAt = performance.now();
 }, { capture: true });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { // closes the top-most thing that is open
     if (isOpen($('pipeModal'))) hide($('pipeModal'));
+    else if (isOpen($('sos'))) setPopover('sos', 'sosBtn', false);
     else if (isOpen($('info'))) setPopover('info', 'infoBtn', false);
     else if (rainy.isOpen()) rainy.close();
     else if (isOpen($('layers'))) setPopover('layers', 'layersBtn', false);
@@ -365,7 +371,7 @@ new ResizeObserver(() => {
 function setCalm(on) {
   settleIntro();
   document.body.classList.toggle('calm', on);
-  if (on) { setPopover('layers', 'layersBtn', false); setPopover('info', 'infoBtn', false); rainy.close(); }
+  if (on) { setPopover('layers', 'layersBtn', false); setPopover('info', 'infoBtn', false); setPopover('sos', 'sosBtn', false); rainy.close(); }
 }
 function pickSpot(sp) {
   flyTo(sp.lon, sp.lat, 14);
