@@ -128,11 +128,12 @@ def run_profile(name, size, phone, sizes, port, shots):
             shot(f"5-{label.replace(' ', '-')}")
         d.execute_script("document.getElementById('trailCard').hidden || document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}))")
         for label, js in [('layers', "document.getElementById('layersBtn').click()"), ('info', "document.getElementById('layersBtn').click(); document.getElementById('infoBtn').click()"),
-                          ('pipeline', "document.getElementById('infoBtn').click(); document.getElementById('pipeBtn').click()")]:
+                          ('rainy day guide', "document.getElementById('infoBtn').click(); document.getElementById('rainBtn').click()"),
+                          ('pipeline', "document.getElementById('rainBtn').click(); document.getElementById('pipeBtn').click()")]:
             d.execute_script(js); time.sleep(2)
             bad = d.execute_script(LAYOUT_AUDIT)
             results.append((name, f'layout with {label} open: no text overlaps or leaves the screen', not bad, '; '.join(bad)))
-            shot(f'4-{label}')
+            shot(f"4-{label.replace(' ', '-')}")
         errs = d.execute_script("return (window.__errs || []).join(' | ')")
         results.append((name, 'no page errors', not errs, errs))
     finally:
