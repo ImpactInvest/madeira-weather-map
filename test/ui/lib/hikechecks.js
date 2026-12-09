@@ -35,8 +35,7 @@ window.__hikeChecks = async function ({ tap } = {}) {
       await tap(r.left + r.width / 2, r.top + r.height / 2); await until(() => S.selTrail === L.ref && !card.hidden, 3000); await wait(450);
       check('a tap on a route marker opens its card with a grade', S.selTrail === L.ref && /^(Likely )?(Easy|Medium|Hard|easy|medium|hard)/.test(card.querySelector('.grade .g')?.textContent), `${L.ref.code}: ${card.querySelector('.grade')?.textContent}`);
     } else check('a route marker is in view to tap', false);
-    // the weather line covers 8:00 to 18:00; late in the evening today has no daylight hours left in
-    // the forecast, so the line rightly stays empty. Put the timeline on tomorrow at noon first.
+    // pin a day on purpose, so the check reads the same whatever the clock says: tomorrow at noon
     { const sl = $('time'), noon = new Date(S.data.times[0]); noon.setUTCDate(noon.getUTCDate() + 1); noon.setUTCHours(12, 0, 0, 0);
       sl.value = String(Math.min(+sl.max, noon.getTime())); sl.dispatchEvent(new Event('input', { bubbles: true })); await wait(300); }
     await open(easy);
