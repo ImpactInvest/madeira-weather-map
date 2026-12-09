@@ -14,6 +14,7 @@ import { createGovernor } from './governor.js';
 import { createTrails } from './trails.js';
 import { directionsUrl } from './trailheads.js';
 import { gradeOf, hikeWeather, dayOf, GRADE_NAME } from './hikes.js';
+import { createRainy } from './rainyui.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -56,18 +57,24 @@ function hide(el) {
 }
 if (params.has('pipeline')) { show($('pipeModal')); pipe.renderGraph($('pipeGraph')); }
 const setPopover = (id, btn, open) => { (open ? show : hide)($(id)); $(btn).setAttribute('aria-expanded', String(open)); };
-$('layersBtn').onclick = (e) => { e.stopPropagation(); setPopover('layers', 'layersBtn', !isOpen($('layers'))); };
+// the rainy day guide: one popover among the others, so opening one puts the rest away
+const rainy = createRainy({ show, hide, isOpen, getData: () => S.data, getTime: () => S.t });
+S.rainy = rainy;
+$('layersBtn').onclick = (e) => { e.stopPropagation(); rainy.close(); setPopover('layers', 'layersBtn', !isOpen($('layers'))); };
+$('rainBtn').addEventListener('click', () => { setPopover('layers', 'layersBtn', false); });
 // Any touch or click outside an open popover closes it, the map included. Registered on window in
 // the capture phase, before the map's gesture handler, which keeps map touches to itself.
 let popClosedAt = -1e9;
 window.addEventListener('pointerdown', (e) => {
   let closed = false;
   if (isOpen($('layers')) && !$('layers').contains(e.target) && !$('layersBtn').contains(e.target)) { setPopover('layers', 'layersBtn', false); closed = true; }
+  if (rainy.isOpen() && !rainy.contains(e.target)) { rainy.close(); closed = true; }
   if (closed) popClosedAt = performance.now();
 }, { capture: true });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { // closes the top-most thing that is open
     if (isOpen($('pipeModal'))) hide($('pipeModal'));
+    else if (rainy.isOpen()) rainy.close();
     else if (isOpen($('layers'))) setPopover('layers', 'layersBtn', false);
     else if (S.selCam) selectCam(null);
     else if (S.selTrail) selectTrail(null);
@@ -187,6 +194,7 @@ function setTime(t, fromSlider) {
     rain.push(a ? (a[i0] ?? 0) * (1 - mix) + (a[i0 + 1] ?? 0) * mix : 0);
   }
   S.view.setRain(rain);
+  rainy.refresh();
   const sp = sunPosition(S.t, ISLAND.lat, ISLAND.lon);
   S.view.setSun(sunVector(sp), sp.altitude);
   S.wind.setGain(0.2 + 0.4 * Math.min(Math.max((sp.altitude + 4) / 14, 0), 1));
@@ -312,7 +320,7 @@ new ResizeObserver(() => {
 function setCalm(on) {
   settleIntro();
   document.body.classList.toggle('calm', on);
-  if (on) setPopover('layers', 'layersBtn', false);
+  if (on) { setPopover('layers', 'layersBtn', false); rainy.close(); }
 }
 function pickSpot(sp) {
   flyTo(sp.lon, sp.lat, 14);
