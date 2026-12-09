@@ -14,15 +14,32 @@
 <body>
 <canvas id="gl"></canvas>
 <div id="veil" aria-hidden="true">
-  <div class="leaves"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="veil-bg"><div id="veilPhoto"></div></div>
   <div class="veil-in">
-    <img class="veil-bird" src="assets/rooster.png" alt="" width="84" height="84">
-    <h1>Madeira</h1>
+    <div class="veil-plate"></div>
+    <div class="veil-birdbox"><img class="veil-bird" src="assets/rooster.png" alt="" width="84" height="84"></div>
+    <h1><span class="veil-name">Madeira</span></h1>
     <p class="veil-hello">Olá, welcome</p>
     <p id="veilMsg">Reading the sky…</p>
     <div class="veil-dots"><i></i><i></i><i></i></div>
   </div>
 </div>
+<script>
+  // a different photo of the island on each visit (never the same one twice in a row); it fades in
+  // over the warm gradient once it has loaded, so a slow connection never shows a half-drawn picture
+  (function () {
+    var P = [['ponta', '42% 50%'], ['cliffs', '55% 50%'], ['peaks', '38% 60%'], ['cloudsea', '45% 62%'], ['lourenco', '40% 50%']];
+    var last = -1; try { last = +(localStorage.getItem('veilPhoto') || -1); } catch (e) {}
+    var i = Math.floor(Math.random() * (P.length - 1)); if (last >= 0 && i >= last) i++;
+    try { localStorage.setItem('veilPhoto', i); } catch (e) {}
+    var big = Math.max(innerWidth, innerHeight) * (window.devicePixelRatio || 1) > 1900;
+    var src = 'assets/welcome/' + P[i][0] + (big ? '-2400' : '-1600') + '.webp';
+    var el = document.getElementById('veilPhoto'), im = new Image();
+    el.dataset.photo = P[i][0];
+    im.onload = function () { el.style.backgroundImage = 'url(' + src + ')'; el.style.backgroundPosition = P[i][1]; el.classList.add('on'); };
+    im.src = src;
+  })();
+</script>
 <script>
   // a few kind words while the map wakes up, each fading softly into the next
   (function () {
