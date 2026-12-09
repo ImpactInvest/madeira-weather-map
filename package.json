@@ -9,7 +9,7 @@
     "dev": "vercel dev",
     "pipeline": "node scripts/run_pipeline.mjs",
     "test": "node --test test/*.test.mjs",
-    "test:ui": "node test/ui/gestures.e2e.cjs && node test/ui/trackpad.e2e.cjs && node test/ui/timeline.e2e.cjs && node test/ui/markers.e2e.cjs && node test/ui/layout.e2e.cjs && node test/ui/smooth.e2e.cjs && node test/ui/startup.e2e.cjs && node test/ui/devices.e2e.cjs && node test/ui/trails.e2e.cjs && node test/ui/polish.e2e.cjs && node test/ui/hikes.e2e.cjs && node test/ui/icons.e2e.cjs",
+    "test:ui": "node test/ui/gestures.e2e.cjs && node test/ui/trackpad.e2e.cjs && node test/ui/timeline.e2e.cjs && node test/ui/markers.e2e.cjs && node test/ui/layout.e2e.cjs && node test/ui/smooth.e2e.cjs && node test/ui/startup.e2e.cjs && node test/ui/devices.e2e.cjs && node test/ui/trails.e2e.cjs && node test/ui/starts.e2e.cjs && node test/ui/polish.e2e.cjs && node test/ui/hikes.e2e.cjs && node test/ui/icons.e2e.cjs",
     "test:safari:gestures": "xvfb-run -a -s \"-screen 0 1600x1000x24\" python3 test/ui/webkit/gestures.py",
     "test:safari": "bash scripts/safari_test.sh",
     "test:all": "npm test && npm run test:ui && npm run test:safari"
