@@ -1,5 +1,6 @@
 // Timeline steadiness: while the slider is dragged or the forecast plays, the track must not change
-// size and the thumb must stay under the pointer.   node test/ui/timeline.e2e.cjs
+// size and the thumb must stay under the pointer. Then, at each size, the shared checks in
+// lib/timelinechecks.js: two hours back, now/sunrise/sunset ticks on their moments, tidy labels.   node test/ui/timeline.e2e.cjs
 const engine = require('playwright')[process.env.BROWSER || 'chromium']; // BROWSER=webkit runs it in Safari's engine
 const {openApp}=require('./lib/harness.cjs');
 const http=require('http'),fs=require('fs'),path=require('path');
@@ -14,7 +15,8 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
  const res=[]; const check=(name,ok,detail)=>{res.push(ok);console.log((ok?'PASS ':'FAIL ')+name+'  '+detail);};
  const geo=()=>p.evaluate(()=>{const t=document.getElementById('track').getBoundingClientRect(),s=document.getElementById('time'),
    f=(+s.value-+s.min)/(+s.max-+s.min),thumb=t.left+f*t.width;return {w:t.width,l:t.left,thumb};});
- for (const [w,h] of [[1280,800],[700,1000],[390,760],[844,390]]) {
+ await p.addScriptTag({path:path.join(__dirname,'lib','timelinechecks.js')});
+ for (const [w,h] of [[1280,800],[700,1000],[390,760],[320,640],[844,390]]) {
    await p.setViewportSize({width:w,height:h}); await p.waitForTimeout(700);
    await p.evaluate(()=>document.getElementById('now').click()); await p.waitForTimeout(300);
    let g=await geo(); const y=await p.evaluate(()=>{const r=document.getElementById('time').getBoundingClientRect();return r.top+r.height/2;});
@@ -30,6 +32,7 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
    await p.evaluate(()=>document.getElementById('play').click());
    const dp=Math.max(...pw)-Math.min(...pw);
    check(`${w}×${h}: track keeps its size while playing`,dp<0.5,`width varied ${dp.toFixed(1)} px`);
+   for (const [n,ok,d] of await p.evaluate(()=>window.__timelineChecks())) check(`${w}×${h}: ${n}`,ok,d);
  }
  console.log(res.every(Boolean)?'ALL PASS':`${res.filter(x=>!x).length} FAILED`);process.exitCode=res.every(Boolean)?0:1;
  await b.close();srv.close();});

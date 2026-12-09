@@ -12,6 +12,8 @@ import { modelSkyCover, modelInCloud } from './compare.js';
 import { createCameraRig } from './camera.js';
 import { createGovernor } from './governor.js';
 import { createTrails } from './trails.js';
+import { directionsUrl } from './trailheads.js';
+import { gradeOf, hikeWeather, dayOf, GRADE_NAME } from './hikes.js';
 import { contourLabelSpots } from './contours.js';
 
 const $ = (id) => document.getElementById(id);
@@ -19,6 +21,7 @@ const params = new URLSearchParams(location.search);
 const fmtTime = new Intl.DateTimeFormat('en-GB', { timeZone: TIMEZONE, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const fmtHM = new Intl.DateTimeFormat('en-GB', { timeZone: TIMEZONE, hour: '2-digit', minute: '2-digit' });
 const fmtDay = new Intl.DateTimeFormat('en-GB', { timeZone: TIMEZONE, weekday: 'short', day: 'numeric' });
+const fmtWd = new Intl.DateTimeFormat('en-GB', { timeZone: TIMEZONE, weekday: 'short' });
 const fmtDate = new Intl.DateTimeFormat('en-GB', { timeZone: TIMEZONE, weekday: 'short', day: 'numeric', month: 'short' });
 const dayKey = (t) => fmtDate.format(t);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -210,7 +213,7 @@ function reportModels() {
 // ---------- time
 function setTime(t, fromSlider) {
   const d = S.data;
-  S.t = Math.min(Math.max(t, d.times[0]), d.times[d.times.length - 1]);
+  S.t = Math.min(Math.max(t, S.t0 ?? d.times[0]), d.times[d.times.length - 1]);
   if (!fromSlider) $('time').value = String(S.t);
   const f = (S.t - d.times[0]) / 3600000;
   const i0 = Math.min(Math.floor(f), d.times.length - 2), mix = f - i0;
@@ -237,7 +240,8 @@ function setTime(t, fromSlider) {
   const hours = (S.t - d.times[0]) / 3600000;
   S.view.cloudMat.uniforms.uDrift.value.set(-w[0] * 3.6 * hours * 0.085, 0, w[1] * 3.6 * hours * 0.085);
   $('clock').textContent = fmtHM.format(S.t);
-  $('sunInfo').textContent = fmtDay.format(S.t); // weekday and date: the forecast spans only a few days
+  $('sunInfo').textContent = fmtDay.format(S.t);
+  if (S.selTrail) trailWeather(); // weekday and date: the forecast spans only a few days
 }
 const setPlaying = (on) => { S.playing = on; $('playIcon').setAttribute('d', on ? 'M7 5h4v14H7zM13 5h4v14h-4z' : 'M8 5v14l11-7z'); $('play').setAttribute('aria-label', on ? 'Pause' : 'Play'); };
 $('time').oninput = (e) => { setPlaying(false); setTime(+e.target.value, true); };
@@ -248,45 +252,83 @@ $('toSunset').onclick = () => {
   if (e) setTime(e.t - 20 * 60000);
 };
 
+// The timeline starts two hours before now (on a 5-minute step, the slider's step) so the last
+// couple of hours can be looked back at, and runs to the end of the forecast.
+const BACK = 2 * 3600000, STEP = 5 * 60000;
+function windowStart() {
+  const d = S.data, end = d.times[d.times.length - 1];
+  return Math.min(Math.max(Math.floor((Date.now() - BACK) / STEP) * STEP, d.times[0]), end - 3600000);
+}
 function buildTimeline() {
-  const d = S.data, a = d.times[0], b = d.times[d.times.length - 1], span = b - a;
+  const d = S.data, a = windowStart(), b = d.times[d.times.length - 1], span = b - a;
+  S.t0 = a;
   const sl = $('time');
-  sl.min = String(a); sl.max = String(b); sl.step = String(5 * 60000);
+  sl.min = String(a); sl.max = String(b); sl.step = String(STEP);
   S.events = sunEvents(a - 86400000, b + 86400000, ISLAND.lat, ISLAND.lon);
   const pct = (t) => `${(Math.min(Math.max((t - a) / span, 0), 1) * 100).toFixed(3)}%`;
+  const seg = (cls, t0, t1) => `<div class="${cls}" style="left:${pct(t0)};width:calc(${pct(t1)} - ${pct(t0)})"></div>`;
   let html = '', lbl = '';
-  // daylight is the bright part of the track; the hour before sunset glows
+  // daylight is the bright part of the track; the hour after sunrise and the hour before sunset glow
   const ev = S.events.filter((x) => x.t > a && x.t < b);
   let night = sunPosition(a, ISLAND.lat, ISLAND.lon).altitude < 0, start = a;
   for (const e of [...ev, { t: b, type: 'end' }]) {
-    if (!night) html += `<div class="seg-d" style="left:${pct(start)};width:calc(${pct(e.t)} - ${pct(start)})"></div>`;
-    if (e.type === 'sunset') html += `<div class="seg-g" style="left:${pct(Math.max(e.t - 5400000, a))};width:calc(${pct(e.t)} - ${pct(Math.max(e.t - 5400000, a))})"></div>`;
+    if (!night) html += seg('seg-d', start, e.t);
     start = e.t; night = e.type === 'sunset';
   }
-  $('trackBg').innerHTML = html;
-  const taken = [];
-  for (const e of ev.filter((x) => x.type === 'sunset')) { lbl += `<span class="sun" style="left:${pct(e.t)}">${fmtHM.format(e.t)}</span>`; taken.push(e.t); }
-  // the days, at midnight (island time), and the sunset times: nothing more
-  for (let t = Math.ceil(a / 3600000) * 3600000; t < b; t += 3600000) {
-    if (fmtHM.format(t) !== '00:00') continue;
-    if (taken.some((x) => Math.abs(x - t) < span * 0.07) || (t - a) < span * 0.03 || (b - t) < span * 0.03) continue;
-    lbl += `<span style="left:${pct(t)}">${fmtDay.format(t)}</span>`;
+  for (const e of ev) {
+    if (e.type === 'sunrise') html += seg('seg-r', e.t, Math.min(e.t + 3600000, b));
+    else html += seg('seg-g', Math.max(e.t - 3600000, a), e.t);
   }
-  if (Date.now() > a && Date.now() < b) lbl += `<span class="nowtick" style="left:${pct(Date.now())}"></span>`;
-  $('trackLabels').innerHTML = lbl;
+  $('trackBg').innerHTML = html;
+  // every label hangs under a small tick at its exact moment on the bar: now, sunrise, sunset,
+  // and the day names at midnight (island time). Nothing more.
+  const now = Date.now();
+  if (now >= a && now <= b) lbl += `<span class="mark now" style="left:${pct(now)}">Now</span>`;
+  for (const e of ev) lbl += `<span class="mark ${e.type === 'sunset' ? 'set' : 'rise'}" style="left:${pct(e.t)}" aria-label="${e.type === 'sunset' ? 'Sunset' : 'Sunrise'} ${fmtHM.format(e.t)}">${fmtHM.format(e.t)}</span>`;
+  for (let t = Math.ceil(a / 3600000) * 3600000; t < b; t += 3600000) {
+    if (fmtHM.format(t) === '00:00') lbl += `<span class="mark day" style="left:${pct(t)}" data-long="${fmtDay.format(t)}" data-short="${fmtWd.format(t)}"></span>`;
+  }
+  const box = $('trackLabels');
+  box.classList.add('instant'); // a rebuilt label appears where it belongs, without a fade
+  box.innerHTML = lbl;
   declutterLabels();
+  requestAnimationFrame(() => requestAnimationFrame(() => box.classList.remove('instant')));
 }
+// Keep the start at "two hours ago" while the app stays open; never while the slider is held.
+setInterval(() => {
+  if (!S.data || S.t0 === windowStart() || document.querySelector('#time:active')) return;
+  buildTimeline();
+  setTime(S.t);
+}, 30000);
 
-// a day name that would touch a sunset time or another day name is faded out, measured in pixels so
-// it holds on the narrowest phone; sunset times win, then days from left to right
+// Labels never touch: now wins, then sunsets, sunrises and the day names. A now, sunrise or sunset
+// label that would leave the bar is pinned to the bar's end (its tick stays on its moment). A day
+// name starts at its midnight tick and may shorten to the weekday or slide a little to the right to
+// make room, else it fades out. Measured in pixels, so it holds on the narrowest phone.
+const GAP = 6, DAY_SLIDE = 36;
 function declutterLabels() {
   const box = $('trackLabels'), W = box.clientWidth, kept = [];
-  const spans = [...box.querySelectorAll('span:not(.nowtick)')];
-  for (const e of [...spans.filter((x) => x.classList.contains('sun')), ...spans.filter((x) => !x.classList.contains('sun'))]) {
-    const c = (parseFloat(e.style.left) / 100) * W, h = e.offsetWidth / 2 + 1.5;
-    const off = !e.classList.contains('sun') && (c - h < 0 || c + h > W || kept.some(([l, r]) => c - h < r && c + h > l));
+  const rank = (e) => (e.classList.contains('now') ? 0 : e.classList.contains('set') ? 1 : e.classList.contains('rise') ? 2 : 3);
+  const free = (l, r) => l >= 0 && r <= W && !kept.some(([p, q]) => l < q + GAP && r > p - GAP);
+  for (const e of [...box.querySelectorAll('span')].sort((x, y) => rank(x) - rank(y))) {
+    const c = (parseFloat(e.style.left) / 100) * W, w = e.offsetWidth;
+    let dx = 0, l, r, off;
+    if (rank(e) === 3) { // "Thu 10", or just "Thu" where that is all that fits
+      const fits = () => { const w = e.offsetWidth; for (dx = 0; dx <= DAY_SLIDE; dx += 2) if (free(c + dx, c + dx + w)) return w; return 0; };
+      e.textContent = e.dataset.long;
+      let w2 = fits();
+      if (!w2) { e.textContent = e.dataset.short; w2 = fits(); }
+      off = !w2; if (off) dx = 0;
+      l = c + dx; r = l + w2;
+    } else {
+      const icon = rank(e) > 0 ? 12 : 0; // the little sun hangs left of the time
+      l = c - w / 2 - icon; r = c + w / 2;
+      if (l < 0) dx = -l; else if (r > W) dx = W - r;
+      l += dx; r += dx; off = !free(l, r);
+    }
+    e.style.setProperty('--dx', `${dx}px`);
     e.classList.toggle('off', off);
-    if (!off) kept.push([c - h, c + h]);
+    if (!off) kept.push([l, r]);
   }
 }
 new ResizeObserver(declutterLabels).observe($('trackLabels'));
@@ -569,6 +611,13 @@ function tapTrail(at) {
   if (S.selTrail) { selectTrail(null); return true; }
   return false;
 }
+// where the route starts, and a link that opens directions to it in Google Maps
+function startRow(st) {
+  if (!st) return '';
+  return `<div class="start"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
+    <span class="where">Starts at <b>${esc(st.name)}</b>${st.via ? `, ${esc(st.via)}` : ''}</span>
+    <a class="go" href="${esc(directionsUrl(st))}" target="_blank" rel="noopener" aria-label="Directions to ${esc(st.name)} in Google Maps">Directions</a></div>`;
+}
 function selectTrail(t) {
   if (t === S.selTrail) return;
   S.selTrail = t;
@@ -581,13 +630,34 @@ function selectTrail(t) {
   if (isOpen(card)) { card.classList.remove('fresh'); void card.offsetWidth; card.classList.add('fresh'); }
   const heights = t.highM - t.lowM < 30 ? `around ${t.highM} m` : `${t.lowM} to ${t.highM} m`;
   card.innerHTML = `<div class="head"><span class="title"><span class="code">${esc(t.code)}</span>${esc(t.name)}</span><button class="x" id="trailClose" aria-label="Close">×</button></div>
-    <div class="meta">${t.km} km · ${heights}${t.island === 'Porto Santo' ? ' · Porto Santo' : ''} · <a href="https://www.openstreetmap.org/relation/${t.osm}" target="_blank" rel="noopener">© OpenStreetMap</a></div>`;
+    <div class="meta">${t.km} km · ${heights}${t.island === 'Porto Santo' ? ' · Porto Santo' : ''} · <a href="https://www.openstreetmap.org/relation/${t.osm}" target="_blank" rel="noopener">© OpenStreetMap</a></div>
+    ${gradeRow(t)}${startRow(t.start)}`;
+  S.trailDay = null; trailWeather();
   $('trailClose').onclick = () => selectTrail(null);
   show(card);
   // frame the whole route, a little from the south so the slopes read
   const b = t.box, span = Math.hypot(b.x1 - b.x0, b.z1 - b.z0), cam = S.view.camera;
   const fit = Math.tan((cam.fov * Math.PI) / 360) * Math.min(cam.aspect, 1); // the narrower half-angle of the view
   S.rig.lookAt((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, Math.min(Math.max((span * 0.62) / fit + 2, 4), 60));
+}
+// how hard the route is (the official grade) and what the day on the timeline does to it
+function gradeRow(t) {
+  const g = gradeOf(t);
+  if (!g) return '';
+  const name = GRADE_NAME[g.grade];
+  return `<div class="grade"><span class="g ${g.grade}">${g.likely ? `Likely ${name.toLowerCase()}` : name}</span><span class="wx" id="trailWx"></span></div>`;
+}
+function trailWeather() {
+  const t = S.selTrail, el = $('trailWx');
+  if (!t || !el || !S.data) return;
+  const day = `${t.id} ${dayOf(S.t)} ${S.data.generated}`;
+  if (day === S.trailDay) return; // worked out once per route, day and forecast, not every frame
+  const first = S.trailDay == null; S.trailDay = day;
+  const w = hikeWeather(S.data, { lon: t.lon, lat: t.lat, highM: t.highM }, S.t), key = w ? w.text : '';
+  if (!first && key === el.textContent) return;
+  const put = () => { el.textContent = key; el.dataset.level = w ? w.level : ''; el.classList.remove('out'); };
+  if (first) { put(); return; }
+  el.classList.add('out'); clearTimeout(el._t); el._t = setTimeout(put, 180); // a calm cross-fade, never a jump
 }
 function buildFeeds() {
   $('feedGrid').innerHTML = S.cams.map((c) => `<div class="feed" data-id="${esc(c.id)}">${embedHtml(c, false)}<div class="capt">${esc(c.name)}</div></div>`).join('');
@@ -835,7 +905,7 @@ async function init() {
     const dt = Math.min(now - last, 100); last = now;
     if (S.playing) {
       const end = S.data.times[S.data.times.length - 1];
-      setTime(S.t >= end ? S.data.times[0] : S.t + dt * 1200); // 20 forecast-minutes per second
+      setTime(S.t >= end ? S.t0 : S.t + dt * 1200); // 20 forecast-minutes per second
     }
     cloudMat.uniforms.uClock.value = (now / 1000) * 0.35;
     S.wind.update(dt);

@@ -131,16 +131,29 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .when { flex: 0 0 92px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #clock { font: 600 var(--t-title2); letter-spacing: var(--ls-title2); font-variant-numeric: tabular-nums; }
 #sunInfo { color: var(--dim); font: var(--t-caption1); letter-spacing: var(--ls-caption1); white-space: nowrap; }
-#track { position: relative; flex: 1; height: 40px; min-width: 0; }
+#track { position: relative; flex: 1; height: 40px; min-width: 0; --rise: #f3c977; }
 #trackBg { position: absolute; left: 0; right: 0; top: 11px; height: 4px; border-radius: 2px; overflow: hidden; background: rgba(255, 255, 255, 0.12); }
 #trackBg .seg-d { position: absolute; top: 0; bottom: 0; background: rgba(255, 255, 255, 0.4); }
 #trackBg .seg-g { position: absolute; top: 0; bottom: 0; background: linear-gradient(90deg, rgba(236, 143, 62, 0), var(--accent)); }
+#trackBg .seg-r { position: absolute; top: 0; bottom: 0; background: linear-gradient(90deg, var(--rise), rgba(243, 201, 119, 0)); }
 #trackLabels { position: absolute; left: 0; right: 0; top: 24px; height: 14px; font: var(--t-caption2); letter-spacing: var(--ls-caption2); font-variant-numeric: tabular-nums; color: var(--dim); pointer-events: none; }
-#trackLabels span { position: absolute; transform: translateX(-50%); white-space: nowrap; transition: opacity 0.3s ease; }
+#trackLabels span { position: absolute; top: 0; transform: translateX(calc(-50% + var(--dx, 0px))); white-space: nowrap; transition: opacity 0.3s ease; }
+#trackLabels.instant span { transition: none; }
 #trackLabels span.off { opacity: 0; }
-#trackLabels span.sun { color: var(--accent); }
-#trackLabels span.nowtick { top: -17px; width: 1px; height: 10px; background: rgba(255, 255, 255, 0.7); transform: none; }
-#time { position: absolute; left: -9px; right: -9px; top: 0; width: calc(100% + 18px); height: 26px; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; cursor: pointer; }
+/* a tick from the bar down to the label, on the exact moment even when the label is pinned to an end */
+#trackLabels span.mark::before { content: ""; position: absolute; left: calc(50% - var(--dx, 0px)); top: -8px; width: 1px; height: 5px; margin-left: -0.5px; background: currentColor; opacity: 0.8; }
+#trackLabels span.day { transform: translateX(var(--dx, 0px)); }
+#trackLabels span.day::before { left: calc(0px - var(--dx, 0px)); margin-left: 0; opacity: 0.5; }
+#trackLabels span.now { color: var(--fg); font-weight: 600; }
+#trackLabels span.now::before { top: -16px; height: 13px; width: 2px; margin-left: -1px; border-radius: 1px; opacity: 1; }
+#trackLabels span.set { color: var(--accent); }
+#trackLabels span.rise { color: var(--rise); }
+/* a small sun on the horizon before the time: rising (arrow up) or setting (arrow down) */
+#trackLabels span.set::after, #trackLabels span.rise::after { content: ""; position: absolute; right: 100%; top: 1px; width: 10px; height: 10px; margin-right: 2px; background: currentColor;
+  -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
+#trackLabels span.rise::after { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M1 15.5h16' stroke='%23000' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M4.5 13.5a4.5 4.5 0 0 1 9 0z' fill='%23000'/%3E%3Cpath d='M6 5l3-3 3 3' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+#trackLabels span.set::after { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M1 15.5h16' stroke='%23000' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M4.5 13.5a4.5 4.5 0 0 1 9 0z' fill='%23000'/%3E%3Cpath d='M6 2l3 3 3-3' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+#time { position: absolute; z-index: 1; left: -9px; right: -9px; top: 0; width: calc(100% + 18px); height: 26px; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; cursor: pointer; }
 #time::-webkit-slider-runnable-track { background: transparent; height: 26px; }
 #time::-moz-range-track { background: transparent; height: 26px; }
 #time::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: 4px; background: var(--cream); border-radius: 50%; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.45); }
@@ -252,7 +265,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
   transition: opacity 0.8s ease, transform 1.2s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.9s ease; }
 #veil.gone .veil-in { opacity: 0; transform: translateY(calc(-3vh - 16px)) scale(0.98); filter: blur(4px); }
 .veil-in h1 { margin: 6px 0 0; font: 700 clamp(40px, 7vw, 68px)/1.1 var(--sans); letter-spacing: 0.004em; /* SF Pro's tracking at large sizes */ text-shadow: 0 2px 30px rgba(60, 30, 10, 0.35); }
-.veil-bird { display: block; margin: 0 auto; width: clamp(64px, 11vw, 84px); height: auto; transform-origin: 62% 95%;
+.veil-bird { display: block; margin: 0 auto; width: clamp(64px, 11vw, 84px); height: auto; transform-origin: 52% 95%;
   filter: drop-shadow(0 6px 14px rgba(60, 25, 5, 0.3)); animation: veil-bob 2.8s cubic-bezier(0.45, 0, 0.55, 1) infinite, veil-in 1s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .veil-hello { margin: 6px 0 0; font: 500 var(--t-headline); letter-spacing: var(--ls-headline); animation: veil-in 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.35s backwards; }
 #veilMsg { margin: 4px 0 20px; font: var(--t-subhead); letter-spacing: var(--ls-subhead); opacity: 0.8; min-height: 20px; transition: opacity 0.45s ease, transform 0.45s ease; animation: veil-in 0.9s ease 0.6s backwards; }
@@ -377,7 +390,29 @@ body.ready #compass { animation: fade 1.2s ease 0.8s backwards; }
 #trailCard .code { display: inline-block; margin-right: 8px; padding: 1px 7px; border-radius: 7px; background: #ff6b42; color: #2a120a; font: 700 var(--t-footnote); letter-spacing: 0; vertical-align: 1px; }
 #trailCard .meta { color: var(--dim); font: var(--t-footnote); letter-spacing: var(--ls-footnote); margin-top: 6px; -webkit-user-select: text; user-select: text; }
 #trailCard .meta a { color: inherit; text-decoration: none; }
+#trailCard .start { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 0.5px solid var(--faint); }
+#trailCard .start svg { flex: none; color: var(--accent); }
+#trailCard .start .where { flex: 1; min-width: 0; color: var(--dim); font: var(--t-footnote); letter-spacing: var(--ls-footnote); overflow-wrap: break-word; }
+#trailCard .start .where b { color: var(--fg); font-weight: 600; }
+#trailCard .start .go { flex: none; display: inline-flex; align-items: center; min-height: 32px; padding: 0 14px; border-radius: 16px; background: var(--cream); color: var(--ink);
+  font: 600 var(--t-footnote); letter-spacing: var(--ls-footnote); text-decoration: none; transition: background 0.18s ease, transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
+#trailCard .start .go:hover { background: #fff8ec; }
+#trailCard .start .go:active { transform: scale(0.96); }
 #trailCard:not([hidden]) { animation: rise 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+/* how hard the route is, and what the day on the timeline does to it */
+#trailCard .grade { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin-top: 9px; }
+#trailCard .g { flex: none; padding: 1px 8px; border-radius: 7px; font: 600 var(--t-footnote); letter-spacing: var(--ls-footnote); color: var(--ink); }
+#trailCard .g.easy { background: var(--good); }
+#trailCard .g.medium { background: var(--ok); }
+#trailCard .g.hard { background: var(--bad); color: #fff8ef; }
+#trailCard .wx { min-width: 0; flex: 1 1 12em; color: var(--dim); font: var(--t-footnote); letter-spacing: var(--ls-footnote); transition: opacity 0.22s ease; }
+#trailCard .wx:empty { display: none; }
+#trailCard .wx.out { opacity: 0; }
+#trailCard .wx[data-level="1"] { color: var(--fg); }
+#trailCard .wx[data-level="2"] { color: #ffd9c9; }
+#trailCard .wx::before { content: ''; display: inline-block; width: 6px; height: 6px; margin: 0 7px 1px 0; border-radius: 50%; background: var(--good); vertical-align: middle; }
+#trailCard .wx[data-level="1"]::before { background: var(--ok); }
+#trailCard .wx[data-level="2"]::before { background: var(--bad); }
 @media (max-width: 760px) { #trailCard { left: 12px; right: 12px; width: auto; max-width: none; } }
 @media (max-height: 480px) and (min-width: 601px) { #trailCard { right: auto; width: 320px; } }
 @media (min-width: 900px) { body.feeds-open #trailCard { left: 490px; } }
