@@ -71,11 +71,19 @@ window.__ticketChecks = async function ({ tap } = {}) {
   const slots = [...tix().querySelectorAll('.slots .chip:not([disabled])')];
   const pick = slots[Math.min(2, slots.length - 1)];
   pick.scrollIntoView({ inline: 'center', block: 'nearest' }); await wait(300);
-  const want = pick.dataset.h;
+  const want = pick.dataset.h, t0 = S.t, dayEl = q('.days .chip.on');
   await press(pick);
   const chosen = q('.slots .chip.on');
-  const at = new Intl.DateTimeFormat('en-GB', { timeZone: 'Atlantic/Madeira', hour: '2-digit', minute: '2-digit' }).format(S.t);
-  check('tapping an entry time chooses it and moves the map to that hour', chosen?.dataset.h === want && at === chosen.textContent.trim(), `chose ${chosen?.textContent.trim()}, map at ${at}`);
+  check('tapping an entry time chooses it in place: the same chip lights up, nothing is redrawn', chosen === pick && chosen?.dataset.h === want && q('.days .chip.on') === dayEl, `chose ${chosen?.textContent.trim()}`);
+  check('choosing a time leaves the weather on the map alone', S.t === t0, `${t0} then ${S.t}`);
+  const dchips = [...tix().querySelectorAll('.days .chip')], other = dchips[dchips.indexOf(dayEl) + 1];
+  if (other) {
+    await press(other); await until(() => q('.slots .chip'));
+    check('tapping another day keeps the same day chips and the map time', q('.days .chip.on') === other && dchips.every((d) => d.isConnected) && S.t === t0, `${S.t === t0}`);
+    await press(dayEl); await until(() => q('.slots .chip:not([disabled])'));
+    const back = [...tix().querySelectorAll('.slots .chip:not([disabled])')].find((c) => c.dataset.h === want);
+    if (back) await press(back);
+  }
   check('the page itself never moved', scrollX === 0 && scrollY === 0 && document.documentElement.scrollTop === 0 && document.body.scrollTop === 0);
 
   // step 2: who
@@ -149,6 +157,9 @@ window.__ticketChecks = async function ({ tap } = {}) {
   // a route the portal takes no bookings for offers no tickets
   await open('PR 9');
   check('a route SIMplifica takes no bookings for (PR 9) offers no tickets', !q('.tixBtn'), tix().innerHTML.slice(0, 60));
+  const off = q('.tixOff'), link = off && off.querySelector('a');
+  check('it says ticket sales are not active, with a link to SIMplifica opening in a new tab',
+    !!off && /active/.test(off.textContent) && !!link && link.href.startsWith('https://simplifica.madeira.gov.pt') && link.target === '_blank', off ? off.textContent : 'missing');
 
   renderer.render = realRender;
   try { localStorage.removeItem('mwm-tickets'); localStorage.removeItem('mwm-hiker'); } catch { /* ignore */ }

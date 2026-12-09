@@ -86,8 +86,9 @@ export function createTickets({ getData, setTime, demo = false }) {
   }
 
   // ---------- the views
+  const PORTAL = 'https://simplifica.madeira.gov.pt/';
   function offerHtml() {
-    if (!bookable(trail)) return ''; // SIMplifica takes no bookings for this route
+    if (!bookable(trail)) return `<p class="tixOff">Ticket sales aren't active for this route yet. Please check <a href="${PORTAL}" target="_blank" rel="noopener">SIMplifica</a>, the official booking site.</p>`;
     const k = mine();
     if (k) return `<button class="tixBtn mine" data-act="show"><span>Your booking</span><span class="v">${esc(fmtChip.format(k.at))}, ${hm(k.h)}</span></button>`;
     const q = quote(trail, { adults: 1, option: 'rija' });
@@ -117,7 +118,7 @@ export function createTickets({ getData, setTime, demo = false }) {
       }).join('')
         : '<span class="none">No times left on this day</span>';
     const line = st.gone ? 'That time has just filled up. Please choose another.'
-      : sky ? `${SKY_WORDS[sky]} at ${hm(st.h)}. The map shows that hour.${unsure() ? ' Places are confirmed when you pay.' : ''}` : chosen ? `No forecast this far ahead yet.${unsure() ? ' Places are confirmed when you pay.' : ''}` : wins ? 'Pick an entry time.' : '';
+      : sky ? `${SKY_WORDS[sky]} on the trail at ${hm(st.h)}.${unsure() ? ' Places are confirmed when you pay.' : ''}` : chosen ? `No forecast this far ahead yet.${unsure() ? ' Places are confirmed when you pay.' : ''}` : wins ? 'Pick an entry time.' : '';
     return `<div class="book">${navHtml('when')}
       ${opt}
       <div class="row days" role="group" aria-label="Day">${dayChips}</div>
@@ -203,26 +204,43 @@ export function createTickets({ getData, setTime, demo = false }) {
       row.scrollTo({ left: Math.max(0, l - (row.clientWidth - el.offsetWidth) / 2), behavior: instant || reduced() ? 'auto' : 'smooth' });
     }
   }
-  function rerender() { // the same step with new values: rows keep their scroll, nothing slides
+  function rerender() { // the same step with new values, changed in place: nothing redraws, rows keep their scroll
     if (!host) return;
-    const keep = [...host.querySelectorAll('.row')].map((r) => r.scrollLeft);
     const h0 = host.offsetHeight;
-    host.innerHTML = VIEWS[st.view]();
-    host.querySelectorAll('.row').forEach((r, i) => { r.scrollLeft = keep[i] ?? 0; });
+    const t = document.createElement('div');
+    t.innerHTML = VIEWS[st.view]();
+    patch(host, t);
     sizeTo(h0);
+  }
+  // change only what differs between the shown elements and the new ones, so chips, rows and fields stay put
+  function patch(a, b) {
+    const ak = [...a.childNodes], bk = [...b.childNodes];
+    for (let i = 0; i < bk.length; i++) {
+      const x = ak[i], y = bk[i];
+      if (!x) { a.appendChild(y); continue; }
+      if (x.nodeType !== y.nodeType || x.nodeName !== y.nodeName) { a.replaceChild(y, x); continue; }
+      if (x.nodeType !== 1) { if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue; continue; }
+      for (const at of [...x.attributes]) if (!y.hasAttribute(at.name)) x.removeAttribute(at.name);
+      for (const at of [...y.attributes]) if (x.getAttribute(at.name) !== at.value) x.setAttribute(at.name, at.value);
+      if (x.tagName === 'INPUT' && x !== document.activeElement && x.value !== y.value) x.value = y.value;
+      patch(x, y);
+    }
+    for (let i = ak.length - 1; i >= bk.length; i--) ak[i].remove();
   }
   const go = (view, dir) => morph(() => render(view), dir);
 
-  // the map follows the chosen entry time, when the forecast reaches it
-  function showOnMap() {
-    const w = windows()?.find((x) => x.h === st.h), d = getData();
-    if (w && d && w.at >= d.times[0] && w.at <= d.times[d.times.length - 1]) setTime(w.at);
-  }
+  // the map keeps the time the person chose on the timeline: booking never changes the weather shown
+  function showOnMap() {}
   async function loadDay() {
     const want = `${st.day}|${st.option}`;
     await fetchPlaces(st.day, st.option);
     if (!host || st.view !== 'when' || `${st.day}|${st.option}` !== want) return;
     rerender(); showOnMap();
+  }
+  // the other days load quietly in the background, so tapping one shows its times at once
+  async function prefetch() {
+    const t0 = trail;
+    for (const day of nextDays()) { if (trail !== t0 || !host) return; await fetchPlaces(day, st.option); }
   }
   async function firstOpenDay() {
     for (const day of nextDays()) {
@@ -240,7 +258,7 @@ export function createTickets({ getData, setTime, demo = false }) {
     if (act === 'book') {
       st = { ...st, adults: 1, kids: 0, care: 0, option: 'rija', h: null, tried: false, gone: false, me: { agree: false, ...load(ME, {}) } };
       go('when', 1);
-      firstOpenDay().then(() => { if (host && st.view === 'when') { rerender(); showOnMap(); } });
+      firstOpenDay().then(() => { if (host && st.view === 'when') { rerender(); showOnMap(); } prefetch(); });
       return;
     }
     if (act === 'show') { const k = mine(); morph(() => render('done', k), 1); return; }

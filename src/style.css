@@ -485,6 +485,8 @@ body.ready #compass { animation: fade 1.2s ease 0.8s backwards; }
 .skyline, .fine { color: var(--dim); font: var(--t-footnote); letter-spacing: var(--ls-footnote); }
 .skyline { margin: 0 0 6px; min-height: 18px; }
 .fine { margin-top: 8px; font: var(--t-caption1); letter-spacing: var(--ls-caption1); }
+.tixOff { margin: 10px 0 0; color: var(--dim); font: var(--t-footnote); letter-spacing: var(--ls-footnote); }
+.tixOff a { color: var(--fg); text-decoration: underline; text-underline-offset: 2px; }
 .seg { display: flex; padding: 2px; margin-bottom: 8px; border-radius: 10px; background: var(--faint); }
 .seg button { flex: 1; padding: 5px 6px; border-radius: 8px; font: 500 var(--t-footnote); letter-spacing: var(--ls-footnote); color: var(--dim); transition: background 0.22s ease, color 0.22s ease; }
 .seg button.on { background: rgba(255, 247, 234, 0.2); color: var(--fg); }
