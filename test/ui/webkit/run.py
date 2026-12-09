@@ -44,7 +44,7 @@ window.__tap = (x, y) => new Promise((done) => {
 
 LAYOUT_AUDIT = """
 const vis=(e)=>{for(let n=e;n&&n!==document.body;n=n.parentElement){const cs=getComputedStyle(n);if(cs.display==='none'||cs.visibility==='hidden'||+cs.opacity<0.05||n.hidden)return false;}return true;};
-const leaves=[...document.querySelectorAll('#top *, #timeline *, #info *, #layers *, #trailCard *, #camCard *, #hint, #banner, #compass')].filter(e=>[...e.childNodes].some(c=>c.nodeType===3&&c.textContent.trim())&&vis(e));
+const leaves=[...document.querySelectorAll('#top *, #timeline *, #info *, #layers *, #trailCard *, #camCard *, #sos *, #hint, #banner, #compass')].filter(e=>[...e.childNodes].some(c=>c.nodeType===3&&c.textContent.trim())&&vis(e));
 const boxes=leaves.map(e=>{const rg=document.createRange();rg.selectNodeContents(e);return {e,r:rg.getBoundingClientRect(),t:e.textContent.trim().slice(0,24)};}).filter(b=>b.r.width>0);
 const bad=[];
 for(let i=0;i<boxes.length;i++){const a=boxes[i];
@@ -128,11 +128,13 @@ def run_profile(name, size, phone, sizes, port, shots):
             shot(f"5-{label.replace(' ', '-')}")
         d.execute_script("document.getElementById('trailCard').hidden || document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}))")
         for label, js in [('layers', "document.getElementById('layersBtn').click()"), ('info', "document.getElementById('layersBtn').click(); document.getElementById('infoBtn').click()"),
-                          ('pipeline', "document.getElementById('infoBtn').click(); document.getElementById('pipeBtn').click()")]:
+                          ('rainy day guide', "document.getElementById('infoBtn').click(); document.getElementById('rainBtn').click()"),
+                          ('pipeline', "document.getElementById('rainBtn').click(); document.getElementById('pipeBtn').click()"),
+                          ('emergency numbers', "document.getElementById('pipeClose').click(); document.getElementById('sosBtn').click()")]:
             d.execute_script(js); time.sleep(2)
             bad = d.execute_script(LAYOUT_AUDIT)
             results.append((name, f'layout with {label} open: no text overlaps or leaves the screen', not bad, '; '.join(bad)))
-            shot(f'4-{label}')
+            shot(f"4-{label.replace(' ', '-')}")
         errs = d.execute_script("return (window.__errs || []).join(' | ')")
         results.append((name, 'no page errors', not errs, errs))
     finally:

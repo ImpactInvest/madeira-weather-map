@@ -20,6 +20,7 @@ first-time install.
 | Chrome, coast and panel motion only | `node test/ui/polish.e2e.cjs` | anywhere | about 3 min |
 | Chrome, route grades and the day's weather line | `node test/ui/hikes.e2e.cjs` | anywhere | about 2 min |
 | Chrome, the app icon (rooster) | `node test/ui/icons.e2e.cjs` | anywhere | under 1 min |
+| Chrome, emergency numbers (SOS) only, 5 screen sizes | `node test/ui/sos.e2e.cjs` | anywhere | about 4 min |
 | Chrome, the welcome screen (photo, glide) | `node test/ui/welcome.e2e.cjs` | anywhere | under 1 min |
 | Safari engine, phone | `npm run test:safari -- --only phone` | sandbox or Linux (WebKitGTK) | about 3 min |
 | Safari engine, laptop | `npm run test:safari -- --only laptop` | sandbox or Linux (WebKitGTK) | about 3 min |
