@@ -131,16 +131,29 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .when { flex: 0 0 92px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #clock { font: 600 var(--t-title2); letter-spacing: var(--ls-title2); font-variant-numeric: tabular-nums; }
 #sunInfo { color: var(--dim); font: var(--t-caption1); letter-spacing: var(--ls-caption1); white-space: nowrap; }
-#track { position: relative; flex: 1; height: 40px; min-width: 0; }
+#track { position: relative; flex: 1; height: 40px; min-width: 0; --rise: #f3c977; }
 #trackBg { position: absolute; left: 0; right: 0; top: 11px; height: 4px; border-radius: 2px; overflow: hidden; background: rgba(255, 255, 255, 0.12); }
 #trackBg .seg-d { position: absolute; top: 0; bottom: 0; background: rgba(255, 255, 255, 0.4); }
 #trackBg .seg-g { position: absolute; top: 0; bottom: 0; background: linear-gradient(90deg, rgba(236, 143, 62, 0), var(--accent)); }
+#trackBg .seg-r { position: absolute; top: 0; bottom: 0; background: linear-gradient(90deg, var(--rise), rgba(243, 201, 119, 0)); }
 #trackLabels { position: absolute; left: 0; right: 0; top: 24px; height: 14px; font: var(--t-caption2); letter-spacing: var(--ls-caption2); font-variant-numeric: tabular-nums; color: var(--dim); pointer-events: none; }
-#trackLabels span { position: absolute; transform: translateX(-50%); white-space: nowrap; transition: opacity 0.3s ease; }
+#trackLabels span { position: absolute; top: 0; transform: translateX(calc(-50% + var(--dx, 0px))); white-space: nowrap; transition: opacity 0.3s ease; }
+#trackLabels.instant span { transition: none; }
 #trackLabels span.off { opacity: 0; }
-#trackLabels span.sun { color: var(--accent); }
-#trackLabels span.nowtick { top: -17px; width: 1px; height: 10px; background: rgba(255, 255, 255, 0.7); transform: none; }
-#time { position: absolute; left: -9px; right: -9px; top: 0; width: calc(100% + 18px); height: 26px; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; cursor: pointer; }
+/* a tick from the bar down to the label, on the exact moment even when the label is pinned to an end */
+#trackLabels span.mark::before { content: ""; position: absolute; left: calc(50% - var(--dx, 0px)); top: -8px; width: 1px; height: 5px; margin-left: -0.5px; background: currentColor; opacity: 0.8; }
+#trackLabels span.day { transform: translateX(var(--dx, 0px)); }
+#trackLabels span.day::before { left: calc(0px - var(--dx, 0px)); margin-left: 0; opacity: 0.5; }
+#trackLabels span.now { color: var(--fg); font-weight: 600; }
+#trackLabels span.now::before { top: -16px; height: 13px; width: 2px; margin-left: -1px; border-radius: 1px; opacity: 1; }
+#trackLabels span.set { color: var(--accent); }
+#trackLabels span.rise { color: var(--rise); }
+/* a small sun on the horizon before the time: rising (arrow up) or setting (arrow down) */
+#trackLabels span.set::after, #trackLabels span.rise::after { content: ""; position: absolute; right: 100%; top: 1px; width: 10px; height: 10px; margin-right: 2px; background: currentColor;
+  -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
+#trackLabels span.rise::after { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M1 15.5h16' stroke='%23000' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M4.5 13.5a4.5 4.5 0 0 1 9 0z' fill='%23000'/%3E%3Cpath d='M6 5l3-3 3 3' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+#trackLabels span.set::after { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M1 15.5h16' stroke='%23000' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M4.5 13.5a4.5 4.5 0 0 1 9 0z' fill='%23000'/%3E%3Cpath d='M6 2l3 3 3-3' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+#time { position: absolute; z-index: 1; left: -9px; right: -9px; top: 0; width: calc(100% + 18px); height: 26px; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; cursor: pointer; }
 #time::-webkit-slider-runnable-track { background: transparent; height: 26px; }
 #time::-moz-range-track { background: transparent; height: 26px; }
 #time::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: 4px; background: var(--cream); border-radius: 50%; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.45); }
