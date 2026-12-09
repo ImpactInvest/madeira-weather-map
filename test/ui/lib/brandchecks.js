@@ -1,0 +1,69 @@
+// In-page checks for partner brands (brands/brands.js), shared by every runner (Chromium or WebKitGTK).
+// Without ?brand= (or with an unknown one) they prove the flag is off and the map is untouched;
+// with ?brand=<id> they prove the brand is fully on. window.__brandChecks({ tap }) -> [[name, ok, detail], ...]
+window.__brandChecks = async ({ tap }) => {
+  const $ = (id) => document.getElementById(id), out = [], S = window.__mwm;
+  const check = (name, ok, detail = '') => out.push([name, !!ok, detail]);
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = async (f, ms = 4000) => { const t = performance.now(); while (performance.now() - t < ms) { if (f()) return true; await sleep(30); } return !!f(); };
+  const asked = new URLSearchParams(location.search).get('brand');
+  const B = window.MWM_BRAND, root = document.documentElement;
+  const accent = getComputedStyle(root).getPropertyValue('--accent').trim().toLowerCase();
+  const homes = S.labels.filter((L) => L.kind === 'home');
+  const sheets = [...document.querySelectorAll('link[rel="stylesheet"]')].map((l) => l.getAttribute('href'));
+  if (!B) {
+    const tag = asked ? `(?brand=${asked}, not a brand)` : '(no ?brand=)';
+    check(`flag off ${tag}: the page carries no brand`, !root.hasAttribute('data-brand') && !document.querySelector('[data-branded]'));
+    check(`flag off ${tag}: only the app's own stylesheet loads`, sheets.length === 1 && sheets[0] === 'src/style.css', sheets.join(', '));
+    check(`flag off ${tag}: tab title is "Madeira Map"`, document.title === 'Madeira Map', document.title);
+    check(`flag off ${tag}: the corner says Madeira beside the rooster`, $('top').querySelector('h1').textContent.trim() === 'Madeira' && !!$('top').querySelector('h1 img.logo'));
+    check(`flag off ${tag}: default colours`, accent === '#ec8f3e', accent);
+    check(`flag off ${tag}: no brand markers on the map`, homes.length === 0, `${homes.length}`);
+    return out;
+  }
+  check('flag on: the page carries the brand', root.getAttribute('data-brand') === asked && B.id === asked, root.getAttribute('data-brand'));
+  check('flag on: the brand stylesheet is in force', sheets.includes(B.css) && accent !== '#ec8f3e', `--accent ${accent}`);
+  check('flag on: tab title names the brand', document.title === B.title, document.title);
+  const meta = document.querySelector('meta[name="theme-color"]').getAttribute('content');
+  check('flag on: the browser bar takes the brand colour', meta === B.themeColor, meta);
+  for (const where of ['top', 'veil']) {
+    const h = $(where).querySelector('h1');
+    const words = [...h.querySelectorAll('[class^="wm"]')].map((s) => s.textContent);
+    check(`flag on: the ${where === 'top' ? 'corner' : 'welcome screen'} shows the wordmark, not "Madeira"`,
+      words.join('|') === B.wordmark.join('|') && !h.querySelector('img') && h.getAttribute('aria-label') === B.name, words.join(' '));
+  }
+  // the wordmark keeps clear of the buttons on the right at this size
+  const wm = $('top').querySelector('h1').getBoundingClientRect(), act = document.querySelector('#top .actions').getBoundingClientRect();
+  check('the wordmark fits beside the buttons', wm.right + 8 <= act.left && wm.left >= 0, `${Math.round(wm.right)} px vs ${Math.round(act.left)} px`);
+  // what opens under the corner starts below the taller wordmark and its status line
+  const line = document.querySelector('#top .statusline').getBoundingClientRect();
+  $('infoBtn').click(); await until(() => !$('info').hidden, 2000); await sleep(500);
+  const infoTop = $('info').offsetTop; // its resting place, not a frame of its opening motion
+  check('the forecast popover opens below the status line', infoTop >= line.bottom + 2, `${infoTop} px vs ${Math.round(line.bottom)} px`);
+  $('infoBtn').click(); await until(() => $('info').hidden, 2000);
+  if (!$('banner').hidden) {
+    const bn = $('banner').getBoundingClientRect();
+    const clear = bn.top >= line.bottom + 2 || bn.left >= line.right + 4;
+    check('the banner keeps clear of the corner', clear, `banner ${Math.round(bn.left)},${Math.round(bn.top)} corner ends ${Math.round(line.right)},${Math.round(line.bottom)}`);
+  }
+  check('flag on: every brand place is on the map', homes.length === (B.places || []).length && homes.length > 0, `${homes.length} of ${(B.places || []).length}`);
+  // a tap on a brand place flies there and picks it
+  const r = S.view.renderer, real = r.render; r.render = (s, c) => c.updateMatrixWorld(); // cheap frames: a quick tap stays a tap
+  try {
+    S.rig.cancel?.();
+    await sleep(600);
+    const L = homes.filter((h) => h.a > 0.8 && h.x > 40 && h.x < innerWidth - 40 && h.y > 140 && h.y < innerHeight - 200)[0];
+    check('a brand place is visible to tap', !!L, homes.map((h) => `${h.ref.name} a=${(h.a ?? 0).toFixed(2)}`).join(', '));
+    if (L) {
+      const before = S.view.controls.target.clone();
+      await tap(L.x, L.y);
+      const picked = await until(() => L.el.classList.contains('picked'), 3000);
+      check(`tapping ${L.ref.name} picks it`, picked);
+      const moved = await until(() => S.view.controls.target.distanceTo(before) > 0.5, 6000);
+      check(`tapping ${L.ref.name} flies the map to it`, moved, `${S.view.controls.target.distanceTo(before).toFixed(2)} km`);
+      const named = await until(() => getComputedStyle(L.el.querySelector('.n')).opacity > 0.9, 3000);
+      check(`${L.ref.name} shows its name`, named);
+    }
+  } finally { r.render = real; }
+  return out;
+};

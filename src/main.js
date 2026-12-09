@@ -319,7 +319,7 @@ function setCalm(on) {
 }
 function pickSpot(sp) {
   flyTo(sp.lon, sp.lat, 14);
-  for (const L of S.labels) if (L.kind === 'spot') L.el.classList.toggle('picked', L.ref === sp);
+  for (const L of S.labels) if (L.kind === 'spot' || L.kind === 'home') L.el.classList.toggle('picked', L.ref === sp);
 }
 
 // ---------- labels (HTML overlay projected each frame)
@@ -336,8 +336,8 @@ function addLabel(kind, ref, html, onclick, at) {
 }
 const v3 = new THREE.Vector3();
 // how far away (km) a marker's name shows, and who gives way when two would overlap
-const NEAR = { cam: 9, spot: 30, trail: 12, alt: 0 };
-const KIND_RANK = { spot: 100, trail: 60, cam: 0, alt: -50 };
+const NEAR = { cam: 9, spot: 30, trail: 12, alt: 0, home: 500 };
+const KIND_RANK = { home: 120, spot: 100, trail: 60, cam: 0, alt: -50 }; // home: a partner brand's own places
 // Markers glide with the map: positioned with GPU transforms at sub-pixel precision (no layout),
 // and they never pop. They fade at the screen edges, fade out behind mountains, and when two would
 // overlap the less important one steps back. All fades are eased here, per frame.
@@ -354,7 +354,7 @@ function occluded(L, cam) {
 }
 function updateLabels(dt = 16) {
   const cam = S.view.camera, W = window.innerWidth, H = window.innerHeight;
-  const show = { spot: $('lSpots').checked, cam: $('lCams').checked, trail: $('lTrails').checked, alt: $('lAlt').checked };
+  const show = { home: true, spot: $('lSpots').checked, cam: $('lCams').checked, trail: $('lTrails').checked, alt: $('lAlt').checked };
   const ease = 1 - Math.exp(-dt / 110); // ~0.3 s fades
   const occludeNow = (labelFrame++ % 3) === 0;
   const live = [];
@@ -743,6 +743,8 @@ async function init() {
   const getJson = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); };
   S.spots = (await getJson('data/spots.json')).spots;
   S.spots.forEach((sp) => addLabel('spot', sp, `<span class="b"></span><span class="n">${esc(sp.name)}</span>`, () => pickSpot(sp)));
+  // a partner brand (brands/brands.js, only with its ?brand= flag) adds its own places, its hotels
+  for (const h of window.MWM_BRAND?.places || []) addLabel('home', h, `<span class="b"></span><span class="n">${esc(h.name)}</span>`, () => pickSpot(h));
   try { // official walking routes and the heights written on the altitude rings
     const tr = await getJson('data/trails.json');
     S.trails = createTrails(THREE, tr, S.view.surfaceY, S.terrain.heightAt);

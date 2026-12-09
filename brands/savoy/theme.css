@@ -1,0 +1,55 @@
+/* Savoy Signature: the map dressed for the group's guests. Loaded only with ?brand=savoy
+   (brands/brands.js). Every rule is scoped to html[data-brand="savoy"], so it can never touch the
+   default map. Colours, type and voice follow brands/savoy/BRAND.md. */
+
+html[data-brand="savoy"] {
+  /* Atlantic night navy, champagne gold, warm ivory */
+  --fg: rgba(247, 242, 232, 0.95); --dim: rgba(232, 224, 208, 0.64); --faint: rgba(226, 208, 170, 0.16);
+  --glass: rgba(14, 26, 41, 0.62); --accent: #c9ab72; --cream: #f7f2e8; --ink: #0f1c2b;
+  --serif: "Cormorant Garamond", "Cormorant", ui-serif, "New York", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --gold: #c9ab72; --gold-soft: rgba(201, 171, 114, 0.72); --navy: #0f1c2b;
+}
+html[data-brand="savoy"] body { background: var(--navy); }
+html[data-brand="savoy"] button:focus-visible, html[data-brand="savoy"] input:focus-visible { outline-color: var(--gold-soft); }
+html[data-brand="savoy"] .round:hover { background: rgba(28, 46, 68, 0.78); }
+html[data-brand="savoy"] .round.solid:hover { background: #fffaf0; }
+html[data-brand="savoy"] .modalBox { background: rgba(14, 26, 41, 0.9); }
+html[data-brand="savoy"] .modal { background: rgba(6, 12, 20, 0.52); }
+html[data-brand="savoy"] .pl-halo { stroke: #13223a; }
+/* switches turn gold when on */
+html[data-brand="savoy"] .sw input:checked + i { background: var(--gold); }
+html[data-brand="savoy"] .sw i { background: rgba(120, 128, 140, 0.4); }
+/* the golden hour on the timeline */
+html[data-brand="savoy"] #trackBg .seg-g { background: linear-gradient(90deg, rgba(201, 171, 114, 0), var(--gold)); }
+
+/* ---------- the wordmark: SAVOY in a spaced serif, SIGNATURE small beneath it */
+html[data-brand="savoy"] [data-branded] { display: flex; flex-direction: column; align-items: flex-start; gap: 0; }
+html[data-brand="savoy"] [data-branded] .wm0 { font: 500 25px/1 var(--serif); letter-spacing: 0.26em; text-transform: uppercase; margin-right: -0.26em; }
+html[data-brand="savoy"] [data-branded] .wm1 { font: 600 9px/1 var(--sans); letter-spacing: 0.46em; text-transform: uppercase; color: var(--gold); margin: 5px -0.46em 0 0.1em; }
+html[data-brand="savoy"] .brand h1 { gap: 0; padding-bottom: 3px; }
+html[data-brand="savoy"] .brand p { margin-top: 4px; }
+/* the two-line wordmark stands 16 px taller than "Madeira", so what opens beneath it moves down too */
+html[data-brand="savoy"] #info { top: 92px; }
+html[data-brand="savoy"] #feeds { top: 92px; max-height: calc(100dvh - 216px); }
+@media (max-width: 760px) {
+  html[data-brand="savoy"] #info { top: 88px; }
+  html[data-brand="savoy"] #feeds { max-height: 40vh; }
+  html[data-brand="savoy"] #banner { top: 88px; }
+}
+
+/* ---------- welcome: a calm Atlantic dusk, a warm light low on the horizon, gold motes drifting */
+html[data-brand="savoy"] #veil { background: radial-gradient(130% 95% at 50% 110%, #e3c58e 0%, #b48d55 16%, #5a5a5e 38%, #1d2d44 62%, #0b1522 100%); }
+html[data-brand="savoy"] .veil-bird { display: none; }
+html[data-brand="savoy"] .veil-in h1[data-branded] { align-items: center; margin: 0; text-shadow: 0 2px 30px rgba(5, 10, 20, 0.35); }
+html[data-brand="savoy"] .veil-in .wm0 { font: 500 clamp(40px, 8vw, 68px)/1 var(--serif); letter-spacing: 0.3em; margin-right: -0.3em; }
+html[data-brand="savoy"] .veil-in .wm1 { font: 600 clamp(11px, 1.6vw, 13px)/1 var(--sans); letter-spacing: 0.6em; margin: 14px -0.6em 0 0; }
+html[data-brand="savoy"] .veil-hello { margin-top: 26px; font: italic 400 21px/1.3 var(--serif); letter-spacing: 0.01em; color: rgba(247, 242, 232, 0.9); }
+html[data-brand="savoy"] .veil-dots i { background: var(--gold); }
+html[data-brand="savoy"] .leaves i { width: 5px; height: 5px; border-radius: 50%; background: var(--lc); box-shadow: 0 0 8px var(--lc); }
+html[data-brand="savoy"] .leaves i:nth-child(odd) { --lc: #e6cf9f; }
+html[data-brand="savoy"] .leaves i:nth-child(even) { --lc: #f7f2e8; }
+
+/* ---------- the group's hotels: a navy dot in a gold ring, unlike the orange viewpoints; names always shown, in the serif */
+html[data-brand="savoy"] .lab.home .b { width: 16px; height: 16px; background: var(--navy); box-shadow: inset 0 0 0 3.5px var(--gold), 0 0 0 1.5px rgba(247, 242, 232, 0.95), 0 2px 8px rgba(0, 0, 0, 0.45); }
+html[data-brand="savoy"] .lab.home .n { font: 600 15px/1 var(--serif); letter-spacing: 0.04em; }
+html[data-brand="savoy"] .lab.home.sel .b, html[data-brand="savoy"] .lab.home.picked .b { box-shadow: inset 0 0 0 3.5px var(--gold), 0 0 0 2px #fff, 0 0 0 6px rgba(201, 171, 114, 0.4), 0 2px 10px rgba(0, 0, 0, 0.45); }

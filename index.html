@@ -10,6 +10,7 @@
 <link rel="icon" type="image/png" sizes="64x64" href="assets/rooster-64.png">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link rel="stylesheet" href="src/style.css">
+<script src="brands/brands.js"></script>
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -17,13 +18,14 @@
   <div class="leaves"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
   <div class="veil-in">
     <img class="veil-bird" src="assets/rooster.svg" alt="" width="84" height="84">
-    <h1>Madeira</h1>
-    <p class="veil-hello">Olá, welcome</p>
+    <h1 data-brand-name>Madeira</h1>
+    <p class="veil-hello" data-brand-hello>Olá, welcome</p>
     <p id="veilMsg">Reading the sky…</p>
     <div class="veil-dots"><i></i><i></i><i></i></div>
   </div>
 </div>
 <script>
+  if (window.MWM_BRAND) MWM_BRAND.apply(document.getElementById('veil'));
   // a few kind words while the map wakes up, each fading softly into the next
   (function () {
     var lines = ['Reading the sky…', 'Waking the laurel forest…', 'Gathering the clouds…', 'Finding a good spot for sunset…', 'Nearly there, take a breath…'];
@@ -40,7 +42,7 @@
 
 <header id="top">
   <div class="brand">
-    <h1><img class="logo" src="assets/rooster.svg" alt="" width="26" height="26">Madeira</h1>
+    <h1 data-brand-name><img class="logo" src="assets/rooster.svg" alt="" width="26" height="26">Madeira</h1>
     <p class="statusline"><span id="status">Loading…</span><button id="infoBtn" class="info" title="About this forecast" aria-label="About this forecast" aria-expanded="false" aria-controls="info"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="8" cy="8" r="7.1" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="8" cy="4.9" r="0.95" fill="currentColor"/><path d="M8 7.2v4.3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></p>
   </div>
   <div class="actions">
@@ -50,6 +52,7 @@
     </button>
   </div>
 </header>
+<script>if (window.MWM_BRAND) MWM_BRAND.apply(document.getElementById('top'));</script>
 
 <button id="compass" class="round" title="Turn north up" aria-label="Compass: turn north up">
   <svg id="needle" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">

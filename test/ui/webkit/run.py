@@ -55,6 +55,9 @@ for(let i=0;i<boxes.length;i++){const a=boxes[i];
 return [...new Set(bad)];"""
 
 
+QUERY = ''  # set by --query
+
+
 def serve(port):
     class Quiet(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a):
@@ -87,7 +90,7 @@ def run_profile(name, size, phone, sizes, port, shots):
         d.set_window_size(*size)
         d.set_script_timeout(600)
         t0 = time.time()
-        d.get(f'http://127.0.0.1:{port}/?demo=1')
+        d.get(f'http://127.0.0.1:{port}/?demo=1' + (f'&{QUERY}' if QUERY else ''))
         for _ in range(120):  # the app is ready once the welcome screen has lifted
             time.sleep(1)
             if d.execute_script("return document.body.classList.contains('ready')"):
@@ -164,8 +167,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--shots', default='')
     ap.add_argument('--port', type=int, default=8794)
+    ap.add_argument('--query', default='', help='more URL settings, for example brand=savoy')
     ap.add_argument('--only', choices=['phone', 'laptop'], help='run one device profile')
     a = ap.parse_args()
+    global QUERY
+    QUERY = a.query
     if a.shots:
         os.makedirs(a.shots, exist_ok=True)
     srv = serve(a.port)

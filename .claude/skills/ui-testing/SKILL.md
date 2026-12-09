@@ -18,6 +18,8 @@ first-time install.
 | Chrome, phone and laptop, every UI check | `npm run test:ui` | anywhere | about 15 min |
 | Chrome, hiking routes and rings only | `node test/ui/trails.e2e.cjs` | anywhere | about 5 min |
 | Chrome, coast and panel motion only | `node test/ui/polish.e2e.cjs` | anywhere | about 3 min |
+| Chrome, partner brands (flag off and `?brand=savoy`) | `node test/ui/brand.e2e.cjs` | anywhere | about 5 min |
+| Safari engine, a partner brand | `npm run test:safari -- --query brand=savoy` | sandbox or Linux (WebKitGTK) | about 6 min |
 | Safari engine, phone | `npm run test:safari -- --only phone` | sandbox or Linux (WebKitGTK) | about 3 min |
 | Safari engine, laptop | `npm run test:safari -- --only laptop` | sandbox or Linux (WebKitGTK) | about 3 min |
 | Safari engine, phone and laptop | `npm run test:safari` | in this session (WebKitGTK emulator) | about 6 min |
