@@ -128,7 +128,8 @@ def run_profile(name, size, phone, sizes, port, shots):
             shot(f"5-{label.replace(' ', '-')}")
         d.execute_script("document.getElementById('trailCard').hidden || document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}))")
         for label, js in [('layers', "document.getElementById('layersBtn').click()"), ('info', "document.getElementById('layersBtn').click(); document.getElementById('infoBtn').click()"),
-                          ('pipeline', "document.getElementById('infoBtn').click(); document.getElementById('pipeBtn').click()"),
+                          ('rainy day guide', "document.getElementById('infoBtn').click(); document.getElementById('rainBtn').click()"),
+                          ('pipeline', "document.getElementById('rainBtn').click(); document.getElementById('pipeBtn').click()"),
                           ('emergency numbers', "document.getElementById('pipeClose').click(); document.getElementById('sosBtn').click()")]:
             d.execute_script(js); time.sleep(2)
             bad = d.execute_script(LAYOUT_AUDIT)

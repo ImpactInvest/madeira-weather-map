@@ -69,6 +69,7 @@ window.__sosChecks = async function ({ tap } = {}) {
       [() => $('infoBtn').click(), '#info .x', () => $('infoBtn').click()],
       [() => { if (!$('lFeeds').checked) $('lFeeds').click(); }, '#feedsClose', () => { if ($('lFeeds').checked) $('lFeeds').click(); }],
       [() => $('pipeBtn').click(), '#pipeClose', () => $('pipeClose').click()],
+      [() => $('rainBtn').click(), '#rainClose', () => $('rainClose').click()],
     ]) {
       openIt(); await wait(700);
       const e = document.querySelector(sel), h = e && document.elementFromPoint(...mid(e));
