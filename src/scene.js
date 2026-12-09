@@ -650,5 +650,5 @@ export function createScene(canvas, terrain, noise = noiseData()) {
   function setWinds(winds, scale = 1) {
     winds.forEach((w, k) => cloudMat.uniforms.uWind.value[k].set(w[0] * 3.6 * scale, -w[1] * 3.6 * scale));
   }
-  return { renderer, scene, camera, controls, cloudMat, landMat, surfaceY, overlay, render, setQuality, setSun, setVolumes, setRain, setWinds };
+  return { renderer, scene, camera, controls, cloudMat, landMat, seaMat, coastAt, surfaceY, overlay, render, setQuality, setSun, setVolumes, setRain, setWinds };
 }

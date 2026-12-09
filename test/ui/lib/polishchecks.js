@@ -1,0 +1,52 @@
+// In-page checks for the coast and the motion polish, shared by every runner (Chromium or WebKitGTK).
+// window.__polishChecks({ tap }) -> [[name, ok, detail], ...]
+window.__polishChecks = async ({ tap }) => {
+  const $ = (id) => document.getElementById(id), out = [], S = window.__mwm;
+  const check = (name, ok, detail = '') => out.push([name, !!ok, detail]);
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = async (f, ms = 4000) => { const t = performance.now(); while (performance.now() - t < ms) { if (f()) return true; await sleep(30); } return !!f(); };
+  const anim = (id) => getComputedStyle($(id)).animationName;
+  const centre = (e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+  const mapSpot = [innerWidth * 0.15, innerHeight * 0.6];
+  const r = S.view.renderer, real = r.render; r.render = (s, c) => c.updateMatrixWorld();
+  try {
+    // the coast: one smooth signed distance field, sea positive, land negative
+    const ca = S.view.coastAt;
+    check('the coast field exists', typeof ca === 'function');
+    if (ca) {
+      // the surface's own heights: the sea well offshore is far from the coast, the highest summit far inland
+      let hi = [0, 0, -1];
+      for (let x = -40; x <= 20; x += 0.5) for (let z = -10; z <= 20; z += 0.5) { const y = S.view.surfaceY(x, z); if (y > hi[2]) hi = [x, z, y]; }
+      check('the highest summit is well inland', ca(hi[0], hi[1]) < -2, `${ca(hi[0], hi[1]).toFixed(2)} km`);
+      check('open sea is far from any coast', ca(-14, 40) > 8, `${ca(-14, 40).toFixed(2)} km`);
+      // walking from the summit straight out to sea crosses the waterline once, smoothly
+      let crossings = 0, prev = ca(hi[0], hi[1]), jump = 0;
+      for (let k = 1; k <= 400; k++) { const z = hi[1] + k * 0.1, d = ca(hi[0], z); if (Math.sign(d) !== Math.sign(prev)) crossings++; jump = Math.max(jump, Math.abs(d - prev)); prev = d; }
+      check('the waterline is one clean crossing, no steps', crossings >= 1 && jump < 0.13, `${crossings} crossing(s), largest step ${jump.toFixed(3)} km per 0.1 km`);
+      check('the land cuts its waterline smoothly (antialiased)', S.view.landMat.alphaToCoverage === true);
+    }
+    // layer switches fade their layer instead of switching it at once
+    const u = S.view.cloudMat.uniforms.uClouds, cb = $('lClouds');
+    cb.click(); await sleep(60);
+    const mid = u.value;
+    const gone = await until(() => u.value === 0, 3000);
+    check('turning clouds off fades them out', mid > 0 && mid < 1 && gone, `after 60 ms: ${mid.toFixed(2)}`);
+    cb.click(); check('turning clouds on fades them back', await until(() => u.value === 1, 3000));
+    // popovers grow from their button and shrink back into it
+    await tap(...centre($('layersBtn')));
+    check('the layers popover grows from its button', await until(() => !$('layers').hidden) && anim('layers') === 'pop-in', anim('layers'));
+    await sleep(500);
+    await tap(...mapSpot);
+    check('and shrinks back when closed', await until(() => $('layers').classList.contains('leaving'), 1500) && anim('layers') === 'pop-out', anim('layers'));
+    check('then it is gone', await until(() => $('layers').hidden, 1500));
+    // the webcams panel eases in and out (it used to pop)
+    $('lFeeds').click();
+    check('the webcams panel eases in', await until(() => !$('feeds').hidden) && anim('feeds') === 'pop-in', anim('feeds'));
+    await sleep(500);
+    $('feedsClose').click();
+    check('the webcams panel eases out', $('feeds').classList.contains('leaving') && anim('feeds') === 'pop-out' && !$('lFeeds').checked, anim('feeds'));
+    check('then it is gone', await until(() => $('feeds').hidden, 1500));
+    await sleep(900);
+  } finally { r.render = real; }
+  return out;
+};

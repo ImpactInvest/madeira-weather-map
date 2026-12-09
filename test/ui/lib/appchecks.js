@@ -14,7 +14,9 @@ window.__appChecks = async ({ tap, touch }) => {
   // software WebGL is slow: cheap frames, so a tap is not read as a long press
   const r = S.view.renderer, real = r.render; r.render = (s, c) => c.updateMatrixWorld();
   try {
-    // a marker: the most opaque one in the middle of the screen
+    // a marker: the most opaque one in the middle of the screen, once the opening flight has settled
+    // (a marker still gliding can slip out from under the click on a slow software-GL frame)
+    await until(() => !S.rig.busy, 10000); await sleep(300);
     let mk = null;
     for (const e of document.querySelectorAll('#labels .lab')) {
       const b = e.getBoundingClientRect(), o = +getComputedStyle(e).opacity;
@@ -24,7 +26,7 @@ window.__appChecks = async ({ tap, touch }) => {
     if (mk) {
       const [x, y] = centre(mk.e.querySelector('.b') || mk.e); await tap(x, y);
       const opened = await until(() => open('camCard') || open('info') || mk.e.classList.contains('picked'));
-      check('tapping a marker opens it', opened);
+      check('tapping a marker opens it', opened, opened ? '' : `${mk.e.className} "${mk.e.textContent}" at ${Math.round(x)},${Math.round(y)}; under it: ${document.elementFromPoint(x, y)?.closest('.lab')?.textContent ?? document.elementFromPoint(x, y)?.id}`);
       if (open('camCard')) { await press('camClose'); check('the card closes', await until(() => !open('camCard'))); }
       await sleep(800);
     }
