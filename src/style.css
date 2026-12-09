@@ -37,8 +37,9 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 /* the × is drawn, not typed: a font's × sits on its baseline, a pixel or two off the circle's centre,
    and by a different amount in every font. Two bars crossed at the exact centre of the button. */
 .x { position: relative; flex: none; font-size: 0; color: var(--dim); transition: background 0.18s ease, color 0.18s ease; }
-.x::before, .x::after { content: ''; position: absolute; left: 50%; top: 50%; width: 12px; height: 1.6px; margin: -0.8px 0 0 -6px; border-radius: 1px; background: currentColor; transform: rotate(45deg); }
-.x::after { transform: rotate(-45deg); }
+.x::before { content: ''; position: absolute; inset: 0; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M1 1l10 10M11 1 1 11' stroke='%23000' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") center / 12px 12px no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M1 1l10 10M11 1 1 11' stroke='%23000' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") center / 12px 12px no-repeat; }
 .x:hover { background: var(--faint); color: var(--fg); }
 .round { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--glass); border: 0.5px solid var(--faint);
   -webkit-backdrop-filter: blur(28px) saturate(170%); backdrop-filter: blur(28px) saturate(170%); transition: transform 0.15s, background 0.15s; }
@@ -490,3 +491,5 @@ body.ready #compass { animation: fade 1.2s ease 0.8s backwards; }
 /* the narrowest phones: a little less padding round Now and Sunset keeps SOS on the same row */
 @media (max-width: 360px) { #timeline .jump .text { padding: 6px 7px; } #timeline .sos { padding: 0 9px; } }
 @media (max-width: 340px) { #timeline { gap: 4px 8px; } #timeline .jump .text { padding: 6px 5px; } .when { flex-basis: 64px; } }
+/* on a phone the webcams panel spans the width, under the compass: it rises above it, or the compass sits on its × */
+@media (max-width: 760px) { #feeds { z-index: 6; } }

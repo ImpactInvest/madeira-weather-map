@@ -57,10 +57,26 @@ window.__sosChecks = async function ({ tap } = {}) {
     await tapEl(btn); await until(open); await wait(450);
     // the design rule: every close × is drawn at the centre of its button, never typed (fonts set it low)
     const xs = [...document.querySelectorAll('button.x')].filter((e) => e.clientHeight > 0), offX = xs.filter((e) => {
-      const cs = getComputedStyle(e), a = getComputedStyle(e, '::before'), b = getComputedStyle(e, '::after');
-      return parseFloat(cs.fontSize) !== 0 || a.position !== 'absolute' || b.position !== 'absolute' || a.content === 'none' || a.top !== `${e.clientHeight / 2}px` || a.left !== `${e.clientWidth / 2}px`;
+      const cs = getComputedStyle(e), a = getComputedStyle(e, '::before');
+      const m = a.maskPosition || a.webkitMaskPosition || '';
+      return parseFloat(cs.fontSize) !== 0 || a.position !== 'absolute' || a.content === 'none' || a.top !== '0px' || a.left !== '0px' || a.bottom !== '0px' || a.right !== '0px' || !/^50% 50%|^center/.test(m);
     }).map((e) => e.id || e.closest('[id]')?.id);
     check('every close × is drawn at the centre of its button', xs.length && !offX.length, offX.join(', ') || `${xs.length} buttons`);
+    // and nothing sits on top of any of them: open each panel that has one and hit-test its ×
+    const covered = [];
+    $('sosClose').click(); await until(shut);
+    for (const [openIt, sel, shutIt] of [
+      [() => $('infoBtn').click(), '#info .x', () => $('infoBtn').click()],
+      [() => { if (!$('lFeeds').checked) $('lFeeds').click(); }, '#feedsClose', () => { if ($('lFeeds').checked) $('lFeeds').click(); }],
+      [() => $('pipeBtn').click(), '#pipeClose', () => $('pipeClose').click()],
+    ]) {
+      openIt(); await wait(700);
+      const e = document.querySelector(sel), h = e && document.elementFromPoint(...mid(e));
+      if (!e || !(h === e || e.contains(h))) covered.push(`${sel} under ${h ? h.id || h.className || h.tagName : 'nothing'}`);
+      shutIt(); await wait(450);
+    }
+    check('no close × is covered by anything', !covered.length, covered.join(', '));
+    await tapEl(btn); await until(open); await wait(450);
     await tapEl($('sosClose'));
     check('the × closes it', await until(shut));
     // a tap on the map closes it and does not also hide the panels
