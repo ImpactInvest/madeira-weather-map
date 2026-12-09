@@ -12,6 +12,7 @@ import { modelSkyCover, modelInCloud } from './compare.js';
 import { createCameraRig } from './camera.js';
 import { createGovernor } from './governor.js';
 import { createTrails } from './trails.js';
+import { createTickets } from './ticketui.js';
 import { contourLabelSpots } from './contours.js';
 
 const $ = (id) => document.getElementById(id);
@@ -31,7 +32,9 @@ const S = {
   spots: [], cams: [], obs: null, labels: [], selCam: null, trails: null, selTrail: null,
   events: [],
 };
-window.__mwm = S; // handy for debugging in the console
+window.__mwm = S;
+const tickets = createTickets({ getData: () => S.data, setTime: (t) => { if (S.data) { setPlaying(false); setTime(t); } } });
+S.tickets = tickets; // handy for debugging in the console
 // The cloud and sea textures take a moment to make, so a worker starts on them right away,
 // alongside the downloads, and the welcome screen keeps moving.
 const noiseReady = new Promise((res) => {
@@ -576,12 +579,14 @@ function selectTrail(t) {
   for (const L of S.labels) if (L.kind === 'trail') L.el.classList.toggle('sel', L.ref === t);
   document.body.classList.toggle('trail-open', !!t);
   const card = $('trailCard');
-  if (!t) { hide(card); return; }
+  if (!t) { tickets.detach(); hide(card); return; }
   if (S.selCam) selectCam(null);
   if (isOpen(card)) { card.classList.remove('fresh'); void card.offsetWidth; card.classList.add('fresh'); }
   const heights = t.highM - t.lowM < 30 ? `around ${t.highM} m` : `${t.lowM} to ${t.highM} m`;
   card.innerHTML = `<div class="head"><span class="title"><span class="code">${esc(t.code)}</span>${esc(t.name)}</span><button class="x" id="trailClose" aria-label="Close">×</button></div>
-    <div class="meta">${t.km} km · ${heights}${t.island === 'Porto Santo' ? ' · Porto Santo' : ''} · <a href="https://www.openstreetmap.org/relation/${t.osm}" target="_blank" rel="noopener">© OpenStreetMap</a></div>`;
+    <div class="meta">${t.km} km · ${heights}${t.island === 'Porto Santo' ? ' · Porto Santo' : ''} · <a href="https://www.openstreetmap.org/relation/${t.osm}" target="_blank" rel="noopener">© OpenStreetMap</a></div>
+    <div id="tix"></div>`;
+  tickets.attach($('tix'), t);
   $('trailClose').onclick = () => selectTrail(null);
   show(card);
   // frame the whole route, a little from the south so the slopes read

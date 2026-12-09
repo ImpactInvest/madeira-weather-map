@@ -45,7 +45,9 @@ window.__tap = (x, y) => new Promise((done) => {
 LAYOUT_AUDIT = """
 const vis=(e)=>{for(let n=e;n&&n!==document.body;n=n.parentElement){const cs=getComputedStyle(n);if(cs.display==='none'||cs.visibility==='hidden'||+cs.opacity<0.05||n.hidden)return false;}return true;};
 const leaves=[...document.querySelectorAll('#top *, #timeline *, #info *, #layers *, #trailCard *, #camCard *, #hint, #banner, #compass')].filter(e=>[...e.childNodes].some(c=>c.nodeType===3&&c.textContent.trim())&&vis(e));
-const boxes=leaves.map(e=>{const rg=document.createRange();rg.selectNodeContents(e);return {e,r:rg.getBoundingClientRect(),t:e.textContent.trim().slice(0,24)};}).filter(b=>b.r.width>0);
+// what a scrolling row (the ticket days and times) hides is clipped away, not off the screen
+const clip=(e,r)=>{let l=r.left,t=r.top,rt=r.right,b=r.bottom;for(let n=e.parentElement;n&&n!==document.body;n=n.parentElement){const cs=getComputedStyle(n),p=n.getBoundingClientRect(),sc=(o)=>o==='auto'||o==='scroll';if(sc(cs.overflowX)&&n.scrollWidth>n.clientWidth+1){l=Math.max(l,p.left);rt=Math.min(rt,p.right);}if(sc(cs.overflowY)&&n.scrollHeight>n.clientHeight+1){t=Math.max(t,p.top);b=Math.min(b,p.bottom);}}return {left:l,top:t,right:rt,bottom:b,width:Math.max(0,rt-l),height:Math.max(0,b-t)};};
+const boxes=leaves.map(e=>{const rg=document.createRange();rg.selectNodeContents(e);return {e,r:clip(e,rg.getBoundingClientRect()),t:e.textContent.trim().slice(0,24)};}).filter(b=>b.r.width>0&&b.r.height>0);
 const bad=[];
 for(let i=0;i<boxes.length;i++){const a=boxes[i];
   if(a.r.left<-1||a.r.right>innerWidth+1||a.r.bottom>innerHeight+1)bad.push('"'+a.t+'" leaves the screen');
@@ -120,7 +122,9 @@ def run_profile(name, size, phone, sizes, port, shots):
         for label, js in [
             ('routes', "document.getElementById('lTrails').click(); window.__mwm.view.controls.target.set(-14,2,-1); window.__mwm.view.camera.position.set(-14,14,12); window.__mwm.view.controls.update();"),
             ('route card', "const L=window.__mwm.labels.find(l=>l.kind==='trail'&&l.ref.code==='PR 1'); L.el.click();"),
-            ('rings', "document.getElementById('lAlt').click();"),
+            ('tickets', "document.querySelector('#tix [data-act=book]').click();"),
+            ('ticket', "document.querySelector('#tix [data-act=pay]').click();"),
+            ('rings', "localStorage.removeItem('mwm-tickets'); document.getElementById('lAlt').click();"),
         ]:
             d.execute_script(js); time.sleep(5)
             bad = d.execute_script(LAYOUT_AUDIT)

@@ -51,7 +51,8 @@ export function createTrails(THREE, data, surfaceY, heightAt) {
     }
     const xs = all.map((p) => p[0]), zs = all.map((p) => p[1]);
     const box = { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
-    return { id, code: t.code, name: t.name, island: t.island, km: t.km, osm: t.osm?.[0], lowM: Math.round(lo / 10) * 10, highM: Math.round(hi / 10) * 10, lines, mid, box };
+    const raw = t.lines.reduce((a, b) => (b.length > a.length ? b : a)), ll = raw[Math.floor(raw.length / 2)];
+    return { id, ll, code: t.code, name: t.name, island: t.island, km: t.km, osm: t.osm?.[0], lowM: Math.round(lo / 10) * 10, highM: Math.round(hi / 10) * 10, lines, mid, box };
   });
 
   // ribbon geometry: every draped point twice (left and right edge), widened on screen in the shader
