@@ -62,6 +62,20 @@ window.__gestureChecks = async () => {
   check('a twist coasts gently (under 25 deg)', Math.abs(wrap(s2.az - s1.az)) < 25, `coast ${wrap(s2.az - s1.az).toFixed(1)} deg`);
   // the real renderer: the sky is drawn (not black), also right after the window changes size
   renderer.render = real; reset();
+  // the start of a slow wrist turn (with a little spread) has no jolt: every step moves the camera
+  // about as much as its neighbours, never several steps' worth at once
+  {
+    reset(); await sleep(50);
+    const at = (t) => { const a = t * Math.PI / 6, r = 80 * (1 + 0.08 * t); return [[C[0] - r * Math.cos(a), C[1] - r * Math.sin(a)], [C[0] + r * Math.cos(a), C[1] + r * Math.sin(a)]]; };
+    const pose = () => [camera.position.x, camera.position.y, camera.position.z];
+    const q0 = at(0); fire('pointerdown', 1, ...q0[0]); fire('pointerdown', 2, ...q0[1]);
+    let last = pose(); const moves = [], t0 = performance.now();
+    for (let k = 1; k <= 60; k++) { const q = at(k / 60); fire('pointermove', 1, ...q[0]); fire('pointermove', 2, ...q[1]); await sleep(16); const n = pose(); moves.push(Math.hypot(n[0] - last[0], n[1] - last[1], n[2] - last[2])); last = n; }
+    const q1 = at(1); fire('pointerup', 2, ...q1[1]); fire('pointerup', 1, ...q1[0]);
+    const nz = moves.filter((m) => m > 1e-6).sort((a, b) => a - b), med = nz[Math.floor(nz.length / 2)] || 0, big = Math.max(...moves);
+    check('a twist starts smoothly, no jump as the map catches up', nz.length > 20 && big <= 3 * med, `largest step ${big.toFixed(3)} km, typical ${med.toFixed(3)} km, ${((performance.now() - t0) / 60).toFixed(0)} ms a step, steps ${moves.map((m) => m.toFixed(2)).join(' ')}`);
+    await sleep(1500);
+  }
   const gl = renderer.getContext(), px = new Uint8Array(4);
   const sky = () => { S.view.render ? S.view.render() : real(S.view.scene, camera); gl.readPixels(Math.round(gl.drawingBufferWidth / 2), gl.drawingBufferHeight - 4, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return [...px]; };
   camera.position.set(0, 6, 40); controls.update(); camera.updateMatrixWorld();

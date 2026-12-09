@@ -125,7 +125,23 @@ export function createCameraRig(THREE, view, terrain) {
     ground.constant = -0.6;
     return !!hit && out.distanceTo(camera.position) < reach;
   };
-  const SPIN_START = 0.14; // radians of twist (8°) before the map starts to turn
+  const SPIN_START = 0.14; // radians of twist (8°) the map lags behind the fingers once turning
+  // The turn eases in instead of starting with a kick: below 4° of twist the map holds still (a pinch
+  // never wobbles it), between 4° and 12° it picks up speed smoothly, and from there on it follows the
+  // fingers one to one, 8° behind them (the same overall as a hard 8° threshold, minus the jolt).
+  const SPIN_K0 = 0.07, SPIN_K1 = 0.21; // (SPIN_K0 + SPIN_K1) / 2 = SPIN_START
+  const spinKnee = (rot) => {
+    const a = Math.abs(rot);
+    if (a <= SPIN_K0) return 0;
+    const w = SPIN_K1 - SPIN_K0;
+    if (a >= SPIN_K1) return Math.sign(rot) * (a - SPIN_START);
+    const u = (a - SPIN_K0) / w;
+    return Math.sign(rot) * w * (u * u * u - 0.5 * u * u * u * u); // the integral of a smoothstep
+  };
+  // Before a two-finger gesture is recognised (pinch or tilt) the map waits for the fingers to move a
+  // little. What they did meanwhile is then caught up gradually as the fingers move on (over about as
+  // much travel again), so it is smooth at any frame rate; if they hold still it settles in time.
+  const CATCH_UP_PX = 14, CATCH_UP_IDLE_MS = 100, CATCH_UP_SETTLE_MS = 220;
   // bring the camera's matrices up to date after moving it by hand (normally done at render time)
   const sync = () => { camera.lookAt(controls.target); camera.updateMatrixWorld(); };
   const orbitDist = () => camera.position.distanceTo(controls.target);
@@ -243,6 +259,11 @@ export function createCameraRig(THREE, view, terrain) {
         const parallel = ay * by > 0 && Math.abs(ay) > 1.4 * Math.abs(ax) && Math.abs(by) > 1.4 * Math.abs(bx)
           && Math.min(ma, mb) >= 10 && Math.min(ma, mb) / Math.max(ma, mb) > 0.6;
         G.mode = parallel && Math.abs(g.d - G.d0) < 0.12 * G.d0 && Math.abs(G.rot) < 0.07 ? 'tilt' : 'pinch';
+        G.catchUp = 0; G.travel = 0; G.prevA = { ...g.a }; G.prevB = { ...g.b };
+      }
+      if (G.catchUp != null) { // finger travel since the gesture was recognised drives the catch-up
+        G.travel += (Math.hypot(g.a.x - G.prevA.x, g.a.y - G.prevA.y) + Math.hypot(g.b.x - G.prevB.x, g.b.y - G.prevB.y)) / 2;
+        G.prevA = { ...g.a }; G.prevB = { ...g.b }; G.lastMove = performance.now();
       }
       camera.position.copy(G.P0); controls.target.copy(G.T0);
       if (G.mode === 'tilt') {
@@ -255,8 +276,7 @@ export function createCameraRig(THREE, view, terrain) {
           const sc = clamp(Math.exp(-(ln - G.zoomOff)), controls.minDistance / G.dist0, controls.maxDistance / G.dist0);
           camera.position.sub(anchor).multiplyScalar(sc).add(anchor); controls.target.sub(anchor).multiplyScalar(sc).add(anchor);
         }
-        if (!G.turning && Math.abs(G.rot) > SPIN_START) { G.turning = true; G.rotOff = Math.sign(G.rot) * SPIN_START; }
-        if (G.turning) rotateAbout(anchor, -(G.rot - G.rotOff));
+        rotateAbout(anchor, -spinKnee(G.rot));
       } else {
         // zoom about the point between the fingers
         const sc = clamp(G.d0 / Math.max(g.d, 1), controls.minDistance / G.dist0, controls.maxDistance / G.dist0);
@@ -264,8 +284,7 @@ export function createCameraRig(THREE, view, terrain) {
         G.zoomRate = G.zoomRate * 0.6 + ((lz - G.lz) / Math.max(now - G.t, 1)) * 400; G.lz = lz; // log-distance per second, smoothed
         camera.position.sub(anchor).multiplyScalar(sc).add(anchor); controls.target.sub(anchor).multiplyScalar(sc).add(anchor);
         // turn, once the twist is clearly meant (so a plain pinch does not wobble the map)
-        if (!G.turning && Math.abs(G.rot) > SPIN_START) { G.turning = true; G.rotOff = Math.sign(G.rot) * SPIN_START; }
-        const turn = G.turning ? G.rot - G.rotOff : 0;
+        const turn = spinKnee(G.rot);
         rotateAbout(anchor, -turn); // the camera turns the other way so the map follows the fingers
         const dt = Math.max(now - G.t, 1);
         spinVel = clamp(spinVel * 0.6 + ((G.turn - turn) / dt) * 400, -2.2, 2.2); // rad/s, smoothed
@@ -277,10 +296,24 @@ export function createCameraRig(THREE, view, terrain) {
           camera.position.x += dx; camera.position.z += dz; controls.target.x += dx; controls.target.z += dz;
         }
       }
+      if (G.catchUp != null) { // the pose the fingers ask for, reached over CATCH_UP_MS (see catchUp)
+        (G.goalP ||= new THREE.Vector3()).copy(camera.position); (G.goalT ||= new THREE.Vector3()).copy(controls.target);
+        catchUp(G);
+      }
       sync();
       G.t = now; lastTap = 0;
     }
   }, { capture: true });
+  // blend from where the map was when the gesture was recognised toward where the fingers ask it to be;
+  // run on every move and every frame until done, so it also settles while the fingers hold still
+  function catchUp(G) {
+    const idle = performance.now() - G.lastMove;
+    const k = Math.min(1, Math.max(G.catchUp, G.travel / CATCH_UP_PX, idle > CATCH_UP_IDLE_MS ? (idle - CATCH_UP_IDLE_MS) / CATCH_UP_SETTLE_MS : 0));
+    G.catchUp = k; // never goes back
+    const w = k * k * (3 - 2 * k);
+    camera.position.lerpVectors(G.P0, G.goalP, w); controls.target.lerpVectors(G.T0, G.goalT, w);
+    if (k >= 1) G.catchUp = null;
+  }
   const end = (ev) => {
     if (!touches.has(ev.pointerId)) return;
     if (touches.get(ev.pointerId).mouse) el.classList.remove('dragging');
@@ -364,6 +397,7 @@ export function createCameraRig(THREE, view, terrain) {
 
   function update(dtMs) {
     const dt = Math.min(dtMs, 50) / 1000;
+    if (gesture?.kind === 'two' && gesture.catchUp != null && gesture.goalP) { catchUp(gesture); sync(); }
     if (fly) {
       fly.t = Math.min(1, fly.t + Math.min(dtMs, 250) / fly.ms); // wall-clock: a slow frame must not stretch the move
       const k = easeInOut(fly.t);
