@@ -33,7 +33,7 @@ const S = {
   events: [],
 };
 window.__mwm = S;
-const tickets = createTickets({ getData: () => S.data, setTime: (t) => { if (S.data) { setPlaying(false); setTime(t); } } });
+const tickets = createTickets({ demo: params.has('demo'), getData: () => S.data, setTime: (t) => { if (S.data) { setPlaying(false); setTime(t); } } });
 S.tickets = tickets; // handy for debugging in the console
 // The cloud and sea textures take a moment to make, so a worker starts on them right away,
 // alongside the downloads, and the welcome screen keeps moving.

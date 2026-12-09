@@ -55,3 +55,38 @@ test('the sky at a route comes from the nearest forecast column', () => {
   assert.equal(skyAt(data, -16.1, 32.7, 0), 'cloud');
   assert.equal(skyAt(data, -16.1, 32.7, 7200001), null);
 });
+
+import { detailsProblem, windowsWithPlaces, headcount } from '../src/tickets.js';
+test('the details SIMplifica needs are checked before paying', () => {
+  const ok = { name: 'Ana Silva', email: 'ana@example.com', country: 'Portugal', nif: '', agree: true };
+  assert.equal(detailsProblem(ok), null);
+  assert.equal(detailsProblem({ ...ok, name: 'Ana' }), 'name');
+  assert.equal(detailsProblem({ ...ok, email: 'ana@' }), 'email');
+  assert.equal(detailsProblem({ ...ok, country: '' }), 'country');
+  assert.equal(detailsProblem({ ...ok, nif: '12345' }), 'nif');
+  assert.equal(detailsProblem({ ...ok, nif: '123 456 789' }), null);
+  assert.equal(detailsProblem({ ...ok, agree: false }), 'agree');
+});
+test('a window is open only with a place for everyone in the group', () => {
+  const now = madeiraTime('2026-12-09', 6);
+  const places = new Map([[8, 3], [8.5, 0], [9, 10]]);
+  const w = windowsWithPlaces(T('PR 9'), '2026-12-10', places, { now, need: headcount({ adults: 2, kids: 2 }) });
+  assert.deepEqual(w.filter((x) => x.ok).map((x) => x.h), [9]);
+});
+
+import { bookable, resourceId, parseIntervals } from '../src/tickets.js';
+test('tickets only for routes SIMplifica books, by its own resource id', () => {
+  assert.equal(resourceId(T('PR 1'), 'full'), 301);
+  assert.equal(resourceId(T('PR 1'), 'rija'), 225);
+  assert.equal(resourceId(T('PR 6')), 264);
+  assert.equal(resourceId(T('PR 1', 'Porto Santo')), 282);
+  assert.equal(bookable(T('PR 9')), false);
+});
+test("the portal's interval list becomes places per window for one day", () => {
+  const iv = [
+    { begin: { date: '2026-12-10 08:00:00.000000' }, maximumCapacity: 77, slotTitle: 'Disponibilidade: 100% Residentes • 81% Não residentes • 100% Operadores económicos' },
+    { begin: { date: '2026-12-10 11:30:00.000000' }, maximumCapacity: 77, slotTitle: 'Disponibilidade: 100% Residentes • 0% Não residentes • 83% Operadores económicos' },
+    { begin: { date: '2026-12-11 08:00:00.000000' }, maximumCapacity: 77, slotTitle: '50% Não residentes' },
+  ];
+  assert.deepEqual([...parseIntervals(iv, '2026-12-10')], [[8, 62], [11.5, 0]]);
+});

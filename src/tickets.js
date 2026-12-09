@@ -114,3 +114,66 @@ export function skyAt(data, lon, lat, at) {
   return 'clear';
 }
 export const SKY_WORDS = { clear: 'Clear sky forecast', some: 'Some cloud forecast', cloud: 'Cloud forecast', rain: 'Rain forecast' };
+
+// Who walks, as SIMplifica counts them for non-residents: only visitors over 12 pay.
+export const GROUPS = [
+  { key: 'adults', label: 'Over 12', min: 1 },
+  { key: 'kids', label: '12 and under', sub: 'Free', min: 0 },
+  { key: 'care', label: 'Disability of 60% or more', sub: 'Free', min: 0 },
+];
+export const headcount = (g) => (g.adults || 0) + (g.kids || 0) + (g.care || 0);
+
+// What SIMplifica asks of the person booking, so we can book for them straight away:
+// an email for the ticket, a name, the country, an optional tax number, and the responsibility statement.
+export const validEmail = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(s || '').trim());
+export function detailsProblem(d) {
+  if (!String(d.name || '').trim().includes(' ')) return 'name';
+  if (!validEmail(d.email)) return 'email';
+  if (String(d.country || '').trim().length < 2) return 'country';
+  if (d.nif && !/^\d{9}$/.test(String(d.nif).replace(/\s/g, ''))) return 'nif';
+  if (!d.agree) return 'agree';
+  return null;
+}
+
+// SIMplifica's own id for each route it takes bookings for (its "resources", read from the portal on
+// 9 Dec 2026). Routes missing here have no booking on the portal, so the app offers no tickets for them.
+const RESOURCES = {
+  'Madeira|PR 1|rija': 225, 'Madeira|PR 1|full': 301, 'Madeira|PR 1.1': 259, 'Madeira|PR 1.2': 226,
+  'Madeira|PR 5': 263, 'Madeira|PR 6': 264, 'Madeira|PR 6.1': 227, 'Madeira|PR 6.2': 265, 'Madeira|PR 6.3': 267,
+  'Madeira|PR 6.4': 268, 'Madeira|PR 6.5': 269, 'Madeira|PR 6.6': 270, 'Madeira|PR 6.7': 271, 'Madeira|PR 6.8': 285,
+  'Madeira|PR 8': 188, 'Madeira|PR 9.1': 292, 'Madeira|PR 11': 273, 'Madeira|PR 13': 274, 'Madeira|PR 13.1': 275,
+  'Madeira|PR 15': 277, 'Madeira|PR 18': 231, 'Madeira|PR 19': 251, 'Madeira|PR 22': 281,
+  'Porto Santo|PR 1': 282, 'Porto Santo|PR 2': 283,
+};
+export function resourceId(trail, option = 'rija') {
+  return RESOURCES[`${trail.island}|${trail.code}|${option}`] ?? RESOURCES[`${trail.island}|${trail.code}`] ?? null;
+}
+export const bookable = (trail) => resourceId(trail) != null;
+
+// Places left in each entry window, as Map(hours -> places). Live from SIMplifica through our server
+// (/api/availability); the preview and local runs use the fixed pattern above.
+export function previewAvailability(trail, day, option = 'rija') {
+  return new Map(windowsFor(trail, option).map((h) => [h, demoFull(trail, day, h) ? 0 : 20]));
+}
+// The windows are the ones the portal lists that day; a window is open when it has room for the group.
+export function windowsWithPlaces(trail, day, places, { now = Date.now(), need = 1 } = {}) {
+  return [...places.keys()].sort((a, b) => a - b).map((h) => {
+    const at = madeiraTime(day, h);
+    return { h, at, ok: at - now >= 30 * 60000 && (places.get(h) ?? 0) >= need };
+  }).filter((w) => w.at - now >= 30 * 60000);
+}
+
+// SIMplifica's interval list -> Map(hours -> places left for non-residents) for one day.
+// Each interval says how full it is in words: "Disponibilidade: 100% Residentes • 63% Não residentes • ...";
+// places are that share of the window's capacity (an estimate: the portal does not give the number).
+export function parseIntervals(intervals, day) {
+  const m = new Map();
+  for (const iv of intervals || []) {
+    const d = String(iv.begin?.date || '');
+    if (d.slice(0, 10) !== day) continue;
+    const [hh, mm] = d.slice(11, 16).split(':').map(Number);
+    const pct = Number(/(\d+)%\s*N[ãa]o residentes/i.exec(iv.slotTitle || '')?.[1] ?? 0);
+    m.set(hh + (mm >= 30 ? 0.5 : 0), Math.floor((pct / 100) * (Number(iv.maximumCapacity) || 0)));
+  }
+  return m;
+}

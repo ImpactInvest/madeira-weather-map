@@ -123,8 +123,11 @@ def run_profile(name, size, phone, sizes, port, shots):
             ('routes', "document.getElementById('lTrails').click(); window.__mwm.view.controls.target.set(-14,2,-1); window.__mwm.view.camera.position.set(-14,14,12); window.__mwm.view.controls.update();"),
             ('route card', "const L=window.__mwm.labels.find(l=>l.kind==='trail'&&l.ref.code==='PR 1'); L.el.click();"),
             ('tickets', "document.querySelector('#tix [data-act=book]').click();"),
+            ('ticket step 2', "document.querySelector('#tix [data-act=next]').click();"),
+            ('ticket step 3', "document.querySelector('#tix [data-act=next]').click();"),
+            ('ticket step 4', "const t=document.getElementById('tix'),f=(k,v)=>{const i=t.querySelector('[data-f='+k+']');i.value=v;i.dispatchEvent(new Event('input',{bubbles:true}));};f('name','Ana Silva');f('email','ana@example.com');f('country','Portugal');t.querySelector('[data-f=agree]').click();t.querySelector('[data-act=next]').click();"),
             ('ticket', "document.querySelector('#tix [data-act=pay]').click();"),
-            ('rings', "localStorage.removeItem('mwm-tickets'); document.getElementById('lAlt').click();"),
+            ('rings', "localStorage.removeItem('mwm-tickets'); localStorage.removeItem('mwm-hiker'); document.getElementById('lAlt').click();"),
         ]:
             d.execute_script(js); time.sleep(5)
             bad = d.execute_script(LAYOUT_AUDIT)

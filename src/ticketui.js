@@ -1,50 +1,66 @@
-// Trail tickets inside the route card: pick a day, an entry time and how many walk, pay with
-// Apple Pay or Google Pay, and keep the ticket on the phone for the trail (no signal up there).
-// Picking a time moves the map to that hour, so you see the clouds over the route before you pay.
-// This is a preview: no payment is taken and the ticket is a sample.
+// Trail tickets inside the route card, one step at a time:
+//   1 When   day and entry window (places come from SIMplifica; the map moves to that hour)
+//   2 Who    hikers by the portal's own groups
+//   3 You    the details SIMplifica asks for, so we can book for you the moment you pay
+//   4 Pay    Apple Pay or Google Pay. The money is only held; we book on SIMplifica, then charge.
+// This is a preview: no payment is taken and nothing is booked.
 import {
-  quote, euro, nextDays, openWindows, skyAt, SKY_WORDS, PR1_OPTIONS, MAX_HIKERS, hm, dayOf,
+  quote, euro, nextDays, skyAt, SKY_WORDS, PR1_OPTIONS, MAX_HIKERS, hm, dayOf,
+  GROUPS, headcount, detailsProblem, previewAvailability, windowsWithPlaces, bookable,
 } from './tickets.js';
 import { TIMEZONE } from './config.js';
 
-const STORE = 'mwm-tickets';
+const STORE = 'mwm-tickets', ME = 'mwm-hiker';
+const STEPS = ['when', 'who', 'you', 'pay'];
+const TITLES = { when: 'Choose a time', who: 'Who is walking', you: 'Your details', pay: 'Check and pay' };
 const fmtChip = new Intl.DateTimeFormat('en-GB', { timeZone: TIMEZONE, weekday: 'short', day: 'numeric' });
 const fmtLong = new Intl.DateTimeFormat('en-GB', { timeZone: TIMEZONE, weekday: 'long', day: 'numeric', month: 'long' });
 const ua = navigator.userAgent;
 const wallet = /iPhone|iPad|Macintosh/.test(ua) && !/Chrome|CriOS|Android|Firefox|FxiOS|Edg/.test(ua) ? 'Apple Pay' : 'Google Pay';
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-function load() { try { return JSON.parse(localStorage.getItem(STORE) || '[]'); } catch { return []; } }
-function save(list) { try { localStorage.setItem(STORE, JSON.stringify(list)); } catch { /* private mode */ } }
+function load(key, fallback) { try { return JSON.parse(localStorage.getItem(key) || 'null') ?? fallback; } catch { return fallback; } }
+function save(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* private mode */ } }
 const sameTrail = (k, t) => k.code === t.code && k.island === t.island;
+const PROBLEM_WORDS = { name: 'Your first and last name', email: 'An email address for the ticket', country: 'Your country', nif: 'A Portuguese tax number has 9 digits', agree: 'Please accept the trail rules' };
 
-// a sample code drawn like a QR (finder squares and modules from the reference): it is not a real ticket
-function drawCode(canvas, ref) {
-  const n = 25, px = 4, ctx = canvas.getContext('2d');
-  canvas.width = canvas.height = (n + 4) * px;
-  ctx.fillStyle = '#fbf1e1'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = '#2a2116';
-  let s = 2166136261; for (const c of ref) s = Math.imul(s ^ c.charCodeAt(0), 16777619);
-  const rnd = () => ((s = Math.imul(s ^ (s >>> 15), 2246822507) ^ Math.imul(s ^ (s >>> 13), 3266489909)) >>> 0) / 4294967296;
-  const finder = (x, y) => x < 8 && y < 8 || x >= n - 8 && y < 8 || x < 8 && y >= n - 8;
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-    let on;
-    if (finder(x, y)) {
-      const fx = x < 8 ? x : x - (n - 7), fy = y < 8 ? y : y - (n - 7);
-      on = fx >= 0 && fy >= 0 && fx < 7 && fy < 7 && (fx === 0 || fy === 0 || fx === 6 || fy === 6 || (fx >= 2 && fx <= 4 && fy >= 2 && fy <= 4));
-    } else on = rnd() < 0.5;
-    if (on) ctx.fillRect((x + 2) * px, (y + 2) * px, px, px);
-  }
-}
-
-export function createTickets({ getData, setTime }) {
+export function createTickets({ getData, setTime, demo = false }) {
   let host = null, trail = null, st = null;
+  const places = new Map(); // trail|day|option -> Map(hours -> places left)
+  const filled = new Set(); // windows a check marks as just sold out (simulateFull)
 
-  // the card grows and shrinks to its new content instead of jumping
-  function morph(change) {
-    if (!host) return;
-    const h0 = host.offsetHeight;
-    change();
+  // ---------- availability: from our server (SIMplifica); the fixed preview pattern in demo mode or offline
+  // Map(hours -> places); Infinity where the portal could not tell us (confirmed when booking instead)
+  const sources = new Map();
+  async function fetchPlaces(day, option, fresh = false) {
+    const key = `${trail.code}|${trail.island}|${day}|${option}`;
+    if (!fresh && places.has(key)) return places.get(key);
+    let m, source = 'preview';
+    if (demo) m = previewAvailability(trail, day, option);
+    else {
+      try {
+        const q = new URLSearchParams({ code: trail.code, island: trail.island, day, option });
+        const r = await fetch(`/api/availability?${q}`, { cache: 'no-store' });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const body = await r.json();
+        source = body.source;
+        m = new Map(body.windows.map((w) => [w.h, w.left ?? Infinity]));
+      } catch { // the portal is out of reach: offer the usual hours, and let the booking itself confirm the place
+        source = 'unknown';
+        m = new Map([...previewAvailability(trail, day, option).keys()].map((h) => [h, Infinity]));
+      }
+    }
+    for (const f of filled) if (f.startsWith(`${key}|`)) m.set(Number(f.split('|').pop()), 0);
+    places.set(key, m); sources.set(key, source);
+    return m;
+  }
+  const placesNow = () => places.get(`${trail.code}|${trail.island}|${st.day}|${st.option}`);
+  const unsure = () => sources.get(`${trail.code}|${trail.island}|${st.day}|${st.option}`) === 'unknown';
+  const windows = () => { const p = placesNow(); return p ? windowsWithPlaces(trail, st.day, p, { need: headcount(st) }) : null; };
+
+  // ---------- motion: the card grows and shrinks to its new content, which slides in from the side it comes from
+  function sizeTo(h0) {
     if (reduced()) return;
     const h1 = host.scrollHeight;
     if (Math.abs(h1 - h0) < 1) return;
@@ -55,147 +71,273 @@ export function createTickets({ getData, setTime }) {
     clearTimeout(host._m);
     host._m = setTimeout(() => { host.classList.remove('morph'); host.style.height = ''; }, 420);
   }
+  function morph(change, dir = 0) {
+    if (!host) return;
+    const h0 = host.offsetHeight;
+    change();
+    host.classList.remove('fwd', 'back', 'fresh'); void host.offsetWidth;
+    host.classList.add(dir > 0 ? 'fwd' : dir < 0 ? 'back' : 'fresh');
+    sizeTo(h0);
+  }
 
   function mine() {
     const now = Date.now();
-    return load().filter((k) => sameTrail(k, trail) && k.at + 3 * 3600000 > now).sort((a, b) => a.at - b.at)[0] || null;
+    return load(STORE, []).filter((k) => sameTrail(k, trail) && k.at + 3 * 3600000 > now).sort((a, b) => a.at - b.at)[0] || null;
   }
 
-  function pickFirstOpen() {
-    for (const day of nextDays()) {
-      const w = openWindows(trail, day, { option: st.option }).find((x) => x.ok);
-      if (w) { st.day = day; st.h = w.h; return; }
-    }
-    st.day = nextDays()[0]; st.h = null;
-  }
-
+  // ---------- the views
   function offerHtml() {
+    if (!bookable(trail)) return ''; // SIMplifica takes no bookings for this route
     const k = mine();
-    if (k) return `<button class="tixBtn mine" data-act="show"><span>Your ticket</span><span class="v">${esc(fmtChip.format(k.at))}, ${hm(k.h)}</span></button>`;
+    if (k) return `<button class="tixBtn mine" data-act="show"><span>Your booking</span><span class="v">${esc(fmtChip.format(k.at))}, ${hm(k.h)}</span></button>`;
     const q = quote(trail, { adults: 1, option: 'rija' });
     return `<button class="tixBtn" data-act="book"><span>Tickets</span><span class="v">from ${euro(q.each)}</span></button>`;
   }
 
-  function bookHtml() {
-    const data = getData(), days = nextDays();
-    const wins = openWindows(trail, st.day, { option: st.option });
-    if (!wins.some((w) => w.h === st.h && w.ok)) st.h = wins.find((w) => w.ok)?.h ?? null;
-    const q = quote(trail, { adults: st.adults, option: st.option });
-    const chosen = wins.find((w) => w.h === st.h);
+  function navHtml(step) {
+    const i = STEPS.indexOf(step);
+    return `<div class="steps"><button class="backBtn" data-act="back" aria-label="Back">
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <b>${TITLES[step]}</b><span class="of">${i + 1} of ${STEPS.length}</span></div>`;
+  }
+  const nextBtn = (ok) => `<button class="tixBtn next" data-act="next" ${ok ? '' : 'disabled'}><span>Next</span></button>`;
+
+  function whenHtml() {
+    const data = getData(), days = nextDays(), wins = windows();
+    if (wins && !wins.some((w) => w.h === st.h && w.ok)) st.h = wins.find((w) => w.ok)?.h ?? null;
+    const chosen = wins?.find((w) => w.h === st.h);
     const sky = chosen ? skyAt(data, trail.ll[0], trail.ll[1], chosen.at) : null;
-    const dayChips = days.map((d, i) => `<button class="chip${d === st.day ? ' on' : ''}" data-day="${d}" aria-pressed="${d === st.day}">${i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : esc(fmtChip.format(Date.parse(`${d}T12:00:00Z`)))}</button>`).join('');
-    const slotChips = wins.length
-      ? wins.map((w) => {
-        const s = w.ok ? skyAt(data, trail.ll[0], trail.ll[1], w.at) : null;
-        return `<button class="chip slot${w.h === st.h ? ' on' : ''}" data-h="${w.h}" ${w.ok ? '' : 'disabled aria-label="' + hm(w.h) + ', full"'} aria-pressed="${w.h === st.h}">${hm(w.h)}${s ? `<i class="sky ${s}" aria-hidden="true"></i>` : ''}</button>`;
-      }).join('')
-      : '<span class="none">No times left on this day</span>';
     const opt = trail.code === 'PR 1' && trail.island === 'Madeira'
       ? `<div class="seg" role="radiogroup">${PR1_OPTIONS.map((o) => `<button role="radio" data-opt="${o.id}" aria-checked="${o.id === st.option}" class="${o.id === st.option ? 'on' : ''}">${o.label}</button>`).join('')}</div>` : '';
-    const stepper = (key, label, sub, min) => `<div class="hk"><span class="hl">${label}${sub ? `<span class="hs">${sub}</span>` : ''}</span>
-      <span class="step"><button data-step="${key}" data-d="-1" aria-label="One fewer" ${st[key] <= min ? 'disabled' : ''}>−</button><b>${st[key]}</b><button data-step="${key}" data-d="1" aria-label="One more" ${st.adults + st.kids >= MAX_HIKERS ? 'disabled' : ''}>+</button></span></div>`;
-    return `<div class="book">
+    const dayChips = days.map((d, i) => `<button class="chip${d === st.day ? ' on' : ''}" data-day="${d}" aria-pressed="${d === st.day}">${i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : esc(fmtChip.format(Date.parse(`${d}T12:00:00Z`)))}</button>`).join('');
+    const slotChips = !wins ? '<span class="none">Checking places</span>'
+      : wins.length ? wins.map((w) => {
+        const s = w.ok ? skyAt(data, trail.ll[0], trail.ll[1], w.at) : null;
+        return `<button class="chip slot${w.h === st.h ? ' on' : ''}" data-h="${w.h}" ${w.ok ? '' : `disabled aria-label="${hm(w.h)}, full"`} aria-pressed="${w.h === st.h}">${hm(w.h)}${s ? `<i class="sky ${s}" aria-hidden="true"></i>` : ''}</button>`;
+      }).join('')
+        : '<span class="none">No times left on this day</span>';
+    const line = st.gone ? 'That time has just filled up. Please choose another.'
+      : sky ? `${SKY_WORDS[sky]} at ${hm(st.h)}. The map shows that hour.${unsure() ? ' Places are confirmed when you pay.' : ''}` : chosen ? `No forecast this far ahead yet.${unsure() ? ' Places are confirmed when you pay.' : ''}` : wins ? 'Pick an entry time.' : '';
+    return `<div class="book">${navHtml('when')}
       ${opt}
       <div class="row days" role="group" aria-label="Day">${dayChips}</div>
       <div class="row slots" role="group" aria-label="Entry time">${slotChips}</div>
-      <div class="skyline">${sky ? `${SKY_WORDS[sky]} at ${hm(st.h)}. The map shows that hour.` : chosen ? 'No forecast this far ahead yet.' : 'Pick an entry time.'}</div>
-      ${stepper('adults', 'Adults', '', 1)}
-      ${stepper('kids', 'Children', '12 and under, free', 0)}
-      <div class="pay">
-        <div class="sum"><b>${euro(q.total)}</b><span>Includes ${euro(q.service)} booking fee</span></div>
-        <button class="wallet" data-act="pay" ${st.h == null ? 'disabled' : ''}>Pay with ${wallet}</button>
-      </div>
-      <div class="fine">Preview: no payment is taken. Fees go to IFCN, the forest service. No refunds unless the trail closes.</div>
+      <div class="skyline${st.gone ? ' warn' : ''}">${line}</div>
+      ${nextBtn(st.h != null)}
     </div>`;
   }
 
-  function ticketHtml(k) {
-    const who = `${k.adults} adult${k.adults > 1 ? 's' : ''}${k.kids ? `, ${k.kids} child${k.kids > 1 ? 'ren' : ''}` : ''}`;
+  function whoHtml() {
+    const q = quote(trail, { adults: st.adults, option: st.option });
+    const n = headcount(st);
+    const left = placesNow()?.get(st.h);
+    const rows = GROUPS.map((g) => `<div class="hk"><span class="hl">${g.label}${g.sub ? `<span class="hs">${g.sub}</span>` : ''}</span>
+      <span class="step"><button data-step="${g.key}" data-d="-1" aria-label="One fewer" ${st[g.key] <= g.min ? 'disabled' : ''}>−</button><b>${st[g.key]}</b><button data-step="${g.key}" data-d="1" aria-label="One more" ${n >= MAX_HIKERS || n >= (left ?? Infinity) ? 'disabled' : ''}>+</button></span></div>`).join('');
+    return `<div class="book">${navHtml('who')}
+      ${rows}
+      <div class="sumline"><span>${n} ${n === 1 ? 'person' : 'people'}</span><b>${euro(q.total)}</b></div>
+      ${nextBtn(true)}
+    </div>`;
+  }
+
+  function youHtml() {
+    const d = st.me, bad = st.tried ? detailsProblem(d) : null;
+    const field = (key, label, attrs) => `<label class="fld${bad === key ? ' bad' : ''}"><span>${label}</span><input data-f="${key}" value="${esc(d[key] || '')}" ${attrs}></label>`;
+    return `<div class="book">${navHtml('you')}
+      ${field('name', 'Full name', 'autocomplete="name" autocapitalize="words" enterkeyhint="next"')}
+      ${field('email', 'Email for the ticket', 'type="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" enterkeyhint="next"')}
+      ${field('country', 'Country', 'autocomplete="country-name" autocapitalize="words" enterkeyhint="next"')}
+      ${field('nif', 'Portuguese tax number, optional', 'inputmode="numeric" autocomplete="off" enterkeyhint="done"')}
+      <label class="agree${bad === 'agree' ? ' bad' : ''}"><input type="checkbox" data-f="agree" ${d.agree ? 'checked' : ''}><span>I take responsibility for my own safety and conduct on the trail, and will follow IFCN's rules.</span></label>
+      <div class="problem" role="status">${bad ? PROBLEM_WORDS[bad] : ''}</div>
+      ${nextBtn(true)}
+    </div>`;
+  }
+
+  function payHtml() {
+    const q = quote(trail, { adults: st.adults, option: st.option });
+    const w = windows()?.find((x) => x.h === st.h);
+    const who = GROUPS.filter((g) => st[g.key]).map((g) => `${st[g.key]} ${g.label.toLowerCase()}`).join(', ');
+    return `<div class="book">${navHtml('pay')}
+      <dl class="review">
+        <dt>When</dt><dd>${w ? esc(fmtLong.format(w.at)) : ''}, enter ${hm(st.h)} to ${hm(st.h + 0.5)}${st.option === 'full' && trail.code === 'PR 1' ? ', to Pico Ruivo' : ''}</dd>
+        <dt>Who</dt><dd>${esc(who)}</dd>
+        <dt>Ticket to</dt><dd>${esc(st.me.email)}</dd>
+      </dl>
+      <div class="pay">
+        <div class="sum"><b>${euro(q.total)}</b><span>Trail fee ${euro(q.fee)}, booking ${euro(q.service)}</span></div>
+        <button class="wallet" data-act="pay">Pay with ${wallet}</button>
+      </div>
+      <div class="fine">Your card is only held. We book your place on SIMplifica, the official portal, at once and charge you when it is confirmed; if it can't be booked, the hold is released. Preview: no payment is taken.</div>
+    </div>`;
+  }
+
+  function doneHtml(k) {
+    const n = (k.adults || 0) + (k.kids || 0) + (k.care || 0);
     return `<div class="ticket">
-      <canvas class="qr" aria-label="Sample ticket code"></canvas>
+      <div class="okmark" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
       <div class="tk">
         <b>${esc(fmtLong.format(k.at))}</b>
-        <span>Enter ${hm(k.h)} to ${hm(k.h + 0.5)}${k.option === 'full' ? ', to Pico Ruivo' : ''}</span>
-        <span>${who}, ${euro(k.total)}</span>
+        <span>Enter ${hm(k.h)} to ${hm(k.h + 0.5)}${k.option === 'full' ? ', to Pico Ruivo' : ''}, ${n} ${n === 1 ? 'person' : 'people'}, ${euro(k.total)}</span>
         <span class="ref">${esc(k.ref)}</span>
       </div>
-      <div class="fine">Sample ticket: not valid on the trail. Saved on this phone, it works without signal. Show it if the forest police ask.</div>
+      <div class="fine">IFCN emails the official ticket, with the QR code to show on the trail, to ${esc(k.email)}. Save it on your phone: there is often no signal up there. Preview: nothing was booked.</div>
       <button class="tixBtn done" data-act="close"><span>Done</span></button>
     </div>`;
   }
 
+  const busyHtml = () => '<div class="ticket busyView"><div class="spin" aria-hidden="true"></div><div class="tk"><b>Booking your place</b><span>On SIMplifica, the official portal</span></div></div>';
+
+  const VIEWS = { offer: offerHtml, when: whenHtml, who: whoHtml, you: youHtml, pay: payHtml, busy: busyHtml };
   function render(view, k) {
     st.view = view;
-    host.innerHTML = view === 'book' ? bookHtml() : view === 'ticket' ? ticketHtml(k) : offerHtml();
-    if (view === 'ticket') drawCode(host.querySelector('canvas'), k.ref);
     host.dataset.view = view;
-    const on = host.querySelector('.days .on'); if (on && view === 'book') keepInView(on);
-    const slot = host.querySelector('.slots .on'); if (slot && view === 'book') keepInView(slot);
+    host.innerHTML = view === 'done' ? doneHtml(k) : VIEWS[view]();
+    if (view === 'when') { keepInView(host.querySelector('.days .on'), true); keepInView(host.querySelector('.slots .on'), true); }
   }
   // a chosen chip glides into view inside its row; the page never moves
-  function keepInView(el) {
+  function keepInView(el, instant) {
+    if (!el) return;
     const row = el.parentElement, l = el.offsetLeft - row.offsetLeft, r = l + el.offsetWidth;
     if (l < row.scrollLeft + 8 || r > row.scrollLeft + row.clientWidth - 8) {
-      row.scrollTo({ left: Math.max(0, l - (row.clientWidth - el.offsetWidth) / 2), behavior: reduced() ? 'auto' : 'smooth' });
+      row.scrollTo({ left: Math.max(0, l - (row.clientWidth - el.offsetWidth) / 2), behavior: instant || reduced() ? 'auto' : 'smooth' });
     }
   }
-  function rerender() { // the same view with new values: keep each row's scroll where it was
+  function rerender() { // the same step with new values: rows keep their scroll, nothing slides
+    if (!host) return;
     const keep = [...host.querySelectorAll('.row')].map((r) => r.scrollLeft);
-    morph(() => { render('book'); host.querySelectorAll('.row').forEach((r, i) => { r.scrollLeft = keep[i] ?? 0; }); });
+    const h0 = host.offsetHeight;
+    host.innerHTML = VIEWS[st.view]();
+    host.querySelectorAll('.row').forEach((r, i) => { r.scrollLeft = keep[i] ?? 0; });
+    sizeTo(h0);
   }
+  const go = (view, dir) => morph(() => render(view), dir);
 
   // the map follows the chosen entry time, when the forecast reaches it
   function showOnMap() {
-    const w = st.h == null ? null : openWindows(trail, st.day, { option: st.option }).find((x) => x.h === st.h), d = getData();
+    const w = windows()?.find((x) => x.h === st.h), d = getData();
     if (w && d && w.at >= d.times[0] && w.at <= d.times[d.times.length - 1]) setTime(w.at);
+  }
+  async function loadDay() {
+    const want = `${st.day}|${st.option}`;
+    await fetchPlaces(st.day, st.option);
+    if (!host || st.view !== 'when' || `${st.day}|${st.option}` !== want) return;
+    rerender(); showOnMap();
+  }
+  async function firstOpenDay() {
+    for (const day of nextDays()) {
+      st.day = day;
+      await fetchPlaces(day, st.option);
+      if (windows()?.some((w) => w.ok)) return;
+    }
+    st.day = nextDays()[0];
   }
 
   function onClick(e) {
     const b = e.target.closest('button');
     if (!b || b.disabled) return;
-    if (b.dataset.act === 'book') { st = { ...st, adults: 1, kids: 0, option: 'rija' }; pickFirstOpen(); morph(() => render('book')); fadeIn(); showOnMap(); return; }
-    if (b.dataset.act === 'show') { morph(() => render('ticket', mine())); fadeIn(); return; }
-    if (b.dataset.act === 'close') { morph(() => render('offer')); fadeIn(); return; }
-    if (b.dataset.act === 'pay') return pay(b);
-    if (b.dataset.day) { st.day = b.dataset.day; st.h = null; const w = openWindows(trail, st.day, { option: st.option }).find((x) => x.ok); if (w) st.h = w.h; rerender(); showOnMap(); keepInView(host.querySelector(`[data-day="${st.day}"]`)); return; }
-    if (b.dataset.h) {
-      st.h = Number(b.dataset.h); rerender(); showOnMap();
-      keepInView(host.querySelector('.slots .on'));
+    const act = b.dataset.act;
+    if (act === 'book') {
+      st = { ...st, adults: 1, kids: 0, care: 0, option: 'rija', h: null, tried: false, gone: false, me: { agree: false, ...load(ME, {}) } };
+      go('when', 1);
+      firstOpenDay().then(() => { if (host && st.view === 'when') { rerender(); showOnMap(); } });
       return;
     }
-    if (b.dataset.opt) { st.option = b.dataset.opt; rerender(); showOnMap(); return; }
+    if (act === 'show') { const k = mine(); morph(() => render('done', k), 1); return; }
+    if (act === 'close') { go('offer', -1); return; }
+    if (act === 'back') { const i = STEPS.indexOf(st.view); go(i > 0 ? STEPS[i - 1] : 'offer', -1); return; }
+    if (act === 'next') {
+      if (st.view === 'you') {
+        readFields(); st.tried = true;
+        if (detailsProblem(st.me)) { rerender(); host.querySelector('.bad input')?.focus({ preventScroll: true }); return; }
+        save(ME, { name: st.me.name, email: st.me.email, country: st.me.country }); // remembered for next time, on this device only
+      }
+      st.gone = false;
+      go(STEPS[STEPS.indexOf(st.view) + 1], 1);
+      return;
+    }
+    if (act === 'pay') { pay(b); return; }
+    if (b.dataset.day) { st.day = b.dataset.day; st.h = null; st.gone = false; rerender(); keepInView(host.querySelector(`[data-day="${st.day}"]`)); loadDay(); return; }
+    if (b.dataset.h) { st.h = Number(b.dataset.h); st.gone = false; rerender(); showOnMap(); keepInView(host.querySelector('.slots .on')); return; }
+    if (b.dataset.opt) { // the other way of walking PR 1 has other hours: stay on the day if it still has room
+      st.option = b.dataset.opt; st.h = null; rerender();
+      const keep = st.day;
+      fetchPlaces(st.day, st.option).then(async () => {
+        if (!windows()?.some((w) => w.ok)) await firstOpenDay();
+        if (!host || st.view !== 'when') return;
+        rerender(); showOnMap(); if (st.day !== keep) keepInView(host.querySelector('.days .on'));
+      });
+      return;
+    }
     if (b.dataset.step) {
-      const k = b.dataset.step; st[k] = Math.max(k === 'adults' ? 1 : 0, Math.min(MAX_HIKERS, st[k] + Number(b.dataset.d)));
-      if (st.adults + st.kids > MAX_HIKERS) st[k] = MAX_HIKERS - (k === 'adults' ? st.kids : st.adults);
+      const g = GROUPS.find((x) => x.key === b.dataset.step);
+      st[g.key] = Math.max(g.min, st[g.key] + Number(b.dataset.d));
       rerender();
     }
   }
-  function fadeIn() { host.classList.remove('fresh'); void host.offsetWidth; host.classList.add('fresh'); }
-
-  // Preview: the wallet sheet would open here (Stripe's Express Checkout). We wait a moment, as a
-  // real payment does, then keep a sample ticket.
-  function pay(btn) {
-    btn.disabled = true; btn.classList.add('busy'); btn.textContent = 'Paying';
-    const w = openWindows(trail, st.day, { option: st.option }).find((x) => x.h === st.h);
-    const q = quote(trail, { adults: st.adults, option: st.option });
-    const ref = `SAMPLE-${trail.code.replace(/\s|\./g, '')}-${st.day.replace(/-/g, '').slice(2)}-${hm(st.h).replace(':', '')}`;
-    const k = { ref, code: trail.code, island: trail.island, name: trail.name, day: st.day, h: st.h, at: w ? w.at : Date.now(), option: st.option, adults: st.adults, kids: st.kids, total: q.total };
-    setTimeout(() => {
-      if (!host || !trail || trail.code !== k.code) return;
-      save([...load().filter((x) => x.ref !== ref), k]);
-      morph(() => render('ticket', k)); fadeIn();
-    }, 900);
+  function readFields() {
+    host.querySelectorAll('[data-f]').forEach((i) => { st.me[i.dataset.f] = i.type === 'checkbox' ? i.checked : i.value.trim(); });
+  }
+  function onInput(e) {
+    if (!e.target.dataset?.f) return;
+    readFields();
+    if (st.tried) { // once Next was tried, the message follows the typing
+      const bad = detailsProblem(st.me);
+      host.querySelectorAll('.fld, .agree').forEach((l) => l.classList.toggle('bad', l.querySelector('[data-f]').dataset.f === bad));
+      host.querySelector('.problem').textContent = bad ? PROBLEM_WORDS[bad] : '';
+    }
+  }
+  function onKey(e) { // Return moves to the next field
+    if (e.key !== 'Enter' || !e.target.dataset?.f || e.target.type === 'checkbox') return;
+    e.preventDefault();
+    const all = [...host.querySelectorAll('input[data-f]')], i = all.indexOf(e.target);
+    if (all[i + 1] && all[i + 1].type !== 'checkbox') all[i + 1].focus({ preventScroll: true });
+    else e.target.blur();
   }
 
+  // Paying, in the real app: the wallet sheet (Stripe) authorises the total but does not charge it.
+  // Our server checks the window again, books it on SIMplifica with these details, and only then
+  // captures the money; if the booking fails, the authorisation is cancelled and nothing is charged.
+  // The preview checks the window again, waits as a booking would, and keeps a sample booking.
+  async function pay(btn) {
+    btn.disabled = true; btn.classList.add('busy'); btn.textContent = 'Checking';
+    await fetchPlaces(st.day, st.option, true);
+    if (!host || st.view !== 'pay') return;
+    const w = windows()?.find((x) => x.h === st.h);
+    if (!w || !w.ok) { st.gone = true; go('when', -1); return; }
+    const q = quote(trail, { adults: st.adults, option: st.option });
+    morph(() => render('busy'), 1);
+    const ref = `SAMPLE-${trail.code.replace(/\s|\./g, '')}-${st.day.replace(/-/g, '').slice(2)}-${hm(st.h).replace(':', '')}`;
+    const k = { ref, code: trail.code, island: trail.island, name: trail.name, day: st.day, h: st.h, at: w.at, option: st.option, adults: st.adults, kids: st.kids, care: st.care, total: q.total, email: st.me.email };
+    const code = trail.code;
+    setTimeout(() => {
+      if (!host || !trail || trail.code !== code || st.view !== 'busy') return;
+      save(STORE, [...load(STORE, []).filter((x) => x.ref !== ref), k]);
+      morph(() => render('done', k), 1);
+    }, 1400);
+  }
+
+  // The phone's keyboard covers the bottom of the screen: the card rides up above it.
+  const vv = window.visualViewport;
+  function onViewport() {
+    const card = host?.closest('#trailCard');
+    if (!card || !vv) return;
+    const kb = Math.max(0, innerHeight - vv.height - vv.offsetTop);
+    card.style.setProperty('--kb', `${kb > 80 ? kb : 0}px`);
+    card.classList.toggle('kb', kb > 80);
+  }
+  vv?.addEventListener('resize', onViewport);
+
   return {
-    // put the ticket row in a route card's host element
     attach(el, t) {
-      host = el; trail = t; st = { view: 'offer', day: dayOf(Date.now()), h: null, adults: 1, kids: 0, option: 'rija' };
-      host.onclick = onClick;
+      host = el; trail = t; st = { view: 'offer', day: dayOf(Date.now()), h: null, adults: 1, kids: 0, care: 0, option: 'rija', me: {} };
+      host.onclick = onClick; host.oninput = onInput; host.onchange = onInput; host.onkeydown = onKey;
       render('offer');
     },
-    detach() { host = null; trail = null; },
+    detach() { host?.closest('#trailCard')?.classList.remove('kb'); host = null; trail = null; },
     get view() { return st?.view; },
+    // for the checks: the next look at this window finds it sold out, as if someone else just booked it
+    simulateFull(day, h) { filled.add(`${trail.code}|${trail.island}|${day}|${st.option}|${h}`); },
+    get state() { return st; },
   };
 }
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

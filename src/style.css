@@ -427,6 +427,43 @@ body.ready #compass { animation: fade 1.2s ease 0.8s backwards; }
 #tix { overflow: hidden; }
 #tix.morph { transition: height 0.38s cubic-bezier(0.2, 0.8, 0.2, 1); }
 #tix.fresh > * { animation: fade 0.3s ease both; }
+/* steps slide in from the side they come from, and fade */
+@keyframes from-right { from { opacity: 0; transform: translate3d(18px, 0, 0); } to { opacity: 1; transform: none; } }
+@keyframes from-left { from { opacity: 0; transform: translate3d(-18px, 0, 0); } to { opacity: 1; transform: none; } }
+#tix.fwd > * { animation: from-right 0.34s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+#tix.back > * { animation: from-left 0.34s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@media (prefers-reduced-motion: reduce) { #tix > * { animation: none !important; } }
+/* the phone's keyboard: the card rides up above it */
+#trailCard.kb { bottom: calc(var(--kb) + 8px); max-height: calc(100dvh - var(--kb) - 16px - max(12px, env(safe-area-inset-top))); transition: bottom 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.steps { display: grid; grid-template-columns: 30px 1fr auto; align-items: center; gap: 6px; margin: 0 0 9px -6px; }
+.backBtn { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; color: var(--fg); transition: background 0.18s ease, transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.backBtn:hover { background: var(--faint); }
+.backBtn:active { transform: scale(0.92); }
+.steps b { font: 600 var(--t-subhead); letter-spacing: var(--ls-subhead); min-width: 0; }
+.steps .of { color: var(--dim); font: var(--t-caption1); white-space: nowrap; }
+.tixBtn.next { justify-content: center; margin-top: 10px; }
+.tixBtn:disabled { opacity: 0.4; cursor: default; }
+.sumline { display: flex; justify-content: space-between; align-items: baseline; padding-top: 9px; border-top: 0.5px solid var(--faint); color: var(--dim); font: var(--t-footnote); }
+.sumline b { color: var(--fg); font: 600 var(--t-title3); letter-spacing: var(--ls-title3); font-variant-numeric: tabular-nums; }
+.fld { display: block; margin-bottom: 8px; }
+.fld span { display: block; color: var(--dim); font: var(--t-caption1); margin: 0 0 3px 2px; }
+.fld input { width: 100%; padding: 9px 11px; border-radius: 10px; border: 0.5px solid var(--faint); background: rgba(0, 0, 0, 0.22); color: var(--fg);
+  font: 400 16px/20px var(--sans); letter-spacing: -0.01em; outline: none; -webkit-user-select: text; user-select: text; transition: border-color 0.2s ease, background 0.2s ease; }
+.fld input:focus { border-color: rgba(255, 236, 208, 0.55); background: rgba(0, 0, 0, 0.3); }
+.fld.bad input { border-color: var(--bad); }
+.agree { display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: start; margin: 4px 0 0; color: var(--dim); font: var(--t-footnote); letter-spacing: var(--ls-footnote); cursor: pointer; }
+.agree input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--cream); }
+.agree.bad span { color: var(--fg); }
+.problem { min-height: 0; color: #f0a08c; font: var(--t-footnote); margin-top: 6px; }
+.problem:empty { display: none; }
+.skyline.warn { color: #f0a08c; }
+.review { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0 0 10px; font: var(--t-footnote); letter-spacing: var(--ls-footnote); }
+.review dt { color: var(--dim); }
+.review dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.okmark { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: rgba(140, 197, 111, 0.25); color: #cfeabf; }
+.busyView { min-height: 64px; }
+.spin { width: 28px; height: 28px; margin: 0 8px; border-radius: 50%; border: 2.5px solid var(--faint); border-top-color: var(--cream); animation: turn 0.9s linear infinite; }
+@keyframes turn { to { transform: rotate(360deg); } }
 .tixBtn { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 10px; margin-top: 11px; padding: 10px 14px; border-radius: 12px;
   background: var(--cream); color: var(--ink); font: 600 var(--t-subhead); letter-spacing: var(--ls-subhead); transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), background 0.18s ease; }
 .tixBtn .v { font-weight: 500; opacity: 0.7; white-space: nowrap; }
@@ -470,9 +507,8 @@ body.ready #compass { animation: fade 1.2s ease 0.8s backwards; }
 .wallet.busy { opacity: 0.7; animation: breathe 1.1s ease-in-out infinite; }
 @keyframes breathe { 50% { opacity: 0.45; } }
 .ticket { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; align-items: center; margin-top: 11px; }
-.ticket .qr { width: 116px; height: 116px; border-radius: 10px; image-rendering: pixelated; }
 .ticket .tk { display: flex; flex-direction: column; gap: 2px; min-width: 0; font: var(--t-footnote); letter-spacing: var(--ls-footnote); color: var(--dim); }
 .ticket .tk b { color: var(--fg); font: 600 var(--t-subhead); letter-spacing: var(--ls-subhead); }
 .ticket .ref { font: 500 var(--t-caption2); letter-spacing: 0.04em; overflow-wrap: anywhere; }
 .ticket .fine, .ticket .tixBtn { grid-column: 1 / -1; }
-@media (max-width: 360px) { .wallet { padding: 10px 12px; } .ticket .qr { width: 96px; height: 96px; } }
+@media (max-width: 360px) { .wallet { padding: 10px 12px; } }
