@@ -12,6 +12,8 @@ import { modelSkyCover, modelInCloud } from './compare.js';
 import { createCameraRig } from './camera.js';
 import { createGovernor } from './governor.js';
 import { createTrails } from './trails.js';
+import { directionsUrl } from './trailheads.js';
+import { gradeOf, hikeWeather, dayOf, GRADE_NAME } from './hikes.js';
 import { contourLabelSpots } from './contours.js';
 
 const $ = (id) => document.getElementById(id);
@@ -198,7 +200,8 @@ function setTime(t, fromSlider) {
   const hours = (S.t - d.times[0]) / 3600000;
   S.view.cloudMat.uniforms.uDrift.value.set(-w[0] * 3.6 * hours * 0.085, 0, w[1] * 3.6 * hours * 0.085);
   $('clock').textContent = fmtHM.format(S.t);
-  $('sunInfo').textContent = fmtDay.format(S.t); // weekday and date: the forecast spans only a few days
+  $('sunInfo').textContent = fmtDay.format(S.t);
+  if (S.selTrail) trailWeather(); // weekday and date: the forecast spans only a few days
 }
 const setPlaying = (on) => { S.playing = on; $('playIcon').setAttribute('d', on ? 'M7 5h4v14H7zM13 5h4v14h-4z' : 'M8 5v14l11-7z'); $('play').setAttribute('aria-label', on ? 'Pause' : 'Play'); };
 $('time').oninput = (e) => { setPlaying(false); setTime(+e.target.value, true); };
@@ -529,6 +532,13 @@ function tapTrail(at) {
   if (S.selTrail) { selectTrail(null); return true; }
   return false;
 }
+// where the route starts, and a link that opens directions to it in Google Maps
+function startRow(st) {
+  if (!st) return '';
+  return `<div class="start"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
+    <span class="where">Starts at <b>${esc(st.name)}</b>${st.via ? `, ${esc(st.via)}` : ''}</span>
+    <a class="go" href="${esc(directionsUrl(st))}" target="_blank" rel="noopener" aria-label="Directions to ${esc(st.name)} in Google Maps">Directions</a></div>`;
+}
 function selectTrail(t) {
   if (t === S.selTrail) return;
   S.selTrail = t;
@@ -541,13 +551,34 @@ function selectTrail(t) {
   if (isOpen(card)) { card.classList.remove('fresh'); void card.offsetWidth; card.classList.add('fresh'); }
   const heights = t.highM - t.lowM < 30 ? `around ${t.highM} m` : `${t.lowM} to ${t.highM} m`;
   card.innerHTML = `<div class="head"><span class="title"><span class="code">${esc(t.code)}</span>${esc(t.name)}</span><button class="x" id="trailClose" aria-label="Close">×</button></div>
-    <div class="meta">${t.km} km · ${heights}${t.island === 'Porto Santo' ? ' · Porto Santo' : ''} · <a href="https://www.openstreetmap.org/relation/${t.osm}" target="_blank" rel="noopener">© OpenStreetMap</a></div>`;
+    <div class="meta">${t.km} km · ${heights}${t.island === 'Porto Santo' ? ' · Porto Santo' : ''} · <a href="https://www.openstreetmap.org/relation/${t.osm}" target="_blank" rel="noopener">© OpenStreetMap</a></div>
+    ${gradeRow(t)}${startRow(t.start)}`;
+  S.trailDay = null; trailWeather();
   $('trailClose').onclick = () => selectTrail(null);
   show(card);
   // frame the whole route, a little from the south so the slopes read
   const b = t.box, span = Math.hypot(b.x1 - b.x0, b.z1 - b.z0), cam = S.view.camera;
   const fit = Math.tan((cam.fov * Math.PI) / 360) * Math.min(cam.aspect, 1); // the narrower half-angle of the view
   S.rig.lookAt((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, Math.min(Math.max((span * 0.62) / fit + 2, 4), 60));
+}
+// how hard the route is (the official grade) and what the day on the timeline does to it
+function gradeRow(t) {
+  const g = gradeOf(t);
+  if (!g) return '';
+  const name = GRADE_NAME[g.grade];
+  return `<div class="grade"><span class="g ${g.grade}">${g.likely ? `Likely ${name.toLowerCase()}` : name}</span><span class="wx" id="trailWx"></span></div>`;
+}
+function trailWeather() {
+  const t = S.selTrail, el = $('trailWx');
+  if (!t || !el || !S.data) return;
+  const day = `${t.id} ${dayOf(S.t)} ${S.data.generated}`;
+  if (day === S.trailDay) return; // worked out once per route, day and forecast, not every frame
+  const first = S.trailDay == null; S.trailDay = day;
+  const w = hikeWeather(S.data, { lon: t.lon, lat: t.lat, highM: t.highM }, S.t), key = w ? w.text : '';
+  if (!first && key === el.textContent) return;
+  const put = () => { el.textContent = key; el.dataset.level = w ? w.level : ''; el.classList.remove('out'); };
+  if (first) { put(); return; }
+  el.classList.add('out'); clearTimeout(el._t); el._t = setTimeout(put, 180); // a calm cross-fade, never a jump
 }
 function buildFeeds() {
   $('feedGrid').innerHTML = S.cams.map((c) => `<div class="feed" data-id="${esc(c.id)}">${embedHtml(c, false)}<div class="capt">${esc(c.name)}</div></div>`).join('');
