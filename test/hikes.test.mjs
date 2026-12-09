@@ -61,3 +61,17 @@ test('a day the forecast does not cover gets no line', () => {
   assert.equal(hikeWeather(forecast(), pico, noon + 5 * 86400000, now), null);
   assert.equal(hikeWeather(null, pico, noon, now), null);
 });
+test('in the evening, once the walking hours are over, the line is about tomorrow', () => {
+  const f = forecast(), late = T0 + 21 * 3600000;
+  const h = f.points[0].h; // one shared column; the forecast starts at 16:00, as at 22:00 with 6 past hours
+  f.times = f.times.slice(16); for (const k in h) h[k] = h[k].slice(16);
+  assert.equal(h.precipitation.length, f.times.length);
+  const w = hikeWeather(f, pico, late, late);
+  assert.equal(w.when, 'tomorrow'); assert.equal(w.text, 'Dry and calm tomorrow');
+});
+test('an evening on the timeline always looks one day ahead', () => {
+  const f = forecast(), eve = T0 + 20 * 3600000; // the whole of today is in this forecast
+  assert.equal(hikeWeather(f, pico, eve, T0).when, 'tomorrow');
+  assert.equal(hikeWeather(f, pico, eve + 86400000, T0).when, 'on Friday');
+  assert.equal(hikeWeather(f, pico, T0 + 17 * 3600000, T0).when, 'today');
+});
