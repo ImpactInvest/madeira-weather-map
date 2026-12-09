@@ -12,7 +12,7 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
  // layout audit: no two pieces of text in the visible chrome may overlap, and none may stick out of the screen
  const audit=(name)=>p.evaluate((name)=>{
    const vis=(e)=>{for(let n=e;n&&n!==document.body;n=n.parentElement){const cs=getComputedStyle(n);if(cs.display==='none'||cs.visibility==='hidden'||+cs.opacity<0.05||n.hidden)return false;}return true;};
-   const leaves=[...document.querySelectorAll('#top *, #timeline *, #layers *, #camCard *, #trailCard *, #hint, #banner, #compass')].filter(e=>(e.matches('img.logo')||e.tagName==='svg'&&!e.closest('#timeline #track')||[...e.childNodes].some(c=>c.nodeType===3&&c.textContent.trim()))&&!e.closest('svg:not(:scope)')&&vis(e));
+   const leaves=[...document.querySelectorAll('#top *, #timeline *, #layers *, #camCard *, #trailCard *, #sos *, #hint, #banner, #compass')].filter(e=>(e.matches('img.logo')||e.tagName==='svg'&&!e.closest('#timeline #track')||[...e.childNodes].some(c=>c.nodeType===3&&c.textContent.trim()))&&!e.closest('svg:not(:scope)')&&vis(e));
    // text and icons (svg) alike
    const boxes=leaves.map(e=>{let r;if(e.tagName==='svg'||e.tagName==='IMG')r=e.getBoundingClientRect();else{const rg=document.createRange();rg.selectNodeContents(e);r=rg.getBoundingClientRect();}return {e,r,t:e.tagName==='svg'||e.tagName==='IMG'?('icon in '+(e.closest('[id]')?.id||'?')):e.textContent.trim().slice(0,24)};}).filter(b=>b.r.width>0);
    const bad=[];
@@ -40,5 +40,15 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
    const r=await p.evaluate(()=>{const c=document.getElementById('trailCard').getBoundingClientRect(),t=document.getElementById('timeline').getBoundingClientRect();return {c:[c.left,c.top,c.right,c.bottom],ok:!document.getElementById('trailCard').hidden&&c.left>=0&&c.right<=innerWidth&&c.top>=0&&(c.bottom<=t.top+1)};});
    if(!r.ok){console.log(`LAYOUT ${w}x${h}: route card off screen or over the timeline ${JSON.stringify(r.c)}`);problems++;}
  }
- console.log(problems?problems+' layout problems':'PASS no overlapping or clipped text or icons at 13 screen sizes, with and without a route card');process.exitCode=problems?1:0;
+ // and with the emergency numbers open: the whole sheet on screen, above the timeline, the 112 button visible without scrolling
+ await p.evaluate(()=>{document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));document.getElementById('sosBtn').click();});
+ for (const [w,h] of [[320,640],[360,740],[390,760],[430,930],[600,900],[700,1000],[740,390],[844,390],[932,430],[1024,700],[1100,620],[1280,800],[1440,900]]) {
+   await p.setViewportSize({width:w,height:h});
+   await p.waitForTimeout(700);
+   await audit(`${w}x${h} emergency numbers`);
+   const r=await p.evaluate(()=>{const s=document.getElementById('sos'),c=s.getBoundingClientRect(),t=document.getElementById('timeline').getBoundingClientRect(),m=s.querySelector('.call.main').getBoundingClientRect();
+     return {c:[c.left,c.top,c.right,c.bottom],ok:!s.hidden&&c.left>=0&&c.right<=innerWidth&&c.top>=0&&c.bottom<=t.top+1&&m.bottom<=c.bottom&&m.top>=c.top};});
+   if(!r.ok){console.log(`LAYOUT ${w}x${h}: emergency sheet off screen, over the timeline or 112 hidden ${JSON.stringify(r.c)}`);problems++;}
+ }
+ console.log(problems?problems+' layout problems':'PASS no overlapping or clipped text or icons at 13 screen sizes, with and without a route card, and with the emergency numbers open');process.exitCode=problems?1:0;
  await b.close();srv.close();});
