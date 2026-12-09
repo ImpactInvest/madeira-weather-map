@@ -6,7 +6,9 @@ The front end has to feel like an Apple app: smooth, calm, and never janky. "It 
 
 - **Simplicity, always.** Remove what isn't needed: every label, number and control has to earn its place.
 - **Writing.** Never use the long dash (—), in the app's text or in replies to the owner. Use a colon,
-  a comma or a full stop instead. The browser tab is titled just "Madeira Map".
+  a comma or a full stop instead. Never separate words with a middle dot (·) either: it reads as
+  machine-made. Write it as a person would, and keep only the words that are needed.
+  The browser tab is titled just "Madeira Map".
 - **Motion.** Nothing pops or jumps. Things fade, ease and glide (eased curves, about 0.2 to 0.45 s).
   Move things on screen with GPU transforms (`translate3d`), never with `left`/`top` every frame.
   Map markers fade at the screen edges, behind terrain and when crowded, and never overlap.

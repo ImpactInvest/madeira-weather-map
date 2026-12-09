@@ -30,10 +30,10 @@ const safari = (...a) => ['bash', ['scripts/safari_test.sh', ...a, ...(shots ? [
 // name, engine, command, rough minutes (longest first keeps the cores busy to the end)
 const ALL = [
   ['trails', 'chrome', node('trails'), 2.4], ['safari-phone', 'safari', safari('--only', 'phone'), 2.2],
-  ['safari-laptop', 'safari', safari('--only', 'laptop'), 2.2], ['gestures', 'chrome', node('gestures'), 2.1],
+  ['safari-laptop', 'safari', safari('--only', 'laptop'), 3.2], ['gestures', 'chrome', node('gestures'), 2.1],
   ['trackpad', 'chrome', node('trackpad'), 1.6], ['devices', 'chrome', node('devices'), 1.3],
   ['safari-gestures', 'safari', safari('--gestures'), 1], ['polish', 'chrome', node('polish'), 0.9],
-  ['starts', 'chrome', node('starts'), 0.6], ['hikes', 'chrome', node('hikes'), 0.6],
+  ['starts', 'chrome', node('starts'), 3.5], ['rainy', 'chrome', node('rainy'), 2.8], ['hikes', 'chrome', node('hikes'), 0.6],
   ['timeline', 'chrome', node('timeline'), 0.5], ['icons', 'chrome', node('icons'), 0.2], ['layout', 'chrome', node('layout'), 0.4],
   ['markers', 'chrome', node('markers'), 0.2, 'alone'], ['startup', 'chrome', node('startup'), 0.1],
   ['smooth', 'chrome', node('smooth'), 0.6, 'alone'],
@@ -47,6 +47,7 @@ const AFFECTS = [
   [/^test\/ui\/lib\/harness\.cjs$/, () => ALL.filter((j) => j[1] === 'chrome').map((j) => j[0])],
   [/^test\/ui\/lib\/trailchecks\.js$/, () => ['trails', 'safari-phone', 'safari-laptop']],
   [/^test\/ui\/lib\/polishchecks\.js$/, () => ['polish', 'safari-phone', 'safari-laptop']],
+  [/^test\/ui\/lib\/rainychecks\.js$/, () => ['rainy', 'safari-phone', 'safari-laptop']],
   [/^test\/ui\/lib\/startchecks\.js$/, () => ['starts', 'safari-phone', 'safari-laptop']],
   [/^test\/ui\/lib\/hikechecks\.js$/, () => ['hikes', 'safari-phone', 'safari-laptop']],
   [/^test\/ui\/lib\/iconchecks\.js$/, () => ['icons', 'safari-phone', 'safari-laptop']],
@@ -75,6 +76,7 @@ function changedJobs() {
 let names = args.length ? args : changed ? changedJobs() : ALL.map((j) => j[0]);
 let jobs = ALL.filter((j) => names.includes(j[0]) && !(onlyChrome && j[1] !== 'chrome') && !(onlySafari && j[1] !== 'safari'));
 for (const n of names) if (!ALL.some((j) => j[0] === n)) { console.error(`no job "${n}"; jobs: ${ALL.map((j) => j[0]).join(' ')}`); process.exit(2); }
+jobs.sort((a, b) => b[3] - a[3]); // longest first
 if (!jobs.length) { console.log('no UI job is affected'); process.exit(0); }
 if (list) { console.log(jobs.map((j) => j[0]).join(' ')); process.exit(0); }
 if (jobs.some((j) => j[1] === 'safari')) execSync('bash scripts/safari_test.sh --setup', { cwd: root, stdio: 'inherit' }); // install once, before jobs share it
