@@ -54,6 +54,9 @@ window.__trailChecks = async function ({ tap, touch = false } = {}) {
   for (const id of ['lClouds', 'lRain', 'lWind', 'lHigh']) setOn(id, false);
   setOn('lAlt', false); setOn('lTrails', false);
   await settle();
+  // an earlier check may have left the routes on: wait until they have fully faded out (on a busy
+  // machine that takes longer than the settle above), so the fade-in below starts from nothing
+  await until(() => S.trails.group.children.every((m) => !m.visible && m.material.uniforms.uFade.value === 0), 8000);
   const T = S.trails, pr = T.trails.find((t) => t.code === 'PR 1' && t.island === 'Madeira');
   check('40 official routes loaded, Madeira and Porto Santo', T.trails.length >= 38 && T.trails.some((t) => t.island === 'Porto Santo'), T.trails.length);
 
