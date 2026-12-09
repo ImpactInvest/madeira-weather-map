@@ -57,7 +57,7 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
    await p.goto('http://localhost:8793/?demo=1&pipeline'); await p.waitForFunction(()=>document.body.classList.contains('ready'),null,{timeout:60000}).catch(()=>{});
    await p.waitForTimeout(1500);
    check(await open('pipeModal')&&await p.evaluate(()=>document.querySelectorAll('#pipeGraph svg, #pipeGraph table').length>0),`${tag}: ?pipeline opens the pipeline view`); await shot('5-pipeline');
-   { const el=p.locator('#pipeClose'); if(opts.hasTouch)await el.tap({noWaitAfter:true});else await el.click({noWaitAfter:true}); await p.waitForTimeout(800); } // right after a fresh load Playwright can wait on navigations forever
+   { const bb=await p.locator('#pipeClose').boundingBox(),x=bb.x+bb.width/2,y=bb.y+bb.height/2; if(opts.hasTouch)await p.touchscreen.tap(x,y);else await p.mouse.click(x,y); await p.waitForTimeout(800); } // a raw tap: right after a fresh load Playwright's own tap can wait on the page forever
    check(!await open('pipeModal'),`${tag}: the pipeline view closes`);
    await ctx.close();
  }
