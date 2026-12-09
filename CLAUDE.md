@@ -28,7 +28,8 @@ The front end has to feel like an Apple app: smooth, calm, and never janky. "It 
 No pull request is opened until its branch has been tested and shown to do what it is meant to,
 in Chrome **and** the Safari engine, on a phone and a laptop. Deploy only once all the tested pull
 requests are ready, and only when the owner asks. The full recipe, one command per browser and device,
-is the `ui-testing` skill (`.claude/skills/ui-testing/SKILL.md`): `npm run test:all` runs everything.
+is the `ui-testing` skill (`.claude/skills/ui-testing/SKILL.md`): `npm run test:all` runs everything
+side by side in about 5.5 minutes (run it in the background); `npm run test:changed` is the quick pass while working.
 
 ### Test like a user before calling front-end work done
 
