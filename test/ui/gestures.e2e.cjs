@@ -44,6 +44,20 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
  await p.waitForTimeout(1500); let s1b=await state(...C);
  check('twist coasts gently (≤ 25° after lifting)',Math.abs(wrap(s1b.az-s1.az))<25,`coast ${wrap(s1b.az-s1.az).toFixed(1)}°`);
 
+ // 1a. the start of a twist has no jolt: a slow wrist turn with a little spread, as hands do. The
+ // camera moves every step by about as much as its neighbours, never by many steps' worth at once
+ // (the map used to wait for the fingers, then jump to catch up, and the turn started with a kick).
+ if (MODE==='together') {
+   await reset(); const steps=60, moves=[]; let last=null;
+   const at=(t)=>{const a=t*Math.PI/6,r=80*(1+0.08*t);return [[C[0]-r*Math.cos(a),C[1]-r*Math.sin(a)],[C[0]+r*Math.cos(a),C[1]+r*Math.sin(a)]];};
+   const pose=()=>p.evaluate(()=>{const {camera,controls}=window.__mwm.view;return [camera.position.x,camera.position.y,camera.position.z,controls.target.x,controls.target.z];});
+   await touch('touchStart',at(0)); last=await pose();
+   for(let k=1;k<=steps;k++){await touch('touchMove',at(k/steps));await p.waitForTimeout(16);const q=await pose();moves.push(Math.hypot(q[0]-last[0],q[1]-last[1],q[2]-last[2]));last=q;}
+   await touch('touchEnd',[]);
+   const nz=moves.filter((m)=>m>1e-6).sort((a,b)=>a-b), med=nz[Math.floor(nz.length/2)]||0, big=Math.max(...moves);
+   check('a twist starts smoothly, no jump as the map catches up',nz.length>20&&big<=3*med,`largest step ${big.toFixed(3)} km, typical ${med.toFixed(3)} km`);
+ }
+
  // 1b. one finger still, the other circles round it (how many people spin)
  await reset(); s0=await state(...C);
  await run((t)=>{const a=-t*Math.PI/3;return [[C[0]-70,C[1]],[C[0]-70+140*Math.cos(a),C[1]+140*Math.sin(a)]];});
