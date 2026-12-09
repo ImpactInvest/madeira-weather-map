@@ -336,6 +336,11 @@ export function createScene(canvas, terrain, noise = noiseData()) {
 
   // --- sea
   const seaMat = new THREE.ShaderMaterial({
+    // The beaches lie only metres above the water. Far off, or on a GPU with a coarse depth buffer,
+    // the two fall within one depth step and fight, flashing the sea through the sand in squares.
+    // The sea is pushed back in depth so the land always wins. It is safe: the camera is above the
+    // water, so nothing above sea level can ever be behind the water along a line of sight.
+    polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 64,
     uniforms: { ...U, ...coastU, uWater: { value: waterTex }, uVolA: volAU, uVolB: volBU, uMix: mixU, uHalf: halfU },
     vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `${PRE} uniform sampler2D uWater; uniform float uClock; ${GLSL_COMMON} ${GLSL_VOL} ${GLSL_COAST}

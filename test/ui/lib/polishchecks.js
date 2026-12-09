@@ -25,6 +25,25 @@ window.__polishChecks = async ({ tap }) => {
       check('the waterline is one clean crossing, no steps', crossings >= 1 && jump < 0.13, `${crossings} crossing(s), largest step ${jump.toFixed(3)} km per 0.1 km`);
       check('the land cuts its waterline smoothly (antialiased)', S.view.landMat.alphaToCoverage === true);
     }
+    // Beaches lie metres above the water. On a coarse depth buffer (16-bit on some phones) the sea used
+    // to win the depth test there and flash through the sand in squares. Emulate that buffer: a near
+    // plane 256x closer costs the same precision, and the sea's depth offset is scaled to match (it
+    // counts in steps of the real buffer). The coast must look the same as with fine depth.
+    {
+      const v = S.view, cam = v.camera, gl = r.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight;
+      const saved = { p: cam.position.clone(), t: v.controls.target.clone(), near: cam.near, units: v.seaMat.polygonOffsetUnits };
+      const lay = ['lClouds', 'lHigh', 'lWind'].filter((id) => $(id).checked); lay.forEach((id) => $(id).click());
+      await sleep(900);
+      const frame = () => { real.call(r, v.scene, cam); const px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; };
+      const pose = (near, units) => { S.rig.cancel(); v.controls.target.set(-9, 0.3, 14.6); cam.position.set(-5.5, 0.9, 15.6); cam.lookAt(v.controls.target); cam.near = near; cam.updateProjectionMatrix(); v.seaMat.polygonOffsetUnits = units; };
+      pose(0.08, saved.units); const fine = frame();
+      pose(0.08 / 256, saved.units * 256); const coarse = frame();
+      let diff = 0, n = 0;
+      for (let i = 0; i < fine.length; i += 16) { n++; if (Math.abs(fine[i] - coarse[i]) + Math.abs(fine[i + 1] - coarse[i + 1]) + Math.abs(fine[i + 2] - coarse[i + 2]) > 60) diff++; }
+      check('a coarse depth buffer does not flash the sea through the beaches', diff / n < 0.01, `${(100 * diff / n).toFixed(2)}% of pixels change`);
+      v.seaMat.polygonOffsetUnits = saved.units; cam.near = saved.near; cam.position.copy(saved.p); v.controls.target.copy(saved.t); cam.lookAt(saved.t); cam.updateProjectionMatrix();
+      lay.forEach((id) => $(id).click()); await sleep(600);
+    }
     // layer switches fade their layer instead of switching it at once
     const u = S.view.cloudMat.uniforms.uClouds, cb = $('lClouds');
     cb.click(); await sleep(60);
