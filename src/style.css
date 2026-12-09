@@ -378,6 +378,20 @@ body.ready #compass { animation: fade 1.2s ease 0.8s backwards; }
 #trailCard .meta { color: var(--dim); font: var(--t-footnote); letter-spacing: var(--ls-footnote); margin-top: 6px; -webkit-user-select: text; user-select: text; }
 #trailCard .meta a { color: inherit; text-decoration: none; }
 #trailCard:not([hidden]) { animation: rise 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+/* how hard the route is, and what the day on the timeline does to it */
+#trailCard .grade { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin-top: 9px; }
+#trailCard .g { flex: none; padding: 1px 8px; border-radius: 7px; font: 600 var(--t-footnote); letter-spacing: var(--ls-footnote); color: var(--ink); }
+#trailCard .g.easy { background: var(--good); }
+#trailCard .g.medium { background: var(--ok); }
+#trailCard .g.hard { background: var(--bad); color: #fff8ef; }
+#trailCard .wx { min-width: 0; flex: 1 1 12em; color: var(--dim); font: var(--t-footnote); letter-spacing: var(--ls-footnote); transition: opacity 0.22s ease; }
+#trailCard .wx:empty { display: none; }
+#trailCard .wx.out { opacity: 0; }
+#trailCard .wx[data-level="1"] { color: var(--fg); }
+#trailCard .wx[data-level="2"] { color: #ffd9c9; }
+#trailCard .wx::before { content: ''; display: inline-block; width: 6px; height: 6px; margin: 0 7px 1px 0; border-radius: 50%; background: var(--good); vertical-align: middle; }
+#trailCard .wx[data-level="1"]::before { background: var(--ok); }
+#trailCard .wx[data-level="2"]::before { background: var(--bad); }
 @media (max-width: 760px) { #trailCard { left: 12px; right: 12px; width: auto; max-width: none; } }
 @media (max-height: 480px) and (min-width: 601px) { #trailCard { right: auto; width: 320px; } }
 @media (min-width: 900px) { body.feeds-open #trailCard { left: 490px; } }
