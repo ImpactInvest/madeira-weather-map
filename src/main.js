@@ -62,6 +62,9 @@ $('pipeBtn').onclick = $('banner').onclick = openPipe;
 const setPopover = (id, btn, open) => { (open ? show : hide)($(id)); $(btn).setAttribute('aria-expanded', String(open)); };
 $('layersBtn').onclick = (e) => { e.stopPropagation(); setPopover('info', 'infoBtn', false); setPopover('layers', 'layersBtn', !isOpen($('layers'))); };
 $('infoBtn').onclick = (e) => { e.stopPropagation(); setPopover('layers', 'layersBtn', false); if (!isOpen($('info'))) renderInfo(); setPopover('info', 'infoBtn', !isOpen($('info'))); };
+// emergency numbers: the SOS pill at the end of the timeline opens and closes its sheet
+$('sosBtn').onclick = (e) => { e.stopPropagation(); setPopover('layers', 'layersBtn', false); setPopover('info', 'infoBtn', false); setPopover('sos', 'sosBtn', !isOpen($('sos'))); };
+$('sosClose').onclick = () => setPopover('sos', 'sosBtn', false);
 // Any touch or click outside an open popover closes it, the map included. Registered on window in
 // the capture phase, before the map's gesture handler, which keeps map touches to itself.
 let popClosedAt = -1e9;
@@ -69,11 +72,13 @@ window.addEventListener('pointerdown', (e) => {
   let closed = false;
   if (isOpen($('layers')) && !$('layers').contains(e.target) && !$('layersBtn').contains(e.target)) { setPopover('layers', 'layersBtn', false); closed = true; }
   if (isOpen($('info')) && !$('info').contains(e.target) && !$('infoBtn').contains(e.target)) { setPopover('info', 'infoBtn', false); closed = true; }
+  if (isOpen($('sos')) && !$('sos').contains(e.target) && !$('sosBtn').contains(e.target)) { setPopover('sos', 'sosBtn', false); closed = true; }
   if (closed) popClosedAt = performance.now();
 }, { capture: true });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { // closes the top-most thing that is open
     if (isOpen($('pipeModal'))) hide($('pipeModal'));
+    else if (isOpen($('sos'))) setPopover('sos', 'sosBtn', false);
     else if (isOpen($('info'))) setPopover('info', 'infoBtn', false);
     else if (isOpen($('layers'))) setPopover('layers', 'layersBtn', false);
     else if (S.selCam) selectCam(null);
@@ -315,7 +320,7 @@ new ResizeObserver(() => {
 function setCalm(on) {
   settleIntro();
   document.body.classList.toggle('calm', on);
-  if (on) { setPopover('layers', 'layersBtn', false); setPopover('info', 'infoBtn', false); }
+  if (on) { setPopover('layers', 'layersBtn', false); setPopover('info', 'infoBtn', false); setPopover('sos', 'sosBtn', false); }
 }
 function pickSpot(sp) {
   flyTo(sp.lon, sp.lat, 14);

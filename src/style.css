@@ -420,3 +420,33 @@ body.ready #compass { animation: fade 1.2s ease 0.8s backwards; }
 /* buttons: pressed state eases back */
 .text:active, .x:active { transform: scale(0.96); }
 .text, .x { transition: background 0.18s ease, color 0.18s ease, opacity 0.18s ease, transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+/* ---------- emergency numbers: an SOS pill at the end of the timeline opens a sheet that rises from it */
+.sos { flex: none; height: 30px; padding: 0 11px; border-radius: 999px; font: 700 var(--t-footnote); letter-spacing: 0.04em;
+  color: #ffd9cf; background: color-mix(in srgb, var(--bad) 30%, transparent); box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--bad) 70%, transparent);
+  transition: background 0.18s ease, transform 0.15s ease; touch-action: manipulation; }
+.sos:hover, .sos[aria-expanded="true"] { background: color-mix(in srgb, var(--bad) 48%, transparent); }
+.sos:active { transform: scale(0.94); }
+#sos { right: max(18px, calc(50vw - 460px)); bottom: calc(var(--tl-top, 106px) + 12px); width: 340px; max-width: calc(100vw - 36px);
+  max-height: calc(100dvh - var(--tl-top, 106px) - 90px); overflow: auto; padding: 12px 14px 12px; z-index: 6; touch-action: pan-y; transform-origin: bottom right; }
+#sos .title { font: 600 var(--t-headline); letter-spacing: var(--ls-headline); }
+#sos .call { display: flex; align-items: center; gap: 12px; margin: 8px -6px 0; padding: 9px 10px; border-radius: 14px; text-decoration: none; color: var(--fg);
+  transition: background 0.18s ease, transform 0.15s ease; }
+#sos .call:hover { background: var(--faint); }
+#sos .call:active { transform: scale(0.98); }
+#sos .call.main { margin: 10px 0 4px; padding: 10px 14px 10px 10px; background: var(--bad); color: #fff; box-shadow: 0 6px 18px color-mix(in srgb, var(--bad) 35%, transparent); }
+#sos .call.main:hover { background: color-mix(in srgb, var(--bad) 88%, #fff); }
+#sos .num { flex: none; min-width: 64px; text-align: center; font: 700 var(--t-title2); letter-spacing: var(--ls-title2); font-variant-numeric: tabular-nums; }
+#sos .what { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+#sos .what b { font: 600 var(--t-subhead); letter-spacing: var(--ls-subhead); }
+#sos .what span { font: var(--t-footnote); letter-spacing: var(--ls-footnote); color: var(--dim); font-variant-numeric: tabular-nums; }
+#sos .call.main .what span { color: rgba(255, 255, 255, 0.86); }
+#sos .go { flex: none; color: var(--dim); }
+#sos .hint { margin: 8px 0 0; }
+#sos:not([hidden]) { animation: rise 0.42s cubic-bezier(0.2, 0.85, 0.25, 1) both; }
+#sos.leaving { animation: sink 0.24s cubic-bezier(0.4, 0, 1, 1) both !important; }
+@media (max-width: 760px) { #sos { left: 12px; right: 12px; width: auto; max-width: none; } }
+@media (max-height: 480px) and (min-width: 601px) { #sos { left: auto; right: 12px; width: 340px; } }
+/* the narrowest phones: a little less padding round Now and Sunset keeps SOS on the same row */
+@media (max-width: 360px) { #timeline .jump .text { padding: 6px 7px; } #timeline .sos { padding: 0 9px; } }
+@media (max-width: 340px) { #timeline { gap: 4px 8px; } #timeline .jump .text { padding: 6px 5px; } .when { flex-basis: 64px; } }
