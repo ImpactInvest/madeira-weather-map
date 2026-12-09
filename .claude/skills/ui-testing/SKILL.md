@@ -15,9 +15,9 @@ first-time install.
 | Browser and device | Command | Where | Time (cloud sandbox) |
 |---|---|---|---|
 | Unit tests | `npm test` (after `npm ci` in a fresh sandbox) | anywhere | seconds |
-| Everything: unit, Chrome and Safari engine, phone and laptop, Safari gestures | `npm run test:all` | sandbox | about 5.5 min |
+| Everything: unit, Chrome and Safari engine, phone and laptop, Safari gestures | `npm run test:all` | sandbox | about 8 min |
 | Only the jobs the branch's changes can affect (quick pass while working) | `npm run test:changed` | sandbox | depends on the change |
-| Chrome, phone and laptop, every UI check | `npm run test:ui` | anywhere | about 4 min |
+| Chrome, phone and laptop, every UI check | `npm run test:ui` | anywhere | about 6 min |
 | Named jobs only, e.g. routes and polish | `node scripts/ui_test.mjs trails polish` | anywhere | a few min |
 | Safari engine, phone and laptop | `node scripts/ui_test.mjs --safari` | sandbox or Linux (WebKitGTK) | about 3 min |
 | List the job names | `node scripts/ui_test.mjs --list` | anywhere | instant |
@@ -27,6 +27,8 @@ job's full log when it ends, then a summary (logs also in `/tmp/ui-test-logs/`).
 `markers` measure frame timing, so they run alone at the end. Do not raise `--jobs` above 4 on the
 4-core sandbox: timing checks start failing and it is no faster. `test:changed` runs everything when
 it can't tell what a changed file affects; always finish with `npm run test:all` before a pull request.
+A new `test/ui/*.e2e.cjs` file must be added to the job list (`ALL`) in `scripts/ui_test.mjs`, or no
+runner runs it. Serve on a free port (`listen(0)`) and load the app with `openApp` from `test/ui/lib/harness.cjs`.
 
 Add `--shots DIR` to save a screenshot of every Safari state it visits;
 `test/ui/devices.e2e.cjs` saves its screenshots to `test/ui/shots/`. Look at them yourself.
