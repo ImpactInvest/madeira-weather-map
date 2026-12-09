@@ -12,6 +12,7 @@ import { modelSkyCover, modelInCloud } from './compare.js';
 import { createCameraRig } from './camera.js';
 import { createGovernor } from './governor.js';
 import { createTrails } from './trails.js';
+import { directionsUrl } from './trailheads.js';
 import { gradeOf, hikeWeather, dayOf, GRADE_NAME } from './hikes.js';
 import { contourLabelSpots } from './contours.js';
 
@@ -610,6 +611,13 @@ function tapTrail(at) {
   if (S.selTrail) { selectTrail(null); return true; }
   return false;
 }
+// where the route starts, and a link that opens directions to it in Google Maps
+function startRow(st) {
+  if (!st) return '';
+  return `<div class="start"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
+    <span class="where">Starts at <b>${esc(st.name)}</b>${st.via ? `, ${esc(st.via)}` : ''}</span>
+    <a class="go" href="${esc(directionsUrl(st))}" target="_blank" rel="noopener" aria-label="Directions to ${esc(st.name)} in Google Maps">Directions</a></div>`;
+}
 function selectTrail(t) {
   if (t === S.selTrail) return;
   S.selTrail = t;
@@ -623,7 +631,7 @@ function selectTrail(t) {
   const heights = t.highM - t.lowM < 30 ? `around ${t.highM} m` : `${t.lowM} to ${t.highM} m`;
   card.innerHTML = `<div class="head"><span class="title"><span class="code">${esc(t.code)}</span>${esc(t.name)}</span><button class="x" id="trailClose" aria-label="Close">×</button></div>
     <div class="meta">${t.km} km · ${heights}${t.island === 'Porto Santo' ? ' · Porto Santo' : ''} · <a href="https://www.openstreetmap.org/relation/${t.osm}" target="_blank" rel="noopener">© OpenStreetMap</a></div>
-    ${gradeRow(t)}`;
+    ${gradeRow(t)}${startRow(t.start)}`;
   S.trailDay = null; trailWeather();
   $('trailClose').onclick = () => selectTrail(null);
   show(card);

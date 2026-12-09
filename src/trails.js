@@ -4,6 +4,7 @@
 // floats over a valley or dives into a ridge. Lines are ribbons a fixed number of pixels wide,
 // with a dark edge so they read on forest, rock and cloud alike.
 import { HALF_X, HALF_Z, lonLatToWorld, worldToLonLat } from './config.js';
+import { TRAILHEADS } from './trailheads.js';
 
 const CORE = [1.0, 0.42, 0.26]; // trail-sign red, warm enough to sit with the map's palette
 
@@ -52,7 +53,7 @@ export function createTrails(THREE, data, surfaceY, heightAt) {
     const xs = all.map((p) => p[0]), zs = all.map((p) => p[1]);
     const box = { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
     const geo = worldToLonLat(mid[0], mid[1]); // where the day's weather is read
-    return { id, lon: geo.lon, lat: geo.lat, code: t.code, name: t.name, island: t.island, km: t.km, osm: t.osm?.[0], lowM: Math.round(lo / 10) * 10, highM: Math.round(hi / 10) * 10, lines, mid, box };
+    return { id, lon: geo.lon, lat: geo.lat, code: t.code, name: t.name, island: t.island, km: t.km, osm: t.osm?.[0], start: TRAILHEADS[`${t.island} ${t.code}`] || null, lowM: Math.round(lo / 10) * 10, highM: Math.round(hi / 10) * 10, lines, mid, box };
   });
 
   // ribbon geometry: every draped point twice (left and right edge), widened on screen in the shader
