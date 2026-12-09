@@ -389,3 +389,34 @@ body.ready #compass { animation: fade 1.2s ease 0.8s backwards; }
 .lab.alt::before { display: none; }
 .lab.alt .b { background: none; box-shadow: none; padding: 0 2px; color: rgba(255, 250, 240, 0.92); font-weight: 600; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85), 0 0 8px rgba(0, 0, 0, 0.55); }
 #gl.over-trail { cursor: pointer; }
+
+/* ---------- motion polish: every panel comes from where it belongs and goes back there */
+/* the popovers grow out of the button that opened them, and shrink back into it */
+@keyframes pop-in { from { opacity: 0; transform: translate3d(0, -6px, 0) scale(0.94); } to { opacity: 1; transform: none; } }
+@keyframes pop-out { to { opacity: 0; transform: translate3d(0, -4px, 0) scale(0.96); } }
+#layers:not([hidden]), #info:not([hidden]) { animation: pop-in 0.36s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+#layers.leaving, #info.leaving { animation: pop-out 0.22s cubic-bezier(0.4, 0, 1, 1) both !important; }
+/* cards along the bottom rise from the timeline and sink back to it */
+@keyframes sink { to { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.985); } }
+#camCard:not([hidden]), #trailCard:not([hidden]) { animation: rise 0.42s cubic-bezier(0.2, 0.85, 0.25, 1) both; transform-origin: bottom center; }
+#camCard.leaving, #trailCard.leaving { animation: sink 0.24s cubic-bezier(0.4, 0, 1, 1) both !important; }
+/* the webcams panel drops in from the top bar */
+#feeds { transform-origin: top left; }
+#feeds:not([hidden]) { animation: pop-in 0.4s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+#feeds.leaving { animation: pop-out 0.24s cubic-bezier(0.4, 0, 1, 1) both !important; }
+/* a card that switches to another webcam or route lets its new content fade in instead of flashing */
+.fresh > * { animation: fade 0.32s ease both; }
+/* the banner fades away too */
+#banner.leaving { animation: fade-out 0.3s ease both !important; pointer-events: none; }
+/* switches: the knob glides with a little life, like iOS */
+.sw i { transition: background 0.25s ease; }
+.sw i::after { transition: transform 0.32s cubic-bezier(0.3, 1.35, 0.5, 1), width 0.2s ease; }
+.sw:active i::after { width: 23px; }
+.sw input:checked + i::after { transform: translateX(15px); }
+.sw:active input:checked + i::after { transform: translateX(11px); }
+/* the play button's icon turns over softly */
+#play svg { transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); }
+#play:active svg { transform: scale(0.86); }
+/* buttons: pressed state eases back */
+.text:active, .x:active { transform: scale(0.96); }
+.text, .x { transition: background 0.18s ease, color 0.18s ease, opacity 0.18s ease, transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); }

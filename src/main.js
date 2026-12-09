@@ -78,7 +78,7 @@ document.addEventListener('keydown', (e) => {
     else if (isOpen($('layers'))) setPopover('layers', 'layersBtn', false);
     else if (S.selCam) selectCam(null);
     else if (S.selTrail) selectTrail(null);
-    else if (!$('feeds').hidden) $('feedsClose').click();
+    else if (isOpen($('feeds'))) $('feedsClose').click();
     return;
   }
   if (!S.data || isOpen($('pipeModal')) || /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(e.target.tagName) && e.key === ' ') return;
@@ -528,12 +528,26 @@ function selectCam(c) {
     if (ob.in_cloud != null) parts.push(ob.agrees ? 'forecast agrees' : `<b>forecast disagrees</b> (${ob.model_in_cloud > 0.45 ? 'has cloud here' : 'has clear air here'})`);
     if (ob.status === 'ok' && ob.model_sky != null) parts.push(`forecast ${Math.round(ob.model_sky * 100)}% in this direction`);
   }
-  show($('camCard'));
-  $('camCard').innerHTML = `<div class="head"><span class="title">${esc(c.name)}</span><button class="x" id="camClose" aria-label="Close">×</button></div>${embedHtml(c, true)}
+  const card = $('camCard'), swap = isOpen(card);
+  show(card);
+  if (swap) { card.classList.remove('fresh'); void card.offsetWidth; card.classList.add('fresh'); } // a new webcam's content fades in
+  card.innerHTML = `<div class="head"><span class="title">${esc(c.name)}</span><button class="x" id="camClose" aria-label="Close">×</button></div>${embedHtml(c, true)}
     <div class="meta">${parts.length ? parts.join(' · ') : 'No analysed frame yet (night, or the pipeline has not run).'}</div>
     <div class="meta">${facingText(c)} · ${Math.round(c.elevation_m)} m · <a href="${esc(c.page_url)}" target="_blank" rel="noopener">${esc(c.source)}</a></div>`;
   $('camClose').onclick = () => selectCam(null);
   flyTo(c.lon, c.lat, 12);
+}
+// ---------- layer switches: each layer eases to its new strength over about a third of a second
+const fades = new Map();
+function layerFade(key, apply, v) { fades.set(key, { v, target: v, apply }); apply(v); }
+function fadeTo(key, on) { const f = fades.get(key); if (f) f.target = on ? 1 : 0; }
+function fadeLayers(dt) {
+  for (const f of fades.values()) {
+    if (f.v === f.target) continue;
+    f.v += (f.target - f.v) * (1 - Math.exp(-dt / 95));
+    if (Math.abs(f.v - f.target) < 0.004) f.v = f.target;
+    f.apply(f.v);
+  }
 }
 // ---------- hiking routes
 let contourFade = 0, contourTarget = 0;
@@ -564,6 +578,7 @@ function selectTrail(t) {
   const card = $('trailCard');
   if (!t) { hide(card); return; }
   if (S.selCam) selectCam(null);
+  if (isOpen(card)) { card.classList.remove('fresh'); void card.offsetWidth; card.classList.add('fresh'); }
   const heights = t.highM - t.lowM < 30 ? `around ${t.highM} m` : `${t.lowM} to ${t.highM} m`;
   card.innerHTML = `<div class="head"><span class="title"><span class="code">${esc(t.code)}</span>${esc(t.name)}</span><button class="x" id="trailClose" aria-label="Close">×</button></div>
     <div class="meta">${t.km} km · ${heights}${t.island === 'Porto Santo' ? ' · Porto Santo' : ''} · <a href="https://www.openstreetmap.org/relation/${t.osm}" target="_blank" rel="noopener">© OpenStreetMap</a></div>`;
@@ -690,12 +705,12 @@ async function loadData() {
   }
   const v = validate(S.data);
   S.windOk = v.cov.wind >= 0.5;
-  if (S.wind) S.wind.mesh.visible = $('lWind').checked && S.windOk;
+  if (S.wind) fadeTo('wind', $('lWind').checked && S.windOk);
   S.volumes.clear(); S.pair = [-1, -1];
   buildTimeline();
   const isDemo = S.data.model === 'demo', stale = String(S.data.source).startsWith('stale');
-  $('banner').hidden = !(isDemo || stale);
-  $('banner').className = 'warn';
+  (isDemo || stale ? show : hide)($('banner'));
+  $('banner').classList.add('warn');
   $('banner').textContent = isDemo ? 'Demo mode: synthetic weather, not a forecast' : `Live sources unreachable. Showing the forecast from ${fmtHM.format(S.data.generated)}`;
   setTime(Math.min(Math.max(Date.now(), S.data.times[0]), S.data.times[S.data.times.length - 1]));
   updateStatus();
@@ -749,15 +764,21 @@ async function init() {
   await loadData();
   buildCones(); buildSightings();
 
-  $('lClouds').onchange = (e) => { S.view.cloudMat.uniforms.uClouds.value = e.target.checked ? 1 : 0; };
-  $('lHigh').onchange = (e) => { S.view.cloudMat.uniforms.uHigh.value = e.target.checked ? 1 : 0; };
-  $('lRain').onchange = (e) => { S.view.cloudMat.uniforms.uRainOn.value = e.target.checked ? 1 : 0; };
+  // layer switches fade their layer in and out (see fadeLayers) instead of switching it at once
+  const cu = S.view.cloudMat.uniforms;
+  layerFade('clouds', (v) => { cu.uClouds.value = v; }, 1);
+  layerFade('high', (v) => { cu.uHigh.value = v; }, 1);
+  layerFade('rain', (v) => { cu.uRainOn.value = v; }, 1);
+  $('lClouds').onchange = (e) => fadeTo('clouds', e.target.checked);
+  $('lHigh').onchange = (e) => fadeTo('high', e.target.checked);
+  $('lRain').onchange = (e) => fadeTo('rain', e.target.checked);
   $('lOro').onchange = (e) => { S.orographic = e.target.checked; S.volumes.clear(); S.pair = [-1, -1]; setTime(S.t); warmVolumes(); };
-  $('lWind').onchange = (e) => { S.wind.mesh.visible = e.target.checked && S.windOk; };
-  S.wind.mesh.visible = $('lWind').checked && S.windOk;
+  layerFade('wind', (v) => S.wind.setShow(v), $('lWind').checked && S.windOk ? 1 : 0);
+  $('lWind').onchange = (e) => fadeTo('wind', e.target.checked && S.windOk);
   $('lCams').onchange = (e) => { camGroup.visible = e.target.checked; if (!e.target.checked) selectCam(null); };
-  $('lFeeds').onchange = (e) => { $('feeds').hidden = !e.target.checked; document.body.classList.toggle('feeds-open', e.target.checked); };
-  $('feedsClose').onclick = () => { $('lFeeds').checked = false; $('feeds').hidden = true; document.body.classList.remove('feeds-open'); };
+  const setFeeds = (on) => { $('lFeeds').checked = on; (on ? show : hide)($('feeds')); document.body.classList.toggle('feeds-open', on); };
+  $('lFeeds').onchange = (e) => setFeeds(e.target.checked);
+  $('feedsClose').onclick = () => setFeeds(false);
   $('lObs').onchange = () => { loadState().then(refreshAfterState); };
   $('lSeen').onchange = (e) => { if (seenPts) seenPts.visible = e.target.checked; };
   $('lTrails').onchange = (e) => { S.trails?.setVisible(e.target.checked); if (!e.target.checked) selectTrail(null); };
@@ -819,6 +840,7 @@ async function init() {
     cloudMat.uniforms.uClock.value = (now / 1000) * 0.35;
     S.wind.update(dt);
     S.trails?.update(dt, S.view.renderer);
+    fadeLayers(dt);
     if (contourFade !== contourTarget) {
       contourFade += (contourTarget - contourFade) * (1 - Math.exp(-dt / 110));
       if (Math.abs(contourFade - contourTarget) < 0.003) contourFade = contourTarget;

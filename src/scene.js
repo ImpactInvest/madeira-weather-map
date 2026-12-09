@@ -4,6 +4,7 @@ import { OrbitControls } from '../vendor/OrbitControls.js';
 import { HALF_X, HALF_Z, VEX, H_TOP, GRID_NX, GRID_NY, ISLAND, lonLatToWorld } from './config.js';
 import { VOL } from './cloudfield.js';
 import { noiseData } from './noise.js';
+import { coastDistance } from './coast.js';
 
 export { THREE };
 
@@ -60,6 +61,7 @@ function makeNoiseTextures(noise) {
   return { shape: tex3(noise.shape, 64), detail: tex3(noise.detail, 32), water };
 }
 
+const SEA_LEVEL = 0.0005; // km: ground below this is sea
 const GLSL_COMMON = `
   uniform vec3 uSunV, uZenith, uHorizon, uGlow, uSunCol, uAmbTop, uAmbBot, uGrade;
   uniform float uNight, uExposure, uHazeK, uFrame;
@@ -93,11 +95,14 @@ const GLSL_COMMON = `
 `;
 const GLSL_VOL = `
   uniform sampler3D uVolA, uVolB; uniform float uMix; uniform vec3 uHalf;
-  // Outside the forecast grid the edge values are held and faded out over half a domain width,
-  // so the cloud field thins into the distance instead of stopping at a visible border.
+  // The clouds thin out toward the forecast grid's edge, starting a little inside it, along a soft,
+  // rounded and gently wavering border: never a rectangle, and the edge values the texture holds
+  // beyond the grid (which would stretch into streaks) are gone before they could show.
   float edgeFade(vec2 uv){
-    vec2 o = max(max(-uv, uv - 1.0), 0.0);
-    return 1.0 - smoothstep(0.0, 0.5, max(o.x, o.y) + 0.35 * min(o.x, o.y));
+    vec2 a = abs(uv - 0.5) * 2.0; a *= a; a *= a;           // a rounded square (superellipse) ...
+    float r = sqrt(sqrt(a.x + a.y));
+    float wob = 0.05 * sin(uv.x * 23.0 + uv.y * 7.0) + 0.035 * sin(uv.y * 31.0 - uv.x * 13.0);
+    return 1.0 - smoothstep(0.76, 1.2, r + wob);             // ... with a soft, wavering rim
   }
   float fracFast(vec3 p){ // final cloud fraction at the current hour, no wind advection (cheap)
     vec2 uv = (p.xz + uHalf.xz) / (2.0 * uHalf.xz);
@@ -108,6 +113,41 @@ const GLSL_VOL = `
   }
 `;
 const PRE = 'precision highp float; precision highp sampler3D;';
+// The coast, shared by the sea and the land so the two meet in one soft line: signed distance to the
+// waterline in km (positive at sea), and the surf drawn on both sides of it.
+const GLSL_COAST = `
+  uniform sampler2D uCoast; uniform vec2 uCoastHalf;
+  float coastD(vec2 xz){
+    vec2 uv = (xz + uCoastHalf) / (2.0 * uCoastHalf);
+    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 50.0;
+    return texture(uCoast, uv).r;
+  }
+  // Foam at signed distance d (km) from the waterline, fp = km per pixel there, t = sea clock,
+  // n = slow noise in [0,1] along the shore. Waves roll in, steepen and break into a broken white
+  // line that washes up and back; every part fades out before it could shimmer in the distance.
+  // the three noise values the surf needs at xz, slow to fine (shared so sea and land match exactly)
+  vec4 surfNoise(vec2 xz, float t){
+    return vec4(texture(uWater, xz * 0.06 + t * vec2(0.0055, 0.0032)).b,
+                texture(uWater, xz * 0.9 + t * vec2(-0.0105, 0.0078)).br,
+                texture(uWater, xz * 3.7 + t * vec2(0.021, -0.017)).b);
+  }
+  float surf(float d, float fp, float t, vec4 n){
+    // swash: the thin line where the sea runs up the shore, breathing in and out
+    float run = 0.010 + 0.010 * sin(t * 1.7 + n.x * 7.0 + n.z * 3.0);
+    float w = 0.012 + fp;
+    float line = (1.0 - smoothstep(run - w, run + w, d)) * smoothstep(-0.028 - w, -0.006, d) * (0.012 / w);
+    line *= mix(0.45, 1.0, smoothstep(0.3, 0.7, n.w));
+    // breakers: crests ~80 m apart rolling in, bent and broken up by the noise, a sharp face and a
+    // soft trail behind; only the last two or three before the shore, and only where waves are
+    // breaking (patchy), so it never reads as rings around the island
+    float ph = d / 0.08 + t * 0.85 + n.z * 1.8 + n.x * 3.0;
+    float f = fract(ph);
+    float band = smoothstep(0.0, 0.08, f) * exp(-f * 4.5);
+    float zone = smoothstep(0.0, 0.02, d) * exp(-d / 0.075) * smoothstep(0.3, 0.7, n.y) * smoothstep(0.25, 0.65, n.w);
+    band *= zone * (1.0 - smoothstep(0.25, 0.6, fp / 0.08));
+    return clamp(line + band * 0.8, 0.0, 1.0);
+  }
+`;
 
 export function createScene(canvas, terrain, noise = noiseData()) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -135,6 +175,25 @@ export function createScene(canvas, terrain, noise = noiseData()) {
     uClock: { value: 0 }, uFrame: { value: 0 },
   };
 
+  // --- coast: signed distance to the waterline on square cells (see coast.js)
+  const CW = 768, CH = Math.round((CW * HALF_Z) / HALF_X), cCell = (2 * HALF_X) / CW;
+  const landMask = new Uint8Array(CW * CH);
+  for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) {
+    landMask[j * CW + i] = terrain.heightAt(-HALF_X + ((i + 0.5) / CW) * 2 * HALF_X, -HALF_Z + ((j + 0.5) / CH) * 2 * HALF_Z) > SEA_LEVEL ? 1 : 0;
+  }
+  const coast = coastDistance(landMask, CW, CH, (cCell + (2 * HALF_Z) / CH) / 2);
+  const coastAt = (x, z) => { // bilinear, like the GPU
+    const fx = ((x + HALF_X) / (2 * HALF_X)) * CW - 0.5, fz = ((z + HALF_Z) / (2 * HALF_Z)) * CH - 0.5;
+    const i = Math.min(Math.max(Math.floor(fx), 0), CW - 2), j = Math.min(Math.max(Math.floor(fz), 0), CH - 2);
+    const u = Math.min(Math.max(fx - i, 0), 1), v = Math.min(Math.max(fz - j, 0), 1), k = j * CW + i;
+    return (coast[k] * (1 - u) + coast[k + 1] * u) * (1 - v) + (coast[k + CW] * (1 - u) + coast[k + CW + 1] * u) * v;
+  };
+  const half = new Uint16Array(coast.length);
+  for (let k = 0; k < coast.length; k++) half[k] = THREE.DataUtils.toHalfFloat(Math.min(Math.max(coast[k], -8), 60));
+  const coastTex = new THREE.DataTexture(half, CW, CH, THREE.RedFormat, THREE.HalfFloatType);
+  coastTex.minFilter = coastTex.magFilter = THREE.LinearFilter; coastTex.needsUpdate = true;
+  const coastU = { uCoast: { value: coastTex }, uCoastHalf: { value: new THREE.Vector2(HALF_X, HALF_Z) } };
+
   // --- terrain
   const SX = 639, SZ = 451;
   const geo = new THREE.PlaneGeometry(2 * HALF_X, 2 * HALF_Z, SX, SZ);
@@ -142,7 +201,10 @@ export function createScene(canvas, terrain, noise = noiseData()) {
   const pos = geo.attributes.position, col = new Float32Array(pos.count * 3), rgb = [0, 0, 0];
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i), h = terrain.heightAt(x, z);
-    pos.setY(i, h > 0.0005 ? h * VEX : -0.08);
+    // Sea cells right beside the coast are raised just above the water, so the land's own triangles
+    // always reach the true waterline: the land shader then cuts the coast along the smooth distance
+    // field (antialiased) instead of along the grid's zigzag.
+    pos.setY(i, h > SEA_LEVEL ? h * VEX : coastAt(x, z) < 0.45 ? 0.003 : -0.08);
     const e = 0.12;
     const slope = Math.hypot(terrain.heightAt(x + e, z) - terrain.heightAt(x - e, z), terrain.heightAt(x, z + e) - terrain.heightAt(x, z - e)) / (2 * e);
     terrainColor(h, slope, rgb);
@@ -194,10 +256,11 @@ export function createScene(canvas, terrain, noise = noiseData()) {
 
   // --- terrain material
   const landMat = new THREE.ShaderMaterial({
-    uniforms: { ...U, uVolA: volAU, uVolB: volBU, uMix: mixU, uHalf: halfU, uShape: { value: shapeTex }, uContour: { value: 0 } },
+    uniforms: { ...U, ...coastU, uWater: { value: waterTex }, uVolA: volAU, uVolB: volBU, uMix: mixU, uHalf: halfU, uShape: { value: shapeTex }, uContour: { value: 0 } },
+    alphaToCoverage: true, // the waterline is cut smoothly, antialiased by the multisampled canvas
     vertexShader: `attribute vec3 aCol; varying vec3 vW, vN, vC;
       void main(){ vW = position; vN = normal; vC = aCol; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `${PRE} uniform sampler3D uShape; uniform float uContour; ${GLSL_COMMON} ${GLSL_VOL}
+    fragmentShader: `${PRE} uniform sampler3D uShape; uniform sampler2D uWater; uniform float uContour, uClock; ${GLSL_COMMON} ${GLSL_VOL} ${GLSL_COAST}
       varying vec3 vW, vN, vC;
       // Altitude rings: a thin line every 100 m and a stronger one every 500 m, measured on the surface
       // itself. Rings packed tighter than the screen can show fade out instead of turning to moire.
@@ -208,9 +271,23 @@ export function createScene(canvas, terrain, noise = noiseData()) {
         return line * (1.0 - smoothstep(0.12, 0.3, w));        // rings closer than ~4 px apart fade away
       }
       void main(){
-        if (vW.y < 0.004) discard; // the sea floor skirt must never show through the water
+        if (vW.y < 0.0005) discard; // the sea floor skirt must never show through the water
+        // the waterline: where the smooth coast says sea, the land fades out over about a pixel
+        float cd = coastD(vW.xz), fp = max(fwidth(cd), 1e-4);
+        float cover = 1.0 - smoothstep(-0.5 * fp, 0.5 * fp, cd);
+        if (cover < 0.01) discard;
         vec3 n = normalize(vN), V = vW - cameraPosition; float dist = length(V); vec3 rd = V / dist;
         vec3 alb = pow(vC, vec3(2.2));
+        // Madeira meets the sea in dark basalt: shingle and cliff feet near the water, wet and darker
+        // in the band the waves reach, with a soft sheen
+        float inland = -cd;
+        float rock = (1.0 - smoothstep(0.02, 0.2, inland)) * (1.0 - smoothstep(0.03, 0.16, vW.y));
+        // and the steep faces the sea has cut (Madeira's sea cliffs) show their bare, darker rock
+        float cliff = (1.0 - smoothstep(0.55, 0.85, normalize(vN).y)) * (1.0 - smoothstep(0.15, 0.7, inland));
+        alb = mix(alb, vec3(0.060, 0.050, 0.042), cliff * 0.55);
+        alb = mix(alb, vec3(0.034, 0.031, 0.029) * (0.8 + 0.5 * dot(vC, vec3(0.33))), rock * 0.75);
+        float wet = (1.0 - smoothstep(0.0, 0.05, inland)) * (1.0 - smoothstep(0.003, 0.016, vW.y));
+        alb *= 1.0 - 0.45 * wet;
         float dn = texture(uShape, vec3(vW.x * 0.41, vW.z * 0.41, 0.31)).r;
         alb *= mix(1.0, 0.82 + 0.4 * dn, 1.0 - smoothstep(6.0, 40.0, dist));
         // close up the ground gets finer texture and small relief, so slopes do not look like plastic
@@ -239,8 +316,19 @@ export function createScene(canvas, terrain, noise = noiseData()) {
           vec3 ink = mix(uAmbTop, vec3(1.0), 0.55) * (0.65 + 0.35 * ndl * sh);
           c = mix(c, ink * 0.9, (major * 0.55 + minor * 0.24) * uContour);
         }
+        // the wet band mirrors a little sky, and the sea's foam washes over the waterline onto it
+        if (wet > 0.0) {
+          vec3 R = reflect(rd, n); R.y = abs(R.y);
+          c += skyBase(R) * wet * 0.10 * (0.02 + 0.98 * pow(1.0 - clamp(dot(n, -rd), 0.0, 1.0), 5.0));
+        }
+        if (inland < 0.08 && dist < 90.0) {
+          float t = uClock * 0.6;
+          float foam = surf(cd, fp, t, surfNoise(vW.xz, t)) * (1.0 - smoothstep(30.0, 90.0, dist));
+          float sunUp = clamp(uSunV.y * 3.0, 0.0, 1.0);
+          c = mix(c, (uAmbTop + uSunCol * 0.40 * sunUp) * 0.92, foam * 0.75);
+        }
         c = mix(c, hazeCol(rd), hazeAmt(dist, cameraPosition.y, vW.y));
-        gl_FragColor = vec4(finalize(c), 1.0);
+        gl_FragColor = vec4(finalize(c), cover);
       }`,
   });
   const land = new THREE.Mesh(geo, landMat);
@@ -248,15 +336,10 @@ export function createScene(canvas, terrain, noise = noiseData()) {
 
   // --- sea
   const seaMat = new THREE.ShaderMaterial({
-    uniforms: { ...U, uHeight: { value: hTex }, uWater: { value: waterTex }, uVolA: volAU, uVolB: volBU, uMix: mixU, uHalf: halfU },
+    uniforms: { ...U, ...coastU, uWater: { value: waterTex }, uVolA: volAU, uVolB: volBU, uMix: mixU, uHalf: halfU },
     vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `${PRE} uniform sampler2D uHeight, uWater; uniform float uClock; ${GLSL_COMMON} ${GLSL_VOL}
+    fragmentShader: `${PRE} uniform sampler2D uWater; uniform float uClock; ${GLSL_COMMON} ${GLSL_VOL} ${GLSL_COAST}
       varying vec3 vW;
-      float land(vec2 xz){
-        vec2 uv = (xz + uHalf.xz) / (2.0 * uHalf.xz);
-        if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;
-        return step(0.0012, texture(uHeight, uv).r);
-      }
       void main(){
         vec3 V = vW - cameraPosition; float dist = length(V); vec3 rd = V / dist;
         vec2 p = vW.xz; float t = uClock * 0.6;
@@ -283,16 +366,10 @@ export function createScene(canvas, terrain, noise = noiseData()) {
         float lit = mix(0.22, 1.0, exp(-1.6 * shade));                 // cloud shadow on the water
         vec3 cloudCol = uAmbTop * 0.85 + uSunCol * 0.42 * sunUp;
         refl = mix(refl, cloudCol, clamp(cl * 1.15, 0.0, 0.85));
-        // coast proximity -> turquoise shallows and a soft foam line
-        float near = 0.0, mid = 0.0, rim = 0.0;
-        vec2 uv = (p + uHalf.xz) / (2.0 * uHalf.xz);
-        if (uv.x > -0.02 && uv.x < 1.02 && uv.y > -0.02 && uv.y < 1.02 && dist < 220.0) {
-          const vec2 D[4] = vec2[4](vec2(1.0, 0.0), vec2(-1.0, 0.0), vec2(0.0, 1.0), vec2(0.0, -1.0));
-          const vec2 E[4] = vec2[4](vec2(0.7, 0.7), vec2(-0.7, 0.7), vec2(0.7, -0.7), vec2(-0.7, -0.7));
-          for (int i = 0; i < 4; i++) { rim += land(p + D[i] * 0.16); near += land(p + E[i] * 0.55); mid += land(p + D[i] * 1.7) + land(p + E[i] * 2.6); }
-          rim *= 0.25; near *= 0.25; mid *= 0.125;
-        }
-        float shallow = clamp(near * 0.9 + mid * 0.8 + rim, 0.0, 1.0);
+        // the coast: clear turquoise water over the narrow shelf, deepening quickly to ocean blue
+        float cd = coastD(p), fp = max(fwidth(cd), 1e-4);
+        float shallow = clamp(exp(-max(cd, 0.0) / 0.16) * 0.85 + exp(-max(cd, 0.0) / 0.9) * 0.22, 0.0, 1.0);
+        shallow *= 1.0 - smoothstep(0.5, 3.0, fp); // seen from far away the shelf is a hint, not a halo
         // water body: deep ocean blue, lighter where waves face the light, turquoise over the shelf
         vec3 deep = vec3(0.005, 0.040, 0.086), scatter = vec3(0.010, 0.105, 0.135), shal = vec3(0.030, 0.290, 0.300);
         vec3 light = uAmbTop * 0.95 + uSunCol * 0.20 * sunUp * lit;
@@ -300,12 +377,16 @@ export function createScene(canvas, terrain, noise = noiseData()) {
         vec3 body = mix(mix(deep, scatter, 0.35 + 0.45 * crest * sunUp), shal, shallow) * light * 2.1 + deep * 0.12;
         // sun on the water: a wide soft path with a brighter core, dimmed under cloud
         float sp = max(dot(R, uSunV), 0.0);
-        vec3 glint = uSunCol * lit * (pow(sp, 420.0) * 22.0 + pow(sp, 60.0) * 1.3 + pow(sp, 9.0) * 0.10);
+        // far off the waves are smaller than a pixel: the sharp highlight widens and dims (same light in
+        // total) instead of sparkling as single pixels that flicker when the map moves
+        float spread = smoothstep(4.0, 45.0, dist);
+        vec3 glint = uSunCol * lit * (pow(sp, mix(420.0, 110.0, spread)) * mix(22.0, 5.7, spread) + pow(sp, 60.0) * 1.3 + pow(sp, 9.0) * 0.10);
         vec3 c = mix(body, refl, F) + glint * (0.25 + 0.75 * F);
-        // foam: an irregular, slowly breathing line along the shore
-        float breath = 0.5 + 0.5 * sin(t * 0.9 + w1.b * 9.0);
-        float foam = smoothstep(0.15, 0.9, rim) * smoothstep(0.35, 0.75, w3.b * 0.6 + w2.b * 0.4 + breath * 0.25) * (1.0 - smoothstep(25.0, 80.0, dist));
-        c = mix(c, (uAmbTop + uSunCol * 0.40 * sunUp * lit) * 0.92, foam * 0.6);
+        // surf: waves rolling in and breaking on the shore (the land draws the same foam on its side)
+        if (cd < 0.6 && dist < 90.0) {
+          float foam = surf(cd, fp, t, surfNoise(p, t)) * (1.0 - smoothstep(30.0, 90.0, dist));
+          c = mix(c, (uAmbTop + uSunCol * 0.40 * sunUp * lit) * 0.92, foam * 0.75);
+        }
         c = mix(c, hazeCol(rd), hazeAmt(dist, cameraPosition.y, 0.0));
         c += (ign(gl_FragCoord.xy) - 0.5) * (1.0 / 255.0); // no banding on the big smooth gradients
         gl_FragColor = vec4(finalize(c), 1.0);
@@ -442,8 +523,8 @@ export function createScene(canvas, terrain, noise = noiseData()) {
           } else {
             skip = min(skip * 1.25, 1.8);
           }
-          if (uRainOn > 0.5 && p.y < 2.4 * VEX) {
-            float r = texture(uRain, vec2(uv.x, 1.0 - uv.y)).r * 12.0 * edgeFade(uv); // mm/h
+          if (uRainOn > 0.003 && p.y < 2.4 * VEX) {
+            float r = texture(uRain, vec2(uv.x, 1.0 - uv.y)).r * 12.0 * edgeFade(uv) * uRainOn; // mm/h (fades with the layer switch)
             if (r > 0.08) {
               float under = smoothstep(0.05, 0.5, fracFast(p + vec3(0.0, 1.6, 0.0)));
               float streak = texture(uShape, vec3(p.x * 0.1, p.y * 0.012 + uClock * 0.12, p.z * 0.1)).r;

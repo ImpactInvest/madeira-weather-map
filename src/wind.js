@@ -18,8 +18,8 @@ export function createWind(THREE, terrain, tgrid, volNx, volNz) {
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false,
     vertexShader: 'attribute float alpha; varying float vA; void main(){ vA = alpha; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    uniforms: { uGain: { value: 0.6 } },
-    fragmentShader: 'uniform float uGain; varying float vA; void main(){ gl_FragColor = vec4(1.0, 1.0, 1.0, vA * uGain); }',
+    uniforms: { uGain: { value: 0.6 }, uShow: { value: 1 } },
+    fragmentShader: 'uniform float uGain, uShow; varying float vA; void main(){ gl_FragColor = vec4(1.0, 1.0, 1.0, vA * uGain * uShow); }',
   });
   const mesh = new THREE.LineSegments(geo, mat);
   mesh.frustumCulled = false; mesh.renderOrder = 22; mesh.visible = false;
@@ -57,6 +57,13 @@ export function createWind(THREE, terrain, tgrid, volNx, volNz) {
     age[p] = 0; life[p] = 2.5 + Math.random() * 4;
   }
   for (let p = 0; p < N; p++) { spawn(p); age[p] = Math.random() * life[p]; }
+  // streaks thin out toward the edge of the forecast grid along a rounded border (like the clouds),
+  // so they never stop at a straight line or vanish where they leave it
+  function edge(x, z) {
+    const a = (x / HALF_X) ** 4, b = (z / HALF_Z) ** 4, r = Math.sqrt(Math.sqrt(a + b));
+    const t = Math.min(Math.max((r - 0.68) / 0.28, 0), 1);
+    return 1 - t * t * (3 - 2 * t);
+  }
 
   const w = [0, 0];
   let acc = 0;
@@ -70,6 +77,7 @@ export function createWind(THREE, terrain, tgrid, volNx, volNz) {
       }
     },
     setGain(g) { mat.uniforms.uGain.value = g; }, // quieter at night and at dusk
+    setShow(f) { mat.uniforms.uShow.value = f; mesh.visible = f > 0; }, // the layer switch fades it in and out
     speedAt(x, z) { sample(x, z, w); return Math.hypot(w[0], w[1]); },
     update(dtMs) {
       if (!mesh.visible) return;
@@ -88,7 +96,7 @@ export function createWind(THREE, terrain, tgrid, volNx, volNz) {
         x += w[0] * SPEED * dt; z -= w[1] * SPEED * dt;
         hx[o] = x; hz[o] = z; hy[o] = (ground(x, z) + AGL) * VEX;
         const fade = Math.min(1, age[p] / 0.5) * Math.min(1, (life[p] - age[p]) / 0.8);
-        const strength = Math.min(1, 0.2 + spd[p] / 12) * fade * 0.7;
+        const strength = Math.min(1, 0.2 + spd[p] / 12) * fade * edge(x, z) * 0.7;
         for (let k = 0; k < TRAIL - 1; k++) {
           const q = (p * (TRAIL - 1) + k) * 6, qa = (p * (TRAIL - 1) + k) * 2;
           pos[q] = hx[o + k]; pos[q + 1] = hy[o + k]; pos[q + 2] = hz[o + k];
