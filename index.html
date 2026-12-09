@@ -44,6 +44,10 @@
     <p class="statusline"><span id="status">Loading…</span><button id="infoBtn" class="info" title="About this forecast" aria-label="About this forecast" aria-expanded="false" aria-controls="info"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="8" cy="8" r="7.1" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="8" cy="4.9" r="0.95" fill="currentColor"/><path d="M8 7.2v4.3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></p>
   </div>
   <div class="actions">
+    <button id="rainBtn" class="round" title="Rainy day ideas" aria-label="Rainy day ideas" aria-expanded="false" aria-controls="rainCard">
+      <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 18 0 3 3 0 0 0-6 0 3 3 0 0 0-6 0 3 3 0 0 0-6 0Z"/><path d="M12 12v6.5a2 2 0 0 1-4 0"/><path d="M12 3V2"/></svg>
+      <span class="dot rain-dot"></span>
+    </button>
     <button id="pipeBtn" class="round" title="Data pipeline" aria-label="Data pipeline"><span id="pipeDot" class="dot"></span></button>
     <button id="layersBtn" class="round" title="Layers" aria-label="Layers" aria-expanded="false">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 12.5 9 5 9-5"/><path d="m3 17 9 5 9-5" opacity=".5"/></svg>
@@ -92,6 +96,8 @@
 
 <section id="camCard" class="glass" hidden></section>
 <section id="trailCard" class="glass" hidden aria-label="Hiking route"></section>
+<section id="rainCard" class="glass" hidden aria-label="Rainy day ideas"></section>
+<div id="rainTip" class="glass" hidden><button id="rainTipOpen" class="open"><span id="rainTipText"></span></button><button id="rainTipClose" class="x" aria-label="Not now">×</button></div>
 
 <div id="hint" role="status"></div>
 
