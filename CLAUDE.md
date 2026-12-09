@@ -22,6 +22,10 @@ The front end has to feel like an Apple app: smooth, calm, and never janky. "It 
   measured frame rate and never changes it during a gesture. Nothing loops invisibly.
 - **Layout.** No text overlaps or runs off the screen at any size: portrait phone, landscape
   phone, small window, desktop.
+- **Centred icons.** An icon sits at the exact centre of its button, which the hover circle makes
+  plain. Draw glyphs such as the close × as an SVG or CSS shape centred on the box (the `.x` class
+  does this), never as a typed character: fonts set it on their baseline, a pixel or two low and
+  different in every font. `test/ui/lib/soschecks.js` checks every close button.
 
 ### Test every branch before its pull request (the owner's rule)
 

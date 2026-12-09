@@ -45,6 +45,7 @@ window.__sosChecks = async function ({ tap } = {}) {
     check('the poison line calls +351 800 250 250', !!$('sos').querySelector('a[href="tel:+351800250250"]'));
     const hosp = $('sos').querySelector('a[href^="https://www.google.com/maps/"]');
     check('the hospital opens directions in a new tab', hosp && hosp.target === '_blank' && /N%C3%A9lio/.test(hosp.href));
+    check('it is called just "Hospital" and points to 112 for an ambulance', hosp && hosp.querySelector('b').textContent === 'Hospital' && /ambulance, call 112/.test(hosp.textContent));
     // no text clipped or running out of its row
     const clipped = [...$('sos').querySelectorAll('.what b, .what span, .num, .title, .hint')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > s.right + 0.5).map((e) => e.textContent.slice(0, 20));
     check('no text in the sheet is cut off', !clipped.length, clipped.join(' | '));
@@ -54,6 +55,12 @@ window.__sosChecks = async function ({ tap } = {}) {
     check('the button says the sheet is closed', btn.getAttribute('aria-expanded') === 'false');
     // the close button
     await tapEl(btn); await until(open); await wait(450);
+    // the design rule: every close × is drawn at the centre of its button, never typed (fonts set it low)
+    const xs = [...document.querySelectorAll('button.x')].filter((e) => e.clientHeight > 0), offX = xs.filter((e) => {
+      const cs = getComputedStyle(e), a = getComputedStyle(e, '::before'), b = getComputedStyle(e, '::after');
+      return parseFloat(cs.fontSize) !== 0 || a.position !== 'absolute' || b.position !== 'absolute' || a.content === 'none' || a.top !== `${e.clientHeight / 2}px` || a.left !== `${e.clientWidth / 2}px`;
+    }).map((e) => e.id || e.closest('[id]')?.id);
+    check('every close × is drawn at the centre of its button', xs.length && !offX.length, offX.join(', ') || `${xs.length} buttons`);
     await tapEl($('sosClose'));
     check('the × closes it', await until(shut));
     // a tap on the map closes it and does not also hide the panels
