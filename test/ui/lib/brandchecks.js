@@ -28,18 +28,21 @@ window.__brandChecks = async ({ tap }) => {
   check('flag on: the browser bar takes the brand colour', meta === B.themeColor, meta);
   for (const where of ['top', 'veil']) {
     const h = $(where).querySelector('h1');
-    const words = [...h.querySelectorAll('[class^="wm"]')].map((s) => s.textContent);
+    const words = [...h.querySelectorAll('[class^="wm"]')].map((s) => s.firstChild.textContent);
     check(`flag on: the ${where === 'top' ? 'corner' : 'welcome screen'} shows the wordmark, not "Madeira"`,
       words.join('|') === B.wordmark.join('|') && !h.querySelector('img') && h.getAttribute('aria-label') === B.name, words.join(' '));
   }
   // the wordmark keeps clear of the buttons on the right at this size
-  const wm = $('top').querySelector('h1').getBoundingClientRect(), act = document.querySelector('#top .actions').getBoundingClientRect();
+  const wm = $('top').querySelector('.brand').getBoundingClientRect(), act = document.querySelector('#top .actions').getBoundingClientRect();
   check('the wordmark fits beside the buttons', wm.right + 8 <= act.left && wm.left >= 0, `${Math.round(wm.right)} px vs ${Math.round(act.left)} px`);
+  // the logo sits on a solid enough plate to read over bright cloud and sunset alike
+  const plate = getComputedStyle($('top').querySelector('.brand')).backgroundColor.match(/[\d.]+/g)?.map(Number) || [];
+  check('the logo sits on a plate that reads over any sky', plate.length >= 3 && (plate[3] ?? 1) >= 0.8, getComputedStyle($('top').querySelector('.brand')).backgroundColor);
   // what opens under the corner starts below the taller wordmark and its status line
-  const line = document.querySelector('#top .statusline').getBoundingClientRect();
+  const line = $('top').querySelector('.brand').getBoundingClientRect(); // the corner, plate and all
   $('infoBtn').click(); await until(() => !$('info').hidden, 2000); await sleep(500);
   const infoTop = $('info').offsetTop; // its resting place, not a frame of its opening motion
-  check('the forecast popover opens below the status line', infoTop >= line.bottom + 2, `${infoTop} px vs ${Math.round(line.bottom)} px`);
+  check('the forecast popover opens below the corner', infoTop >= line.bottom + 2, `${infoTop} px vs ${Math.round(line.bottom)} px`);
   $('infoBtn').click(); await until(() => $('info').hidden, 2000);
   if (!$('banner').hidden) {
     const bn = $('banner').getBoundingClientRect();
@@ -50,10 +53,14 @@ window.__brandChecks = async ({ tap }) => {
   // a tap on a brand place flies there and picks it
   const r = S.view.renderer, real = r.render; r.render = (s, c) => c.updateMatrixWorld(); // cheap frames: a quick tap stays a tap
   try {
-    S.rig.cancel?.();
-    await sleep(600);
-    const L = homes.filter((h) => h.a > 0.8 && h.x > 40 && h.x < innerWidth - 40 && h.y > 140 && h.y < innerHeight - 200)[0];
-    check('a brand place is visible to tap', !!L, homes.map((h) => `${h.ref.name} a=${(h.a ?? 0).toFixed(2)}`).join(', '));
+    // earlier checks may have left the camera anywhere: look at the first place from a little to its east
+    const H = homes[0];
+    S.rig.lookAt(H.pos.x + 3, H.pos.z, 22);
+    await until(() => !S.rig.busy, 20000);
+    const seen = (h) => h.a > 0.8 && h.x > 40 && h.x < innerWidth - 40 && h.y > 140 && h.y < innerHeight - 200;
+    await until(() => homes.some(seen), 6000);
+    const L = homes.filter(seen)[0];
+    check('a brand place is visible to tap', !!L, homes.map((h) => `${h.ref.name} a=${(h.a ?? 0).toFixed(2)} at ${Math.round(h.x)},${Math.round(h.y)}`).join(', '));
     if (L) {
       const before = S.view.controls.target.clone();
       await tap(L.x, L.y);

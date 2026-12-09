@@ -40,10 +40,10 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
      await p.click('#layersBtn',{noWaitAfter:true}); await p.waitForTimeout(1200); await p.screenshot({path:path.join(shots,`brand-savoy-${dev.hasTouch?'phone':'laptop'}-layers.png`),timeout:120000});
      await p.click('#infoBtn',{noWaitAfter:true}); await p.waitForTimeout(1200); await p.screenshot({path:path.join(shots,`brand-savoy-${dev.hasTouch?'phone':'laptop'}-info.png`),timeout:120000});
      if (dev.hasTouch) { await p.setViewportSize({width:760,height:390}); await p.waitForTimeout(3000); await p.screenshot({path:path.join(shots,'brand-savoy-landscape.png'),timeout:120000});
-       const wm=await p.evaluate(()=>{const a=document.querySelector('#top h1').getBoundingClientRect(),c=document.querySelector('#top .actions').getBoundingClientRect();return [a.right,c.left];});
+       const wm=await p.evaluate(()=>{const a=document.querySelector('#top .brand').getBoundingClientRect(),c=document.querySelector('#top .actions').getBoundingClientRect();return [a.right,c.left];});
        report(tag+' landscape','the wordmark fits beside the buttons',wm[0]+8<=wm[1],`${Math.round(wm[0])} vs ${Math.round(wm[1])}`);
        await p.setViewportSize({width:320,height:640}); await p.waitForTimeout(3000); await p.screenshot({path:path.join(shots,'brand-savoy-320.png'),timeout:120000});
-       const wm2=await p.evaluate(()=>{const a=document.querySelector('#top h1').getBoundingClientRect(),c=document.querySelector('#top .actions').getBoundingClientRect();return [a.right,c.left];});
+       const wm2=await p.evaluate(()=>{const a=document.querySelector('#top .brand').getBoundingClientRect(),c=document.querySelector('#top .actions').getBoundingClientRect();return [a.right,c.left];});
        report(tag+' 320 px','the wordmark fits beside the buttons',wm2[0]+8<=wm2[1],`${Math.round(wm2[0])} vs ${Math.round(wm2[1])}`); }
    }
    if(errs.length) report(tag,'page errors',false,errs.join(' | '));

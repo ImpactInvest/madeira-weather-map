@@ -13,10 +13,12 @@
       enabled: true,
       name: 'Savoy Signature',
       title: 'Madeira Map · Savoy Signature',
-      themeColor: '#0f1c2b',
+      themeColor: '#272940',
       css: 'brands/savoy/theme.css',
-      // the corner and welcome-screen wordmark: two lines, set in the brand's serif
-      wordmark: ['Savoy', 'Signature'],
+      // fonts the first paint needs (the logo's), fetched alongside the stylesheet
+      preload: ['brands/savoy/fonts/playfair-display-latin-400-normal.woff2', 'brands/savoy/fonts/allura-latin-400-normal.woff2'],
+      // the corner and welcome-screen logo, set in type: SAVOY over "signature"
+      wordmark: ['Savoy', 'signature'],
       hello: 'Where our stories host you',
       // the group's hotels, shown on the map as the brand's own markers.
       // Coordinates are approximate (about 200 m): confirm them with the partner before a launch.
@@ -43,7 +45,9 @@
   var root = document.documentElement;
   root.setAttribute('data-brand', id);
   // parser-inserted, so the theme blocks the first paint like the main stylesheet does
-  document.write('<link rel="stylesheet" href="' + b.css + '">');
+  var pre = '';
+  for (var p = 0; p < (b.preload || []).length; p++) pre += '<link rel="preload" as="font" type="font/woff2" crossorigin href="' + b.preload[p] + '">';
+  document.write(pre + '<link rel="stylesheet" href="' + b.css + '">');
   document.title = b.title;
   var meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', b.themeColor);
@@ -59,12 +63,13 @@
       var img = el.querySelector('img');
       if (img) img.remove();
       el.textContent = '';
+      // one lockup, like a logo: the later lines sit inside the first, so the whole mark is one piece
+      var mark = null;
       for (var j = 0; j < b.wordmark.length; j++) {
         var s = document.createElement('span');
         s.className = 'wm' + j;
-        s.setAttribute('aria-hidden', 'true');
         s.textContent = b.wordmark[j];
-        el.appendChild(s);
+        if (mark) mark.appendChild(s); else { s.setAttribute('aria-hidden', 'true'); el.appendChild(mark = s); }
       }
     }
     var hello = (scope || document).querySelectorAll('[data-brand-hello]');
