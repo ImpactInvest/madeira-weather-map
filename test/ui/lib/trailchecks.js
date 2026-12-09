@@ -58,7 +58,7 @@ window.__trailChecks = async function ({ tap, touch = false } = {}) {
   };
 
   // a calm, still scene: no clouds, rain or wind streaks in front of what we measure
-  for (const id of ['lClouds', 'lRain', 'lWind', 'lHigh']) setOn(id, false);
+  for (const k of ['clouds', 'rain', 'wind', 'high']) S.layer(k, false);
   setOn('lAlt', false); setOn('lTrails', false);
   await settle();
   const T = S.trails, pr = T.trails.find((t) => t.code === 'PR 1' && t.island === 'Madeira');
@@ -81,6 +81,7 @@ window.__trailChecks = async function ({ tap, touch = false } = {}) {
 
   // 2. the toggle fades in, never pops, and nothing is drawn once it is off
   cheap(true);
+  await until(() => T.group.children[0].material.uniforms.uFade.value === 0); // routes start on: wait until they have faded out
   const f1 = await fadeSteps(() => T.group.children[0].material.uniforms.uFade.value, () => setOn('lTrails', true));
   check('routes fade in (no step bigger than 0.2 per 1/60 s)', f1.first === 0 && f1.worst <= 0.2 && f1.last > 0.9, `largest step ${f1.worst.toFixed(3)}`);
   cheap(false);
@@ -197,6 +198,7 @@ window.__trailChecks = async function ({ tap, touch = false } = {}) {
   await until(() => T.group.children.every((m) => !m.visible) && lm.value === 0); cheap(false);
   check('switched off, routes stop drawing', T.group.children.every((m) => !m.visible));
   check('switched off, rings are gone', lm.value === 0);
-  for (const id of ['lClouds', 'lRain', 'lHigh', 'lWind']) setOn(id, true);
+  for (const k of ['clouds', 'rain', 'high', 'wind']) S.layer(k, true);
+  setOn('lTrails', true); // on by default
   return out;
 };

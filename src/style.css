@@ -50,29 +50,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .brand h1 { margin: 0; font: 700 var(--t-title2); letter-spacing: var(--ls-title2); text-shadow: 0 1px 12px rgba(0, 0, 0, 0.35); }
 .brand p { margin: 1px 0 0; font: var(--t-footnote); letter-spacing: var(--ls-footnote); color: rgba(250, 236, 214, 0.78); text-shadow: 0 1px 8px rgba(0, 0, 0, 0.5); }
 .statusline { display: flex; align-items: center; gap: 4px; }
-.info { width: 22px; height: 22px; margin: -3px 0; display: grid; place-items: center; border-radius: 50%; color: rgba(255, 255, 255, 0.6);
-  filter: drop-shadow(0 1px 6px rgba(0, 0, 0, 0.5)); transition: color 0.18s ease, background 0.18s ease; }
-.info:hover, .info[aria-expanded="true"] { color: #fff; background: rgba(255, 255, 255, 0.12); }
 
-/* forecast info popover */
-#info { top: 76px; left: 22px; width: 300px; padding: 10px 14px 12px; max-height: calc(100dvh - 220px); overflow: auto; z-index: 6; }
-#info .lede { margin: 4px 0 10px; font: var(--t-footnote); letter-spacing: var(--ls-footnote); color: var(--dim); }
-#info .lede b { color: var(--fg); font-weight: 600; }
-.mlist { list-style: none; margin: 0 -6px; padding: 0; }
-.mlist button { width: 100%; display: grid; grid-template-columns: 1fr auto 16px; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 10px; text-align: left; font: var(--t-subhead); letter-spacing: var(--ls-subhead);
-  transition: background 0.18s ease; }
-.mlist button:hover { background: var(--faint); }
-.mlist .mn { font-weight: 500; }
-.mlist .mv { display: flex; align-items: center; gap: 8px; color: var(--fg); font: var(--t-footnote); letter-spacing: var(--ls-footnote); font-variant-numeric: tabular-nums; }
-.mlist .dim { color: var(--dim); }
-.mlist .meter { width: 54px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
-.mlist .meter i { display: block; height: 100%; border-radius: 2px; background: var(--good); }
-.mlist .ck { color: var(--accent); opacity: 0; transition: opacity 0.2s ease; }
-.mlist button.on .ck { opacity: 1; }
-.mlist li:first-child { border-bottom: 0.5px solid var(--faint); padding-bottom: 4px; margin-bottom: 4px; }
-#info .foot { margin: 10px 0 0; font: var(--t-caption1); letter-spacing: var(--ls-caption1); color: var(--dim); }
-.link { color: var(--fg); text-decoration: underline; text-decoration-color: rgba(255, 255, 255, 0.3); text-underline-offset: 2px; font-size: inherit; }
-.link:hover { text-decoration-color: currentColor; }
 .actions { display: flex; gap: 8px; }
 .dot { width: 9px; height: 9px; border-radius: 50%; background: rgba(255, 255, 255, 0.35); }
 .dot.ok { background: var(--good); } .dot.warn { background: var(--ok); } .dot.fail { background: var(--bad); }
@@ -222,7 +200,6 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
   #camCard { left: 12px; right: 12px; width: auto; }
   #banner { top: 70px; max-width: 86vw; }
   #credits { display: none; }
-  #info { left: 18px; right: 18px; width: auto; top: 72px; }
 }
 /* the track drops to its own row only on a narrow (portrait) phone; landscape keeps one row */
 @media (max-width: 600px) {
@@ -290,9 +267,8 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 @keyframes rise { from { opacity: 0; transform: translateY(8px) scale(0.985); } to { opacity: 1; transform: none; } }
 @keyframes rise-center { from { opacity: 0; transform: translateX(-50%) translateY(10px); } to { opacity: 1; transform: translateX(-50%); } }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
-#layers:not([hidden]), #info:not([hidden]), #feeds:not([hidden]), #camCard:not([hidden]) { animation: rise 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+#layers:not([hidden]), #feeds:not([hidden]), #camCard:not([hidden]) { animation: rise 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 #layers { transform-origin: top right; }
-#info { transform-origin: top left; }
 /* the chrome waits for the veil, then settles in one piece after another */
 body:not(.ready) #top, body:not(.ready) #timeline, body:not(.ready) #credits { opacity: 0; }
 body.ready #top { animation: fade 1.2s ease 0.7s backwards; }
@@ -324,7 +300,7 @@ body.ready #credits { animation: fade 1.2s ease 1.3s backwards; }
 /* stacking: map markers sit under every panel */
 #labels { z-index: 1; isolation: isolate; }
 .glass { z-index: 2; }
-#top { z-index: 5; } #layers { z-index: 6; } #info { z-index: 6; } #feeds { z-index: 3; } #camCard { z-index: 4; } #timeline { z-index: 4; } .modal { z-index: 20; }
+#top { z-index: 5; } #layers { z-index: 6; } #feeds { z-index: 3; } #camCard { z-index: 4; } #timeline { z-index: 4; } .modal { z-index: 20; }
 #credits { z-index: 2; }
 /* comfortable touch targets around small markers */
 .lab::before { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); border-radius: 50%; }
@@ -347,10 +323,10 @@ body.ready #credits { animation: fade 1.2s ease 1.3s backwards; }
 .modalBox { width: min(1040px, 94vw); }
 
 /* ---------- touch: the page never moves, only the map and the lists inside panels do */
-#info, #layers, #feeds, #camCard, .modalBox { touch-action: pan-y; }
+#layers, #feeds, #camCard, .modalBox { touch-action: pan-y; }
 .pl-scroll { touch-action: pan-x pan-y; }
 button, input, a, label { touch-action: manipulation; }
-.modalBox, #camCard .meta, #info .lede { -webkit-user-select: text; user-select: text; }
+.modalBox, #camCard .meta { -webkit-user-select: text; user-select: text; }
 
 /* clean view: a tap on the map hides the panels, another brings them back */
 #top, #timeline, #credits { transition: opacity 0.32s ease, transform 0.42s cubic-bezier(0.2, 0.8, 0.2, 1), padding 0.3s ease, visibility 0s linear 0s; }
@@ -394,8 +370,8 @@ body.ready #compass { animation: fade 1.2s ease 0.8s backwards; }
 /* the popovers grow out of the button that opened them, and shrink back into it */
 @keyframes pop-in { from { opacity: 0; transform: translate3d(0, -6px, 0) scale(0.94); } to { opacity: 1; transform: none; } }
 @keyframes pop-out { to { opacity: 0; transform: translate3d(0, -4px, 0) scale(0.96); } }
-#layers:not([hidden]), #info:not([hidden]) { animation: pop-in 0.36s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
-#layers.leaving, #info.leaving { animation: pop-out 0.22s cubic-bezier(0.4, 0, 1, 1) both !important; }
+#layers:not([hidden]) { animation: pop-in 0.36s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+#layers.leaving { animation: pop-out 0.22s cubic-bezier(0.4, 0, 1, 1) both !important; }
 /* cards along the bottom rise from the timeline and sink back to it */
 @keyframes sink { to { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.985); } }
 #camCard:not([hidden]), #trailCard:not([hidden]) { animation: rise 0.42s cubic-bezier(0.2, 0.85, 0.25, 1) both; transform-origin: bottom center; }

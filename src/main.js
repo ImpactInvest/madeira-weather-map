@@ -23,11 +23,10 @@ const fmtDate = new Intl.DateTimeFormat('en-GB', { timeZone: TIMEZONE, weekday: 
 const dayKey = (t) => fmtDate.format(t);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-function savedModel() { try { const k = localStorage.getItem('mwm-model'); return MODELS[k] ? k : null; } catch { return null; } }
 const S = {
   data: null, terrain: null, tgrid: null, view: null,
-  t: Date.now(), playing: false, modelPick: params.get('model') || savedModel() || 'auto',
-  orographic: true, volumes: new Map(), pair: [-1, -1],
+  t: Date.now(), playing: false, modelPick: params.get('model') || 'auto',
+  volumes: new Map(), pair: [-1, -1],
   spots: [], cams: [], obs: null, labels: [], selCam: null, trails: null, selTrail: null,
   events: [],
 };
@@ -57,24 +56,21 @@ function hide(el) {
   el.classList.add('leaving');
   el._leave = setTimeout(() => { el.hidden = true; el.classList.remove('leaving'); }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 240);
 }
-const openPipe = () => { hide($('info')); show($('pipeModal')); pipe.renderGraph($('pipeGraph')); };
+const openPipe = () => { show($('pipeModal')); pipe.renderGraph($('pipeGraph')); };
 $('pipeBtn').onclick = $('banner').onclick = openPipe;
 const setPopover = (id, btn, open) => { (open ? show : hide)($(id)); $(btn).setAttribute('aria-expanded', String(open)); };
-$('layersBtn').onclick = (e) => { e.stopPropagation(); setPopover('info', 'infoBtn', false); setPopover('layers', 'layersBtn', !isOpen($('layers'))); };
-$('infoBtn').onclick = (e) => { e.stopPropagation(); setPopover('layers', 'layersBtn', false); if (!isOpen($('info'))) renderInfo(); setPopover('info', 'infoBtn', !isOpen($('info'))); };
+$('layersBtn').onclick = (e) => { e.stopPropagation(); setPopover('layers', 'layersBtn', !isOpen($('layers'))); };
 // Any touch or click outside an open popover closes it, the map included. Registered on window in
 // the capture phase, before the map's gesture handler, which keeps map touches to itself.
 let popClosedAt = -1e9;
 window.addEventListener('pointerdown', (e) => {
   let closed = false;
   if (isOpen($('layers')) && !$('layers').contains(e.target) && !$('layersBtn').contains(e.target)) { setPopover('layers', 'layersBtn', false); closed = true; }
-  if (isOpen($('info')) && !$('info').contains(e.target) && !$('infoBtn').contains(e.target)) { setPopover('info', 'infoBtn', false); closed = true; }
   if (closed) popClosedAt = performance.now();
 }, { capture: true });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { // closes the top-most thing that is open
     if (isOpen($('pipeModal'))) hide($('pipeModal'));
-    else if (isOpen($('info'))) setPopover('info', 'infoBtn', false);
     else if (isOpen($('layers'))) setPopover('layers', 'layersBtn', false);
     else if (S.selCam) selectCam(null);
     else if (S.selTrail) selectTrail(null);
@@ -91,49 +87,15 @@ $('pipeClose').onclick = () => hide($('pipeModal'));
 $('pipeModal').onclick = (e) => { if (e.target === $('pipeModal')) hide($('pipeModal')); };
 
 // ---------- forecast model: picked automatically from how well each one matched the webcams
-const modelName = (k) => (MODELS[k] || k).split(' (')[0].replace(/^(DWD|NOAA|Open-Meteo) /, '').replace(/^best match$/, 'Best match');
 const autoModel = () => S.state?.best_model || DEFAULT_MODEL;
 const pickedModel = () => (S.modelPick === 'auto' ? autoModel() : S.modelPick);
-function renderInfo() {
-  const ranked = S.state?.models || [], auto = S.modelPick === 'auto', cur = S.data?.model || pickedModel();
-  const byModel = new Map(ranked.map((m) => [m.model, m]));
-  const learned = ranked.some((m) => m.eligible);
-  const why = S.data?.model === 'demo' ? 'Demo mode: synthetic weather, not a forecast.'
-    : auto ? (learned ? `Chosen automatically: it has matched the webcams and airport reports best over the last 7 days.` : 'Chosen by default until there are enough webcam checks to compare models.')
-      : 'Chosen by you. Automatic picks the model that matches the webcams best.';
-  const row = (key, label, note, on) => `<li><button data-m="${key}" class="${on ? 'on' : ''}" aria-pressed="${on}"><span class="mn">${esc(label)}</span><span class="mv">${note}</span><svg class="ck" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li>`;
-  const note = (k) => {
-    const m = byModel.get(k);
-    if (!m || m.score == null) return '<span class="dim">not checked yet</span>';
-    if (!m.eligible) return `<span class="dim">learning · ${m.checks} checks</span>`;
-    return `<span class="meter"><i style="width:${Math.round(m.score * 100)}%"></i></span>${Math.round(m.score * 100)}%`;
-  };
-  const g = S.deck;
-  const facts = [];
-  if (S.data && S.data.model !== 'demo') facts.push(`Forecast run from ${fmtHM.format(S.data.generated)}`);
-  if (g && g.lclKm != null && g.inversionKm != null && g.inversionKm > g.lclKm) facts.push(`cloud layer ${m(g.lclKm)} – ${m(g.inversionKm)}`);
-  $('info').innerHTML = `<div class="head"><span class="cap">Forecast model</span><button class="x" aria-label="Close">×</button></div>
-    <p class="lede"><b>${esc(S.data?.model === 'demo' ? 'Demo' : modelName(cur))}</b> · ${why}</p>
-    <ul class="mlist">${row('auto', 'Automatic', `<span class="dim">${esc(modelName(autoModel()))}</span>`, auto)}${Object.keys(MODELS).sort((x, y) => (byModel.get(y)?.score ?? -1) - (byModel.get(x)?.score ?? -1)).map((k) => row(k, modelName(k), note(k), !auto && S.modelPick === k)).join('')}</ul>
-    <p class="foot">${facts.join(' · ')}${facts.length ? ' · ' : ''}<button class="link" id="infoPipe">How this works</button></p>`;
-  $('info').querySelector('.x').onclick = () => setPopover('info', 'infoBtn', false);
-  $('infoPipe').onclick = openPipe;
-  $('info').querySelectorAll('[data-m]').forEach((b) => {
-    b.onclick = () => {
-      S.modelPick = b.dataset.m;
-      try { if (S.modelPick === 'auto') localStorage.removeItem('mwm-model'); else localStorage.setItem('mwm-model', S.modelPick); } catch { /* private mode */ }
-      renderInfo();
-      if (pickedModel() !== S.data?.model) loadData().then(renderInfo).catch(console.error);
-    };
-  });
-}
 
 // ---------- cloud volumes
 // How much of the observed cloud-height correction applies to forecast hour i:
 // full at the time of the observations, fading to nothing four hours either side.
 function shiftFor(i) {
   const a = S.state?.analysis;
-  if (!a || !$('lObs').checked || S.data.model === 'demo') return 0;
+  if (!a || S.data.model === 'demo') return 0;
   if (a.model && a.model !== S.data.model) return 0; // the correction was measured against another model
   const dtH = Math.abs(S.data.times[i] - Date.parse(a.at)) / 3600000;
   return a.cloud_base.shift_km * Math.max(0, 1 - dtH / 4);
@@ -142,7 +104,7 @@ function shiftFor(i) {
 // fading to nothing three hours either side.
 function obsFor(i) {
   const cm = S.state?.analysis?.cloudmap;
-  if (!cm?.cells?.length || !$('lObs').checked || S.data.model === 'demo') return null;
+  if (!cm?.cells?.length || S.data.model === 'demo') return null;
   const dtH = Math.abs(S.data.times[i] - Date.parse(cm.at)) / 3600000;
   const weight = Math.max(0, 1 - dtH / 3);
   return weight > 0 ? { cells: cm.cells, weight } : null;
@@ -150,7 +112,7 @@ function obsFor(i) {
 function volumeAt(i) {
   let v = S.volumes.get(i);
   if (!v) {
-    const r = buildVolume(S.data, i, S.tgrid, { orographic: S.orographic && S.windOk, baseShiftKm: shiftFor(i), obs: obsFor(i) });
+    const r = buildVolume(S.data, i, S.tgrid, { orographic: S.windOk, baseShiftKm: shiftFor(i), obs: obsFor(i) });
     v = r.data; S.volumes.set(i, v); S.lastBuild = r;
     if (S.volumes.size > 64) S.volumes.delete(S.volumes.keys().next().value);
   }
@@ -177,7 +139,7 @@ function warmVolumes() {
   if (worker) {
     try {
       if (workerData !== d) { worker.postMessage({ type: 'data', data: d, tgrid: S.tgrid }); workerData = d; }
-      const jobs = order.filter((i) => !S.volumes.has(i)).map((i) => ({ i, opts: { orographic: S.orographic && S.windOk, baseShiftKm: shiftFor(i), obs: obsFor(i) } }));
+      const jobs = order.filter((i) => !S.volumes.has(i)).map((i) => ({ i, opts: { orographic: S.windOk, baseShiftKm: shiftFor(i), obs: obsFor(i) } }));
       worker.postMessage({ type: 'build', gen: token, jobs });
       return;
     } catch (e) { console.warn('cloud worker unavailable, building in idle time', e); worker = null; } // e.g. data that can't be copied
@@ -200,8 +162,7 @@ function reportModels() {
   const where = [g.lclKm != null ? `base ~${m(g.lclKm)}` : null, g.inversionKm != null ? `inversion ~${m(g.inversionKm)}` : 'no inversion found'].filter(Boolean).join(', ');
   if (r.usedRH === r.columns) pipe.report('cloud3d', g.inversionColumns ? 'ok' : 'warn', where);
   else pipe.report('cloud3d', 'warn', r.usedRH > 0 ? `humidity profile only in ${r.usedRH}/${r.columns} columns` : 'no humidity profile → fixed-height slabs');
-  if (!S.orographic) pipe.report('oro', 'skipped', 'switched off in Layers');
-  else if (!S.windOk) pipe.report('oro', 'fail', 'no wind data in this model');
+  if (!S.windOk) pipe.report('oro', 'fail', 'no wind data in this model');
   else pipe.report('oro', 'ok', `Froude ${g.Fr.toFixed(2)}: air below ${m(g.Hc)} goes around`);
   pipe.report('windviz', S.windOk ? 'ok' : 'fail', S.windOk ? `${g.U.toFixed(1)} m/s low-level wind moves the clouds` : 'no wind data in this model');
   S.deck = g;
@@ -315,7 +276,7 @@ new ResizeObserver(() => {
 function setCalm(on) {
   settleIntro();
   document.body.classList.toggle('calm', on);
-  if (on) { setPopover('layers', 'layersBtn', false); setPopover('info', 'infoBtn', false); }
+  if (on) setPopover('layers', 'layersBtn', false);
 }
 function pickSpot(sp) {
   flyTo(sp.lon, sp.lat, 14);
@@ -487,7 +448,6 @@ function buildSightings() {
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   seenPts = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.9, vertexColors: true, transparent: true, opacity: 0.85, depthWrite: false }));
   seenPts.renderOrder = 21;
-  seenPts.visible = $('lSeen').checked;
   S.view.overlay.add(seenPts);
 }
 function embedHtml(c, big) {
@@ -625,8 +585,7 @@ async function loadState() {
   if (!fresh) { S.state.analysis = null; pipe.report('obsfix', 'skipped', a ? 'observations older than 3 h' : 'no observations yet'); }
   else {
     const cb = a.cloud_base, n = cb.evidence.length;
-    pipe.report('obsfix', $('lObs').checked ? 'ok' : 'skipped', !$('lObs').checked ? 'switched off in Layers'
-      : n ? `deck moved ${cb.shift_km >= 0 ? 'up' : 'down'} ${Math.abs(Math.round(cb.shift_km * 1000))} m (${n} clues)` : 'forecast height matches observations');
+    pipe.report('obsfix', 'ok', n ? `deck moved ${cb.shift_km >= 0 ? 'up' : 'down'} ${Math.abs(Math.round(cb.shift_km * 1000))} m (${n} clues)` : 'forecast height matches observations');
   }
   for (const L of S.labels) if (L.kind === 'cam') {
     const o = fresh ? a.cams[L.ref.id] : null;
@@ -685,12 +644,11 @@ function refreshAfterState() {
 }
 function updateStatus() {
   const g = S.deck, bits = [];
-  // only what matters at a glance; model and run details live behind the info button
+  // only what matters at a glance; model and run details live in the pipeline view
   if (S.data.model === 'demo') bits.push('Demo data');
   else if (g && g.lclKm != null && g.inversionKm != null && g.inversionKm > g.lclKm) bits.push(`Clouds ${m(g.lclKm)} – ${m(g.inversionKm)}`);
   else bits.push(`Updated ${fmtHM.format(S.data.generated)}`);
   $('status').textContent = bits.join(' · ');
-  if (isOpen($('info'))) renderInfo();
 }
 
 // ---------- data (re)load
@@ -705,7 +663,7 @@ async function loadData() {
   }
   const v = validate(S.data);
   S.windOk = v.cov.wind >= 0.5;
-  if (S.wind) fadeTo('wind', $('lWind').checked && S.windOk);
+  if (S.wind) fadeTo('wind', S.windOk);
   S.volumes.clear(); S.pair = [-1, -1];
   buildTimeline();
   const isDemo = S.data.model === 'demo', stale = String(S.data.source).startsWith('stale');
@@ -747,6 +705,7 @@ async function init() {
     const tr = await getJson('data/trails.json');
     S.trails = createTrails(THREE, tr, S.view.surfaceY, S.terrain.heightAt);
     S.view.scene.add(S.trails.group);
+    S.trails.setVisible($('lTrails').checked);
     for (const t of S.trails.trails) {
       addLabel('trail', t, `<span class="b">${esc(t.code)}</span><span class="n">${esc(t.name)}</span>`, () => selectTrail(t), { x: t.mid[0], z: t.mid[1] });
     }
@@ -764,23 +723,18 @@ async function init() {
   await loadData();
   buildCones(); buildSightings();
 
-  // layer switches fade their layer in and out (see fadeLayers) instead of switching it at once
+  // clouds, high cloud, rain and wind are always on; they fade (see fadeLayers) when the code turns
+  // one off, as the tests do to look past them (S.layer)
   const cu = S.view.cloudMat.uniforms;
   layerFade('clouds', (v) => { cu.uClouds.value = v; }, 1);
   layerFade('high', (v) => { cu.uHigh.value = v; }, 1);
   layerFade('rain', (v) => { cu.uRainOn.value = v; }, 1);
-  $('lClouds').onchange = (e) => fadeTo('clouds', e.target.checked);
-  $('lHigh').onchange = (e) => fadeTo('high', e.target.checked);
-  $('lRain').onchange = (e) => fadeTo('rain', e.target.checked);
-  $('lOro').onchange = (e) => { S.orographic = e.target.checked; S.volumes.clear(); S.pair = [-1, -1]; setTime(S.t); warmVolumes(); };
-  layerFade('wind', (v) => S.wind.setShow(v), $('lWind').checked && S.windOk ? 1 : 0);
-  $('lWind').onchange = (e) => fadeTo('wind', e.target.checked && S.windOk);
+  layerFade('wind', (v) => S.wind.setShow(v), S.windOk ? 1 : 0);
+  S.layer = (key, on) => fadeTo(key, on && (key !== 'wind' || S.windOk));
   $('lCams').onchange = (e) => { camGroup.visible = e.target.checked; if (!e.target.checked) selectCam(null); };
   const setFeeds = (on) => { $('lFeeds').checked = on; (on ? show : hide)($('feeds')); document.body.classList.toggle('feeds-open', on); };
   $('lFeeds').onchange = (e) => setFeeds(e.target.checked);
   $('feedsClose').onclick = () => setFeeds(false);
-  $('lObs').onchange = () => { loadState().then(refreshAfterState); };
-  $('lSeen').onchange = (e) => { if (seenPts) seenPts.visible = e.target.checked; };
   $('lTrails').onchange = (e) => { S.trails?.setVisible(e.target.checked); if (!e.target.checked) selectTrail(null); };
   $('lAlt').onchange = (e) => { contourTarget = e.target.checked ? 1 : 0; };
   S.rig.onClick = (at) => { if (performance.now() - popClosedAt > 700) tapTrail(at); }; // a mouse click on a route opens it

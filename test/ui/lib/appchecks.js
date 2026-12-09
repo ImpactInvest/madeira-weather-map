@@ -25,17 +25,21 @@ window.__appChecks = async ({ tap, touch }) => {
     check('a marker is visible', mk);
     if (mk) {
       const [x, y] = centre(mk.e.querySelector('.b') || mk.e); await tap(x, y);
-      const opened = await until(() => open('camCard') || open('info') || mk.e.classList.contains('picked'));
+      const opened = await until(() => open('camCard') || mk.e.classList.contains('picked'));
       check('tapping a marker opens it', opened, opened ? '' : `${mk.e.className} "${mk.e.textContent}" at ${Math.round(x)},${Math.round(y)}; under it: ${document.elementFromPoint(x, y)?.closest('.lab')?.textContent ?? document.elementFromPoint(x, y)?.id}`);
       if (open('camCard')) { await press('camClose'); check('the card closes', await until(() => !open('camCard'))); }
       await sleep(800);
     }
     await press('layersBtn'); check('layers open', await until(() => open('layers')));
+    { // the terrain effect and observations are always on: no switch for either
+      const names = [...$('layers').querySelectorAll('.sw span')].map((e) => e.textContent.trim());
+      check('layers have no terrain or observations switch', !names.some((t) => /terrain|observ/i.test(t)) && !$('lOro') && !$('lObs'), names.join(', '));
+    }
     await tap(...mapSpot); check('tapping the map closes the layers', await until(() => !open('layers')));
     await sleep(900); check('closing a popover by tapping the map keeps the panels', !calm());
-    await press('infoBtn'); check('info opens', await until(() => open('info')));
-    await press('infoBtn'); check('info closes', await until(() => !open('info')));
+    check('no info button next to the cloud height', !$('infoBtn') && !$('info'));
     await press('pipeBtn'); check('the pipeline view opens', await until(() => open('pipeModal')));
+    check('nothing in the pipeline is switched off', !/switched off/i.test($('pipeGraph').textContent), $('pipeGraph').textContent.match(/[^.]*switched off[^.]*/i)?.[0] || '');
     await press('pipeClose'); check('the pipeline view closes', await until(() => !open('pipeModal')));
     if (touch) { // on a laptop a click on the map does nothing, so a slip of the mouse never hides them
       await sleep(800);

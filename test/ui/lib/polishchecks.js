@@ -32,7 +32,7 @@ window.__polishChecks = async ({ tap }) => {
     {
       const v = S.view, cam = v.camera, gl = r.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight;
       const saved = { p: cam.position.clone(), t: v.controls.target.clone(), near: cam.near, units: v.seaMat.polygonOffsetUnits };
-      const lay = ['lClouds', 'lHigh', 'lWind'].filter((id) => $(id).checked); lay.forEach((id) => $(id).click());
+      const lay = ['clouds', 'high', 'wind']; lay.forEach((k) => S.layer(k, false));
       await sleep(900);
       const frame = () => { real.call(r, v.scene, cam); const px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; };
       const pose = (near, units) => { S.rig.cancel(); v.controls.target.set(-9, 0.3, 14.6); cam.position.set(-5.5, 0.9, 15.6); cam.lookAt(v.controls.target); cam.near = near; cam.updateProjectionMatrix(); v.seaMat.polygonOffsetUnits = units; };
@@ -42,15 +42,14 @@ window.__polishChecks = async ({ tap }) => {
       for (let i = 0; i < fine.length; i += 16) { n++; if (Math.abs(fine[i] - coarse[i]) + Math.abs(fine[i + 1] - coarse[i + 1]) + Math.abs(fine[i + 2] - coarse[i + 2]) > 60) diff++; }
       check('a coarse depth buffer does not flash the sea through the beaches', diff / n < 0.01, `${(100 * diff / n).toFixed(2)}% of pixels change`);
       v.seaMat.polygonOffsetUnits = saved.units; cam.near = saved.near; cam.position.copy(saved.p); v.controls.target.copy(saved.t); cam.lookAt(saved.t); cam.updateProjectionMatrix();
-      lay.forEach((id) => $(id).click()); await sleep(600);
+      lay.forEach((k) => S.layer(k, true)); await sleep(600);
     }
-    // layer switches fade their layer instead of switching it at once
-    const u = S.view.cloudMat.uniforms.uClouds, cb = $('lClouds');
-    cb.click(); await sleep(60);
-    const mid = u.value;
-    const gone = await until(() => u.value === 0, 3000);
-    check('turning clouds off fades them out', mid > 0 && mid < 1 && gone, `after 60 ms: ${mid.toFixed(2)}`);
-    cb.click(); check('turning clouds on fades them back', await until(() => u.value === 1, 3000));
+    // clouds, high cloud, rain and wind are always on, webcam sightings always shown, routes on at start
+    const lab = [...$('layers').querySelectorAll('.sw span')].map((e) => e.textContent.trim());
+    check('no switch for clouds, high cloud, rain, wind or webcam sightings', !lab.some((t) => /^(clouds|high cloud|rain|wind|webcam sightings)$/i.test(t)), lab.join(', '));
+    const cu = S.view.cloudMat.uniforms;
+    check('clouds, high cloud and rain are drawn', cu.uClouds.value === 1 && cu.uHigh.value === 1 && cu.uRainOn.value === 1);
+    check('hiking routes are on from the start', $('lTrails').checked && S.trails?.on);
     // popovers grow from their button and shrink back into it
     await tap(...centre($('layersBtn')));
     check('the layers popover grows from its button', await until(() => !$('layers').hidden) && anim('layers') === 'pop-in', anim('layers'));

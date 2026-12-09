@@ -35,16 +35,16 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
    check(!!mk,`${tag}: a marker is visible`);
    if (mk) { if(opts.hasTouch)await p.touchscreen.tap(mk.x,mk.y);else await p.mouse.click(mk.x,mk.y); await p.waitForTimeout(700);
      // a webcam opens its card; a place flies the map there and is marked
-     const card=await open('camCard')?'camCard':await open('info')?'info':null;
+     const card=await open('camCard')?'camCard':null;
      const picked=await p.evaluate(()=>!!document.querySelector('#labels .lab.picked'));
      check(!!card||picked,`${tag}: tapping a marker opens it`); await shot('2-marker');
      if (card==='camCard') { await press('#camClose'); check(!await open('camCard'),`${tag}: the card closes`); }
      else if (card) await tapMap(); }
    await press('#layersBtn'); check(await open('layers'),`${tag}: layers open`); await shot('3-layers');
+   check(await p.evaluate(()=>![...document.querySelectorAll('#layers .sw span')].some(e=>/terrain|observ/i.test(e.textContent))),`${tag}: layers have no terrain or observations switch`);
    await tapMap(); check(!await open('layers'),`${tag}: tapping the map closes the layers`);
    check(!await calm(),`${tag}: closing a popover by tapping the map keeps the panels`);
-   await press('#infoBtn'); check(await open('info'),`${tag}: info opens`); await shot('4-info');
-   await press('#infoBtn'); check(!await open('info'),`${tag}: info closes`);
+   check(await p.evaluate(()=>!document.getElementById('infoBtn')&&!document.getElementById('info')&&!!document.getElementById('status').textContent.trim()),`${tag}: the cloud height shows with no info button beside it`); await shot('4-top');
    await press('#pipeBtn'); check(await open('pipeModal'),`${tag}: the pipeline view opens`); await shot('5-pipeline');
    await press('#pipeClose'); check(!await open('pipeModal'),`${tag}: the pipeline view closes`);
    if (opts.hasTouch) { // on a laptop a click on the map does nothing, so a slip of the mouse never hides them

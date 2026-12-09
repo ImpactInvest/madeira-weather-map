@@ -41,7 +41,7 @@
 <header id="top">
   <div class="brand">
     <h1><img class="logo" src="assets/rooster.svg" alt="" width="26" height="26">Madeira</h1>
-    <p class="statusline"><span id="status">Loading…</span><button id="infoBtn" class="info" title="About this forecast" aria-label="About this forecast" aria-expanded="false" aria-controls="info"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="8" cy="8" r="7.1" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="8" cy="4.9" r="0.95" fill="currentColor"/><path d="M8 7.2v4.3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></p>
+    <p class="statusline"><span id="status">Loading…</span></p>
   </div>
   <div class="actions">
     <button id="pipeBtn" class="round" title="Data pipeline" aria-label="Data pipeline"><span id="pipeDot" class="dot"></span></button>
@@ -60,22 +60,14 @@
 
 <div id="banner" hidden></div>
 
-<section id="info" class="glass" hidden aria-label="About this forecast"></section>
 
 <section id="layers" class="glass" hidden>
-  <label class="sw"><span>Clouds</span><input type="checkbox" id="lClouds" checked><i></i></label>
-  <label class="sw"><span>High cloud</span><input type="checkbox" id="lHigh" checked><i></i></label>
-  <label class="sw"><span>Rain</span><input type="checkbox" id="lRain" checked><i></i></label>
-  <label class="sw"><span>Wind</span><input type="checkbox" id="lWind" checked><i></i></label>
   <label class="sw"><span>Sunset spots</span><input type="checkbox" id="lSpots" checked><i></i></label>
-  <label class="sw"><span>Hiking routes</span><input type="checkbox" id="lTrails"><i></i></label>
+  <label class="sw"><span>Hiking routes</span><input type="checkbox" id="lTrails" checked><i></i></label>
   <label class="sw"><span>Altitude rings</span><input type="checkbox" id="lAlt"><i></i></label>
   <label class="sw"><span>Webcams</span><input type="checkbox" id="lCams"><i></i></label>
   <label class="sw"><span>Webcam feeds</span><input type="checkbox" id="lFeeds"><i></i></label>
-  <label class="sw"><span>Webcam sightings</span><input type="checkbox" id="lSeen"><i></i></label>
   <hr>
-  <label class="sw"><span>Terrain effect</span><input type="checkbox" id="lOro" checked><i></i></label>
-  <label class="sw"><span>Use observations</span><input type="checkbox" id="lObs" checked><i></i></label>
   <div id="update">
     <button id="reload" class="text">Update now</button>
     <span class="st">
