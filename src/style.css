@@ -346,7 +346,7 @@ body.ready #compass { animation: fade 1.2s ease 0.8s backwards; }
 .lab.quiet .n { opacity: 0 !important; }
 .lab .n { transition: opacity 0.25s ease; }
 
-/* ---------- hiking routes and altitude rings */
+/* ---------- hiking routes */
 #trailCard { left: 22px; bottom: calc(var(--tl-top, 106px) + 12px); width: 340px; max-width: calc(100vw - 44px); padding: 12px 14px 13px; z-index: 4; touch-action: pan-y; }
 #trailCard .head { gap: 10px; }
 #trailCard .title { font: 600 var(--t-headline); letter-spacing: var(--ls-headline); min-width: 0; overflow-wrap: anywhere; }
@@ -379,13 +379,10 @@ body.ready #compass { animation: fade 1.2s ease 0.8s backwards; }
 @media (max-width: 760px) { #trailCard { left: 12px; right: 12px; width: auto; max-width: none; } }
 @media (max-height: 480px) and (min-width: 601px) { #trailCard { right: auto; width: 320px; } }
 @media (min-width: 900px) { body.feeds-open #trailCard { left: 490px; } }
-.lab.trail .b, .lab.alt .b { width: auto; height: auto; border-radius: 7px; padding: 1px 6px; white-space: nowrap; font: 700 var(--t-caption2); letter-spacing: 0; }
+.lab.trail .b { width: auto; height: auto; border-radius: 7px; padding: 1px 6px; white-space: nowrap; font: 700 var(--t-caption2); letter-spacing: 0; }
 .lab.trail .b { background: #ff6b42; color: #2a120a; box-shadow: 0 0 0 1.5px rgba(255, 246, 230, 0.9), 0 1px 6px rgba(0, 0, 0, 0.45); }
 .lab.trail::before { width: 48px; height: 36px; border-radius: 12px; }
 .lab.trail.sel .b { box-shadow: 0 0 0 2px #fff, 0 0 0 6px rgba(255, 255, 255, 0.28), 0 2px 10px rgba(0, 0, 0, 0.45); }
-.lab.alt { pointer-events: none !important; cursor: default; }
-.lab.alt::before { display: none; }
-.lab.alt .b { background: none; box-shadow: none; padding: 0 2px; color: rgba(255, 250, 240, 0.92); font-weight: 600; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85), 0 0 8px rgba(0, 0, 0, 0.55); }
 #gl.over-trail { cursor: pointer; }
 
 /* ---------- motion polish: every panel comes from where it belongs and goes back there */

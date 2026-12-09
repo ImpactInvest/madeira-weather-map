@@ -16,7 +16,7 @@ first-time install.
 |---|---|---|---|
 | Unit tests | `npm test` | anywhere | seconds |
 | Chrome, phone and laptop, every UI check | `npm run test:ui` | anywhere | about 15 min |
-| Chrome, hiking routes and rings only | `node test/ui/trails.e2e.cjs` | anywhere | about 5 min |
+| Chrome, hiking routes only | `node test/ui/trails.e2e.cjs` | anywhere | about 5 min |
 | Chrome, coast and panel motion only | `node test/ui/polish.e2e.cjs` | anywhere | about 3 min |
 | Chrome, route grades and the day's weather line | `node test/ui/hikes.e2e.cjs` | anywhere | about 2 min |
 | Safari engine, phone | `npm run test:safari -- --only phone` | sandbox or Linux (WebKitGTK) | about 3 min |

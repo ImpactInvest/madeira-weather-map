@@ -1,4 +1,4 @@
-// Hiking routes and altitude rings in Chromium: a phone with real touch input and a laptop with a mouse.
+// Hiking routes in Chromium: a phone with real touch input and a laptop with a mouse.
 // The checks themselves live in lib/trailchecks.js and run unchanged in WebKit (webkit/run.py).
 //   node test/ui/trails.e2e.cjs     BROWSER=webkit runs it in Playwright's WebKit (Safari's engine), as in CI
 const engineName = process.env.BROWSER || 'chromium', engine = require('playwright')[engineName];

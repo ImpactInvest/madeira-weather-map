@@ -14,7 +14,6 @@ import { createGovernor } from './governor.js';
 import { createTrails } from './trails.js';
 import { directionsUrl } from './trailheads.js';
 import { gradeOf, hikeWeather, dayOf, GRADE_NAME } from './hikes.js';
-import { contourLabelSpots } from './contours.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -44,12 +43,8 @@ const noiseReady = new Promise((res) => {
   setTimeout(() => res(undefined), 4000); // never wait on it for long: the textures can be made here too
 });
 
-// ---------- pipeline UI
-function refreshPipeUI() {
-  $('pipeDot').className = `dot ${pipe.overall()}`;
-  if (!$('pipeModal').hidden) pipe.renderGraph($('pipeGraph'));
-}
-pipe.onChange(refreshPipeUI);
+// ---------- pipeline view: no button on the site; open it with ?pipeline in the address
+pipe.onChange(() => { if (!$('pipeModal').hidden) pipe.renderGraph($('pipeGraph')); });
 // panels and the pipeline sheet ease out instead of vanishing
 const isOpen = (el) => !el.hidden && !el.classList.contains('leaving');
 function show(el) { clearTimeout(el._leave); el.classList.remove('leaving'); el.hidden = false; }
@@ -58,8 +53,7 @@ function hide(el) {
   el.classList.add('leaving');
   el._leave = setTimeout(() => { el.hidden = true; el.classList.remove('leaving'); }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 240);
 }
-const openPipe = () => { show($('pipeModal')); pipe.renderGraph($('pipeGraph')); };
-$('pipeBtn').onclick = $('banner').onclick = openPipe;
+if (params.has('pipeline')) { show($('pipeModal')); pipe.renderGraph($('pipeGraph')); }
 const setPopover = (id, btn, open) => { (open ? show : hide)($(id)); $(btn).setAttribute('aria-expanded', String(open)); };
 $('layersBtn').onclick = (e) => { e.stopPropagation(); setPopover('layers', 'layersBtn', !isOpen($('layers'))); };
 // Any touch or click outside an open popover closes it, the map included. Registered on window in
@@ -300,8 +294,8 @@ function addLabel(kind, ref, html, onclick, at) {
 }
 const v3 = new THREE.Vector3();
 // how far away (km) a marker's name shows, and who gives way when two would overlap
-const NEAR = { cam: 9, spot: 30, trail: 12, alt: 0 };
-const KIND_RANK = { spot: 100, trail: 60, cam: 0, alt: -50 };
+const NEAR = { cam: 9, spot: 30, trail: 12 };
+const KIND_RANK = { spot: 100, trail: 60, cam: 0 };
 // Markers glide with the map: positioned with GPU transforms at sub-pixel precision (no layout),
 // and they never pop. They fade at the screen edges, fade out behind mountains, and when two would
 // overlap the less important one steps back. All fades are eased here, per frame.
@@ -318,7 +312,7 @@ function occluded(L, cam) {
 }
 function updateLabels(dt = 16) {
   const cam = S.view.camera, W = window.innerWidth, H = window.innerHeight;
-  const show = { spot: $('lSpots').checked, cam: $('lCams').checked, trail: $('lTrails').checked, alt: $('lAlt').checked };
+  const show = { spot: $('lSpots').checked, cam: $('lCams').checked, trail: $('lTrails').checked };
   const ease = 1 - Math.exp(-dt / 110); // ~0.3 s fades
   const occludeNow = (labelFrame++ % 3) === 0;
   const live = [];
@@ -465,8 +459,8 @@ function embedHtml(c, big) {
 function camEvidence(c) { return S.state?.analysis?.cams?.[c.id] || null; }
 function facingText(c) {
   const p = camPose(c), f = S.state?.cameras?.[c.id];
-  if (p?.fitted) return `Facing <b>${Math.round(p.bearing)}°</b>, ${Math.round(p.hfov)}° wide · measured from its skyline`;
-  if (f?.status === 'moved') return 'Camera has moved since it was oriented · not used for the cloud map';
+  if (p?.fitted) return `Facing <b>${Math.round(p.bearing)}°</b>, ${Math.round(p.hfov)}° wide, measured from its skyline`;
+  if (f?.status === 'moved') return 'Camera has moved since it was oriented, not used for the cloud map';
   if (p) return `Facing ${Math.round(p.bearing)}° (${p.confidence === 'low' ? 'rough estimate' : 'from the listing'})`;
   return 'Direction unknown';
 }
@@ -495,8 +489,9 @@ function selectCam(c) {
   show(card);
   if (swap) { card.classList.remove('fresh'); void card.offsetWidth; card.classList.add('fresh'); } // a new webcam's content fades in
   card.innerHTML = `<div class="head"><span class="title">${esc(c.name)}</span><button class="x" id="camClose" aria-label="Close">×</button></div>${embedHtml(c, true)}
-    <div class="meta">${parts.length ? parts.join(' · ') : 'No analysed frame yet (night, or the pipeline has not run).'}</div>
-    <div class="meta">${facingText(c)} · ${Math.round(c.elevation_m)} m · <a href="${esc(c.page_url)}" target="_blank" rel="noopener">${esc(c.source)}</a></div>`;
+    <div class="meta">${parts.length ? parts.join(', ') : 'No analysed frame yet (night, or the pipeline has not run).'}</div>
+    <div class="meta">${facingText(c)}</div>
+    <div class="meta">At ${Math.round(c.elevation_m)} m, from <a href="${esc(c.page_url)}" target="_blank" rel="noopener">${esc(c.source)}</a></div>`;
   $('camClose').onclick = () => selectCam(null);
   flyTo(c.lon, c.lat, 12);
 }
@@ -513,7 +508,6 @@ function fadeLayers(dt) {
   }
 }
 // ---------- hiking routes
-let contourFade = 0, contourTarget = 0;
 // is a point on the ground hidden from the eye by the land in front of it (checked on the drawn mesh)
 function hiddenByLand(x, y, z) {
   const c = S.view.camera.position, n = 48;
@@ -551,7 +545,7 @@ function selectTrail(t) {
   if (isOpen(card)) { card.classList.remove('fresh'); void card.offsetWidth; card.classList.add('fresh'); }
   const heights = t.highM - t.lowM < 30 ? `around ${t.highM} m` : `${t.lowM} to ${t.highM} m`;
   card.innerHTML = `<div class="head"><span class="title"><span class="code">${esc(t.code)}</span>${esc(t.name)}</span><button class="x" id="trailClose" aria-label="Close">×</button></div>
-    <div class="meta">${t.km} km · ${heights}${t.island === 'Porto Santo' ? ' · Porto Santo' : ''} · <a href="https://www.openstreetmap.org/relation/${t.osm}" target="_blank" rel="noopener">© OpenStreetMap</a></div>
+    <div class="meta">${t.km} km${t.island === 'Porto Santo' ? ' on Porto Santo' : ''}, ${heights}, <a href="https://www.openstreetmap.org/relation/${t.osm}" target="_blank" rel="noopener">© OpenStreetMap</a></div>
     ${gradeRow(t)}${startRow(t.start)}`;
   S.trailDay = null; trailWeather();
   $('trailClose').onclick = () => selectTrail(null);
@@ -610,7 +604,7 @@ async function loadState() {
     const u = st.usage, cur = pipe.get('src_openmeteo');
     const line = `${Math.round(u.used.day)} of ${u.budget.day} daily calls used`;
     if (u.blocked) pipe.report('src_openmeteo', 'warn', `paused: ${u.blocked}`);
-    else if (!/daily calls/.test(cur.detail)) pipe.report('src_openmeteo', cur.status === 'idle' ? 'ok' : cur.status, `${cur.detail ? cur.detail + ' · ' : ''}${line}`, cur.ms);
+    else if (!/daily calls/.test(cur.detail)) pipe.report('src_openmeteo', cur.status === 'idle' ? 'ok' : cur.status, `${cur.detail ? cur.detail + ', ' : ''}${line}`, cur.ms);
   }
   const a = st.analysis, fresh = a && Date.now() - Date.parse(a.at) < 3 * 3600000;
   if (!fresh) { S.state.analysis = null; pipe.report('obsfix', 'skipped', a ? 'observations older than 3 h' : 'no observations yet'); }
@@ -628,7 +622,7 @@ async function loadState() {
   if (sk.in_cloud) bits.push(`cameras and forecast agree on "inside cloud" ${Math.round(sk.in_cloud.hit_rate * 100)}% of the time (${sk.in_cloud.n} checks)`);
   if (sk.cloud_base) bits.push(`cloud base off by ${Math.round(sk.cloud_base.mae * 1000)} m on average (${sk.cloud_base.n} airport reports)`);
   if (sk.sky_cover) bits.push(`sky cover off by ${Math.round(sk.sky_cover.mae * 100)} points (${sk.sky_cover.n} frames)`);
-  $('pipeSkill').textContent = bits.length ? `Forecast against reality, last 7 days: ${bits.join(' · ')}. ${st.counts.forecasts} forecasts and ${st.counts.observations} observations stored.` : '';
+  $('pipeSkill').textContent = bits.length ? `Forecast against reality, last 7 days: ${bits.join(', ')}. ${st.counts.forecasts} forecasts and ${st.counts.observations} observations stored.` : '';
   const usable = fresh ? Object.values(a.cams).filter((o) => o.in_cloud != null).length : 0;
   pipe.report('camlayer', 'ok', `${S.cams.length} cameras, ${usable} confirming right now`);
   showUpdated();
@@ -679,7 +673,7 @@ function updateStatus() {
   if (S.data.model === 'demo') bits.push('Demo data');
   else if (g && g.lclKm != null && g.inversionKm != null && g.inversionKm > g.lclKm) bits.push(`Clouds ${m(g.lclKm)} – ${m(g.inversionKm)}`);
   else bits.push(`Updated ${fmtHM.format(S.data.generated)}`);
-  $('status').textContent = bits.join(' · ');
+  $('status').textContent = bits.join(', ');
 }
 
 // ---------- data (re)load
@@ -732,7 +726,7 @@ async function init() {
   const getJson = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); };
   S.spots = (await getJson('data/spots.json')).spots;
   S.spots.forEach((sp) => addLabel('spot', sp, `<span class="b"></span><span class="n">${esc(sp.name)}</span>`, () => pickSpot(sp)));
-  try { // official walking routes and the heights written on the altitude rings
+  try { // official walking routes
     const tr = await getJson('data/trails.json');
     S.trails = createTrails(THREE, tr, S.view.surfaceY, S.terrain.heightAt);
     S.view.scene.add(S.trails.group);
@@ -741,8 +735,7 @@ async function init() {
       addLabel('trail', t, `<span class="b">${esc(t.code)}</span><span class="n">${esc(t.name)}</span>`, () => selectTrail(t), { x: t.mid[0], z: t.mid[1] });
     }
   } catch (e) { console.error('trails', e); }
-  for (const c of contourLabelSpots(S.view.surfaceY)) addLabel('alt', c, `<span class="b">${c.m} m</span>`, null, c);
-  for (const L of S.labels) if (L.kind === 'trail' || L.kind === 'alt') L.pill = true;
+  for (const L of S.labels) if (L.kind === 'trail') L.pill = true;
   try {
     const reg = await pipe.run('src_webcams', () => getJson('data/webcams.json'));
     S.cams = reg.webcams;
@@ -767,7 +760,6 @@ async function init() {
   $('lFeeds').onchange = (e) => setFeeds(e.target.checked);
   $('feedsClose').onclick = () => setFeeds(false);
   $('lTrails').onchange = (e) => { S.trails?.setVisible(e.target.checked); if (!e.target.checked) selectTrail(null); };
-  $('lAlt').onchange = (e) => { contourTarget = e.target.checked ? 1 : 0; };
   S.rig.onClick = (at) => { if (performance.now() - popClosedAt > 700) tapTrail(at); }; // a mouse click on a route opens it
   // the pointer turns into a hand over a route
   let hoverT = 0;
@@ -793,7 +785,7 @@ async function init() {
   try { hinted = localStorage.getItem('mwm-hint') === '1'; } catch { /* private mode */ }
   if (!hinted) {
     const touch = matchMedia('(pointer: coarse)').matches;
-    $('hint').textContent = touch ? 'Drag to move · pinch to zoom · tap the map to hide the panels' : 'Drag to move · pinch or scroll to zoom · right-drag or twist to turn';
+    $('hint').textContent = touch ? 'Drag to move, pinch to zoom, tap the map to hide the panels' : 'Drag to move, pinch or scroll to zoom, right-drag or twist to turn';
     setTimeout(() => $('hint').classList.add('on'), 4200);
     const off = () => { $('hint').classList.remove('on'); try { localStorage.setItem('mwm-hint', '1'); } catch { /* ignore */ } };
     gl.addEventListener('pointerdown', off, { once: true }); gl.addEventListener('wheel', off, { once: true, passive: true });
@@ -826,11 +818,6 @@ async function init() {
     S.wind.update(dt);
     S.trails?.update(dt, S.view.renderer);
     fadeLayers(dt);
-    if (contourFade !== contourTarget) {
-      contourFade += (contourTarget - contourFade) * (1 - Math.exp(-dt / 110));
-      if (Math.abs(contourFade - contourTarget) < 0.003) contourFade = contourTarget;
-      S.view.landMat.uniforms.uContour.value = contourFade;
-    }
     S.rig.update(dt);
     const h = S.rig.heading();
     if (Math.abs(h - lastHeading) > 0.15) { needle.style.transform = `rotate(${h.toFixed(1)}deg)`; lastHeading = h; }

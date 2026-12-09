@@ -31,7 +31,7 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
    await audit(`${w}x${h}`);
  }
  // again with the hiking routes on and the route with the longest name open
- await p.evaluate(()=>{{const t=document.getElementById('lTrails');if(!t.checked)t.click();}document.getElementById('lAlt').click();
+ await p.evaluate(()=>{{const t=document.getElementById('lTrails');if(!t.checked)t.click();}
    const t=window.__mwm.trails.trails.reduce((a,b)=>b.name.length>a.name.length?b:a);window.__mwm.labels.find(L=>L.ref===t).el.click();});
  for (const [w,h] of [[320,640],[360,740],[390,760],[430,930],[600,900],[700,1000],[740,390],[844,390],[932,430],[1024,700],[1100,620],[1280,800],[1440,900]]) {
    await p.setViewportSize({width:w,height:h});

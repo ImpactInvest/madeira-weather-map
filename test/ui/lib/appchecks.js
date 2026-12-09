@@ -23,6 +23,12 @@ window.__appChecks = async ({ tap, touch }) => {
       if (o > 0.6 && b.width && b.top > 120 && b.bottom < innerHeight - 200 && b.left > 20 && b.right < innerWidth - 20 && (!mk || o > mk.o)) mk = { e, o };
     }
     check('a marker is visible', mk);
+    { // the owner's rule: no '·' separators anywhere in the app's text (cards, hint, credits, status)
+      const hasDot = () => document.body.textContent.includes('\u00b7');
+      check('no dot separators in the text', !hasDot(), (document.body.textContent.match(/.{0,30}\u00b7.{0,30}/) || [''])[0]);
+      S.__dotCheck = new MutationObserver(() => { if (hasDot()) S.__dotSeen = (document.body.textContent.match(/.{0,30}\u00b7.{0,30}/) || [''])[0]; });
+      S.__dotCheck.observe(document.body, { childList: true, subtree: true, characterData: true });
+    }
     if (mk) {
       const [x, y] = centre(mk.e.querySelector('.b') || mk.e); await tap(x, y);
       const opened = await until(() => open('camCard') || mk.e.classList.contains('picked'));
@@ -38,9 +44,8 @@ window.__appChecks = async ({ tap, touch }) => {
     await tap(...mapSpot); check('tapping the map closes the layers', await until(() => !open('layers')));
     await sleep(900); check('closing a popover by tapping the map keeps the panels', !calm());
     check('no info button next to the cloud height', !$('infoBtn') && !$('info'));
-    await press('pipeBtn'); check('the pipeline view opens', await until(() => open('pipeModal')));
-    check('nothing in the pipeline is switched off', !/switched off/i.test($('pipeGraph').textContent), $('pipeGraph').textContent.match(/[^.]*switched off[^.]*/i)?.[0] || '');
-    await press('pipeClose'); check('the pipeline view closes', await until(() => !open('pipeModal')));
+    S.__dotCheck.disconnect(); check('no dot separators in any card opened', !S.__dotSeen, S.__dotSeen || '');
+    check('no data-flow button and no altitude rings', !$('pipeBtn') && !$('lAlt') && !S.labels.some((L) => L.kind === 'alt') && !('uContour' in S.view.landMat.uniforms));
     if (touch) { // on a laptop a click on the map does nothing, so a slip of the mouse never hides them
       await sleep(800);
       await tap(...mapSpot); check('tapping the map hides the panels', await until(calm));

@@ -107,7 +107,7 @@ export function validate(d) {
   if (cov.wind < 0.5) problems.push('no wind → no terrain effect');
   if (cov.rain < 0.9) problems.push('no rain');
   const fatal = cov['cloud layers'] < 0.1 && cov['humidity profile'] < 0.1;
-  const summary = Object.entries(cov).map(([g, c]) => `${g} ${Math.round(c * 100)}%`).join(' · ');
+  const summary = Object.entries(cov).map(([g, c]) => `${g} ${Math.round(c * 100)}%`).join(', ');
   pipe.report('validate', fatal ? 'fail' : problems.length ? 'warn' : 'ok', problems.length ? problems.join('; ') : summary);
   if (fatal) throw new Error('forecast has no cloud information');
   return { cov, coversNow, problems, summary };

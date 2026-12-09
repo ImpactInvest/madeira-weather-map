@@ -256,20 +256,12 @@ export function createScene(canvas, terrain, noise = noiseData()) {
 
   // --- terrain material
   const landMat = new THREE.ShaderMaterial({
-    uniforms: { ...U, ...coastU, uWater: { value: waterTex }, uVolA: volAU, uVolB: volBU, uMix: mixU, uHalf: halfU, uShape: { value: shapeTex }, uContour: { value: 0 } },
+    uniforms: { ...U, ...coastU, uWater: { value: waterTex }, uVolA: volAU, uVolB: volBU, uMix: mixU, uHalf: halfU, uShape: { value: shapeTex } },
     alphaToCoverage: true, // the waterline is cut smoothly, antialiased by the multisampled canvas
     vertexShader: `attribute vec3 aCol; varying vec3 vW, vN, vC;
       void main(){ vW = position; vN = normal; vC = aCol; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `${PRE} uniform sampler3D uShape; uniform sampler2D uWater; uniform float uContour, uClock; ${GLSL_COMMON} ${GLSL_VOL} ${GLSL_COAST}
+    fragmentShader: `${PRE} uniform sampler3D uShape; uniform sampler2D uWater; uniform float uClock; ${GLSL_COMMON} ${GLSL_VOL} ${GLSL_COAST}
       varying vec3 vW, vN, vC;
-      // Altitude rings: a thin line every 100 m and a stronger one every 500 m, measured on the surface
-      // itself. Rings packed tighter than the screen can show fade out instead of turning to moire.
-      float ring(float m, float step, float px){
-        float f = m / step, w = max(fwidth(f), 1e-5);
-        float d = abs(fract(f + 0.5) - 0.5) / w;               // distance to the nearest ring, in pixels
-        float line = 1.0 - smoothstep(px * 0.5, px * 0.5 + 1.0, d);
-        return line * (1.0 - smoothstep(0.12, 0.3, w));        // rings closer than ~4 px apart fade away
-      }
       void main(){
         if (vW.y < 0.0005) discard; // the sea floor skirt must never show through the water
         // the waterline: where the smooth coast says sea, the land fades out over about a pixel
@@ -309,13 +301,6 @@ export function createScene(canvas, terrain, noise = noiseData()) {
         vec3 amb = mix(uAmbBot, uAmbTop, hh) * mix(0.62, 1.0, sh);
         vec3 c = alb * (uSunCol * ndl * sh + amb);
         // faint warm rim from low sun on lit slopes
-        if (uContour > 0.0) {
-          float m = vW.y / ${VEX.toFixed(2)} * 1000.0;            // metres above the sea
-          float above = smoothstep(40.0, 70.0, m);                 // no ring along the coast itself
-          float major = ring(m, 500.0, 1.6) * above, minor = ring(m, 100.0, 1.0) * (1.0 - major) * above;
-          vec3 ink = mix(uAmbTop, vec3(1.0), 0.55) * (0.65 + 0.35 * ndl * sh);
-          c = mix(c, ink * 0.9, (major * 0.55 + minor * 0.24) * uContour);
-        }
         // the wet band mirrors a little sky, and the sea's foam washes over the waterline onto it
         if (wet > 0.0) {
           vec3 R = reflect(rd, n); R.y = abs(R.y);
