@@ -67,9 +67,15 @@ night welcome screen it is white with a pale gold script. Their SVG logo replace
 
 ## In the map
 
-- **Top corner:** the logo on a small white frosted plate, like their header, with the forecast
-  status line beneath it. The plate keeps it legible over bright midday cloud, a golden sunset and
-  the night sea alike.
+- **Top corner:** the logo alone, with the forecast status line beneath it, and no plate behind it.
+  By day it is navy with a soft white halo hugging the letters, so it reads over bright cloud and
+  over the sea; when the map turns to night it turns white and pale gold, as on the welcome screen.
+- **Hotel cards:** a tap on a hotel opens its card: a photo of the hotel, its name, Directions
+  (Google Maps) and Call Savoy (+351 291 213 000, their general line). The Funchal hotels (Savoy
+  Palace with The Reserve, Royal Savoy, NEXT) share one pin, as do the Calheta ones (Saccharum,
+  Calheta Beach): they stand too close to tell apart on the map, and the card switches between them.
+  The photos are Savoy's own, linked from savoysignature.com and hotelnext.pt and never copied into
+  this repository: show them to guests only with Savoy's OK.
 - **Panels, popovers and the timeline:** white frosted glass (86 %), navy text, bronze switches and
   details, square-ish corners (4 px). Buttons with words are small tracked capitals.
 - **Play button:** solid bronze with a white icon, their call-to-action colour.
