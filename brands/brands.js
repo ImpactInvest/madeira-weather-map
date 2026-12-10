@@ -29,6 +29,123 @@
         { id: 'calheta-beach', name: 'Calheta Beach', lat: 32.7189, lon: -17.1757 },
       ],
     },
+    // Hotel groups prepared as demos, each on its own branch (claude/project-thread-2zo93k-<id>) that adds
+    // brands/<id>/ and turns its entry on. Kept here switched off, so the branches merge cleanly together.
+    portobay: {
+      enabled: false, // switched on in the brand's own branch, with its brands/portobay/ folder
+      name: 'PortoBay Hotels & Resorts',
+      title: 'Madeira Map, PortoBay',
+      themeColor: '#1c1c1c',
+      css: 'brands/portobay/theme.css',
+      preload: ['brands/portobay/fonts/caveat-latin-500-normal.woff2', 'brands/portobay/fonts/montserrat-latin-600-normal.woff2'],
+      // the corner and welcome-screen logo, set in type: "PortoBay" handwritten over HOTELS & RESORTS
+      wordmark: ['PortoBay', 'Hotels & Resorts'],
+      hello: 'Madeira, our home',
+      // Positions from OpenStreetMap (about 50 m): confirm them with the partner before a launch.
+      // Les Suites and La Villa at The Cliff Bay share The Cliff Bay's pin; The Residence shares Porto Mare's.
+      places: [
+        { id: 'the-cliff-bay', name: 'The Cliff Bay', lat: 32.63847, lon: -16.92610 },
+        { id: 'porto-mare', name: 'Porto Mare', lat: 32.63767, lon: -16.93262 },
+        { id: 'eden-mar', name: 'Eden Mar', lat: 32.63757, lon: -16.93162 },
+        { id: 'portobay-santa-maria', name: 'PortoBay Santa Maria', lat: 32.64724, lon: -16.90007 },
+        { id: 'portobay-serra-golf', name: 'PortoBay Serra Golf', lat: 32.72220, lon: -16.81533 },
+      ],
+    },
+    dorisol: {
+      enabled: false, // switched on in the brand's own branch, with its brands/dorisol/ folder
+      name: 'Dorisol Hotels',
+      title: 'Madeira Map, Dorisol Hotels',
+      themeColor: '#0f7087',
+      css: 'brands/dorisol/theme.css',
+      preload: ['brands/dorisol/fonts/fredoka-latin-600-normal.woff2', 'brands/dorisol/fonts/montserrat-latin-500-normal.woff2'],
+      // the corner and welcome-screen logo, set in type: DORISOL over HOTELS
+      wordmark: ['Dorisol', 'Hotels'],
+      hello: 'All you need for your stay',
+      // Positions from OpenStreetMap (about 50 m): confirm them with the partner before a launch.
+      places: [
+        { id: 'mimosa', name: 'Mimosa Studio Hotel', lat: 32.64057, lon: -16.93060 },
+        { id: 'buganvilia', name: 'Buganvília Studio Hotel', lat: 32.63979, lon: -16.93009 },
+        { id: 'estrelicia', name: 'Estrelícia Hotel', lat: 32.64018, lon: -16.93029 },
+        { id: 'florasol', name: 'Florasol Residence Hotel', lat: 32.63871, lon: -16.93352 },
+      ],
+    },
+    cardoso: {
+      enabled: false, // switched on in the brand's own branch, with its brands/cardoso/ folder
+      name: 'Grupo Cardoso',
+      title: 'Madeira Map, Grupo Cardoso',
+      themeColor: '#041c2c',
+      css: 'brands/cardoso/theme.css',
+      preload: [],
+      // the corner and welcome-screen logo, set in type: GRUPO over CARDOSO, and their line
+      wordmark: ['Grupo', 'Cardoso', 'Hospitality Experts since 1970'],
+      hello: 'Welcome to the Lido',
+      // Positions from OpenStreetMap (about 50 m): confirm them with the partner before a launch.
+      places: [
+        { id: 'alto-lido', name: 'Hotel Alto Lido', lat: 32.63834, lon: -16.93614 },
+        { id: 'baia-azul', name: 'Hotel Baía Azul', lat: 32.63636, lon: -16.93976 },
+      ],
+    },
+    hyatt: {
+      enabled: false, // switched on in the brand's own branch, with its brands/hyatt/ folder
+      name: 'Hyatt Ziva Madeira',
+      title: 'Madeira Map, Hyatt Ziva',
+      themeColor: '#24586d',
+      css: 'brands/hyatt/theme.css',
+      preload: ['brands/hyatt/fonts/work-sans-latin-500-normal.woff2', 'brands/hyatt/fonts/caveat-latin-500-normal.woff2'],
+      // the corner and welcome-screen logo, set in type: HYATT ZIVA over a handwritten "Madeira"
+      wordmark: ['Hyatt Ziva', 'Madeira'],
+      hello: 'The Hyatt Ziva life',
+      // the only Hyatt on Madeira. Position from OpenStreetMap (about 50 m): confirm it before a launch.
+      places: [
+        { id: 'hyatt-ziva-madeira', name: 'Hyatt Ziva Madeira', lat: 32.74254, lon: -16.70921 },
+      ],
+    },
+    belmond: {
+      enabled: false, // switched on in the brand's own branch, with its brands/belmond/ folder
+      name: "Belmond Reid's Palace",
+      title: "Madeira Map, Reid's Palace",
+      themeColor: '#1a1a1a',
+      css: 'brands/belmond/theme.css',
+      preload: ['brands/belmond/fonts/montserrat-latin-500-normal.woff2', 'brands/belmond/fonts/cormorant-garamond-latin-500-italic.woff2'],
+      // the corner and welcome-screen logo, set in type: BELMOND over Reid's Palace
+      wordmark: ['Belmond', "Reid's Palace"],
+      hello: 'The Grand Dame of Madeira',
+      // Position from OpenStreetMap (about 50 m): confirm it before a launch.
+      places: [
+        { id: 'reids-palace', name: "Reid's Palace", lat: 32.64060, lon: -16.92391 },
+      ],
+    },
+    barcelo: {
+      enabled: false, // switched on in the brand's own branch, with its brands/barcelo/ folder
+      name: 'Barceló Hotel Group',
+      title: 'Madeira Map, Barceló',
+      themeColor: '#384044',
+      css: 'brands/barcelo/theme.css',
+      preload: ['brands/barcelo/fonts/nunito-sans-latin-800-normal.woff2'],
+      // the corner and welcome-screen logo, set in type: a bold "Barceló" over HOTEL GROUP
+      wordmark: ['Barceló', 'Hotel Group'],
+      hello: 'Madeira, made easy',
+      // Positions from OpenStreetMap (about 50 m): confirm them with the partner before a launch.
+      places: [
+        { id: 'funchal-oldtown', name: 'Barceló Funchal Oldtown', lat: 32.64748, lon: -16.90903 },
+        { id: 'allegro-madeira', name: 'Allegro Madeira', lat: 32.63767, lon: -16.93057 },
+      ],
+    },
+    muthu: {
+      enabled: false, // switched on in the brand's own branch, with its brands/muthu/ folder
+      name: 'MGM Muthu Hotels',
+      title: 'Madeira Map, Muthu Hotels',
+      themeColor: '#9b2136',
+      css: 'brands/muthu/theme.css',
+      preload: ['brands/muthu/fonts/cinzel-latin-500-normal.woff2'],
+      // the corner and welcome-screen logo, set in type: MGM over MUTHU HOTELS
+      wordmark: ['MGM', 'Muthu Hotels'],
+      hello: 'Welcome to Muthu Raga',
+      // Position from OpenStreetMap (about 50 m): confirm it before a launch.
+      places: [
+        { id: 'muthu-raga', name: 'Muthu Raga Madeira', lat: 32.63865, lon: -16.93269 },
+      ],
+    },
   };
 
   // the list, for brands/index.html (names only, nothing is applied)
