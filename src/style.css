@@ -14,7 +14,11 @@
   --t-caption1: 12px/16px var(--sans); --ls-caption1: 0em;
   --t-caption2: 11px/13px var(--sans); --ls-caption2: 0.006em;
   --r: 18px;
+  /* the name, set as a wordmark: a refined Garamond, used only for "Madeira" */
+  --display: "Cormorant Garamond", "Cormorant", Garamond, "Iowan Old Style", Palatino, Georgia, serif;
 }
+@font-face { font-family: "Cormorant Garamond"; font-style: normal; font-weight: 600; font-display: block;
+  src: url("../assets/fonts/cormorant-garamond-600.woff2") format("woff2"); }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; overflow: hidden; position: fixed; inset: 0; width: 100%; overscroll-behavior: none;
   touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-text-size-adjust: 100%; background: #142016; color: var(--fg);
@@ -53,7 +57,10 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 /* top */
 #top { position: fixed; top: max(18px, env(safe-area-inset-top)); left: 22px; right: 18px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; }
 #top > * { pointer-events: auto; }
-.brand h1 { margin: 0; font: 700 var(--t-title2); letter-spacing: var(--ls-title2); text-shadow: 0 1px 12px rgba(0, 0, 0, 0.35); }
+.brand h1 { margin: 0; font: 600 var(--t-title2); letter-spacing: var(--ls-title2); text-shadow: 0 1px 12px rgba(0, 0, 0, 0.35); }
+/* the wordmark: the same face, tracking and leading as on the welcome screen, so one glides onto the other */
+.brand .name, .veil-word { font-family: var(--display); font-weight: 600; letter-spacing: 0.035em; line-height: 1; }
+.brand .name { font-size: 27px; }
 .brand p { margin: 1px 0 0; font: var(--t-footnote); letter-spacing: var(--ls-footnote); color: rgba(250, 236, 214, 0.78); text-shadow: 0 1px 8px rgba(0, 0, 0, 0.5); }
 .statusline { display: flex; align-items: center; gap: 4px; }
 
@@ -239,29 +246,31 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .lab.cam.mismatch .b { outline: 2px solid var(--bad); outline-offset: 2px; }
 
 /* opening veil: a photo of the island (a different one each visit), full screen, with only the
-   rooster and a gentle loading pulse in the middle and the name already in its corner. When the map
-   is ready the rooster glides up beside the name and the photo dissolves into the map (liftVeil) */
+   rooster and the name together in the middle. When the map is ready both glide up into the corner
+   and the photo dissolves into the map (liftVeil) */
 #veil { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; pointer-events: none; overflow: hidden; }
 .veil-bg { position: absolute; inset: 0; background: radial-gradient(130% 95% at 50% 108%, #f6c06a 0%, #e48a43 24%, #a4542f 44%, #3e4a2a 70%, #172a1c 100%);
   transition: opacity 1.1s cubic-bezier(0.4, 0, 0.2, 1) 0.15s; }
 #veilPhoto { position: absolute; inset: 0; background: center / cover no-repeat; opacity: 0; transform: scale(1.04); transition: opacity 0.6s ease, transform 2.4s cubic-bezier(0.2, 0.8, 0.2, 1); }
 #veilPhoto.on { opacity: 1; transform: none; }
 #veil.gone .veil-bg { opacity: 0; }
-.veil-in { position: relative; display: grid; justify-items: center; gap: 18px; transform: translateY(-2vh); }
-#veil.gone .veil-dots { opacity: 0; transform: translateY(6px); transition: opacity 0.3s ease, transform 0.4s ease; }
-/* the rooster glides home, moved by a GPU transform that liftVeil sets */
-.veil-birdbox { position: relative; width: clamp(72px, 12vw, 96px); transition: transform 1s cubic-bezier(0.55, 0, 0.15, 1) 0.08s, opacity 0.25s ease; will-change: transform; }
-#veil.landed .veil-birdbox { opacity: 0; }
+.veil-in { position: relative; display: grid; justify-items: center; gap: clamp(6px, 1.4vh, 12px); transform: translateY(-2vh); }
+/* a soft shade behind the two, no edge to it, so the name reads even over a bright sky */
+.veil-in::before { content: ""; position: absolute; left: 50%; top: 50%; width: 520px; height: 340px; margin: -170px 0 0 -260px; z-index: -1;
+  background: radial-gradient(closest-side, rgba(10, 14, 10, 0.34), rgba(10, 14, 10, 0.14) 55%, rgba(10, 14, 10, 0)); transition: opacity 0.4s ease; }
+#veil.gone .veil-in::before { opacity: 0; }
+/* the rooster and the name glide home, moved by GPU transforms that liftVeil sets */
+.veil-birdbox, .veil-word { position: relative; transition: transform 1s cubic-bezier(0.55, 0, 0.15, 1) 0.08s, opacity 0.25s ease; will-change: transform; }
+.veil-birdbox { width: clamp(76px, 12vw, 96px); }
+.veil-word { font-size: clamp(46px, 7vw, 64px); color: var(--cream); white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 2px 22px rgba(0, 0, 0, 0.55); }
+/* its entrance moves the text inside, so the glide (on the box) can start before the entrance ends */
+.veil-word span { display: block; animation: veil-in 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s backwards; }
+#veil.landed .veil-birdbox, #veil.landed .veil-word { opacity: 0; }
 .veil-bird { display: block; width: 100%; height: auto; transform-origin: 52% 95%;
   filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.45)); animation: veil-bob 2.8s cubic-bezier(0.45, 0, 0.55, 1) infinite, veil-in 1s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-.veil-dots { display: flex; gap: 8px; justify-content: center; filter: drop-shadow(0 1px 5px rgba(0, 0, 0, 0.65)); animation: veil-in 0.9s ease 0.4s backwards; }
-.veil-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--cream); opacity: 0.35; animation: veil-breathe 1.8s ease-in-out infinite; }
-.veil-dots i:nth-child(2) { animation-delay: 0.25s; } .veil-dots i:nth-child(3) { animation-delay: 0.5s; }
 @keyframes veil-bob { 0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); } 30% { transform: translate3d(0, -3px, 0) rotate(-2.5deg); } 60% { transform: translate3d(0, 0, 0) rotate(1.5deg); } }
 @keyframes veil-in { from { opacity: 0; transform: translate3d(0, 10px, 0); } }
-/* entrances name only where they start, so a fade-out that begins before they finish still wins */
-@keyframes veil-fade { from { opacity: 0; } }
-@keyframes veil-breathe { 0%, 100% { opacity: 0.3; transform: scale(0.85); } 50% { opacity: 0.95; transform: scale(1.1); } }
 /* the rooster in the corner, beside the name */
 .brand h1 { display: flex; align-items: center; gap: 7px; }
 .brand .logo { width: 26px; height: 26px; flex: none; margin: -2px 0 -2px -2px; filter: drop-shadow(0 1px 6px rgba(0, 0, 0, 0.35)); }
@@ -275,12 +284,9 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 /* the chrome waits for the veil, then settles in one piece after another */
 body:not(.ready) #top .statusline, body:not(.ready) #top .actions, body:not(.ready) #timeline, body:not(.ready) #credits { opacity: 0; }
 body.ready #top .statusline, body.ready #top .actions { animation: fade 1s ease 0.9s backwards; }
-/* the name sits in its corner from the first moment, above the welcome photo; its rooster appears
-   the moment the welcome screen's rooster lands on it */
-body:not(.landed) #top { z-index: 51; }
-#top .brand h1 { animation: veil-fade 0.8s ease 0.2s backwards; }
-#top .logo { transition: opacity 0.25s ease; }
-body:not(.landed) #top .logo { opacity: 0; }
+/* the corner's rooster and name appear the moment the welcome screen's land on them */
+#top .logo, #top .name { transition: opacity 0.25s ease; }
+body:not(.landed) #top .logo, body:not(.landed) #top .name { opacity: 0; }
 body.ready #timeline { animation: rise-center 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.9s backwards; }
 body.ready #credits { animation: fade 1.2s ease 1.3s backwards; }
 /* closing eases out too */
