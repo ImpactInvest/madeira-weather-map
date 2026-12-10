@@ -139,7 +139,7 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
  }
  // 9. a click on the map closes an open popover
  await p.waitForTimeout(2500);
- for (const [btn,pop] of [['layersBtn','layers'],['infoBtn','info']]) {
+ for (const [btn,pop] of [['layersBtn','layers']]) {
    await p.click('#'+btn); await p.waitForTimeout(600);
    const open=await p.evaluate((id)=>!document.getElementById(id).hidden,pop);
    await p.mouse.click(560,300); await p.waitForTimeout(700);

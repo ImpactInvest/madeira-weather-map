@@ -15,9 +15,9 @@ A free, open-source 3D map of **Madeira** showing where the clouds, rain and win
 - **22 sunset viewpoints** on the map (layer "Sunset spots"): tap one to fly there. **Sunset** on the timeline jumps to just before the next sunset, and the 90 minutes before each sunset glow on the track.
 - **Wind** as animated streaks that bend around the island, **rain** as shafts under cloud.
 - **Webcams as ground truth**: 57 cameras with live feeds. Every run, each frame is analysed: is the camera inside cloud, and how cloudy is its sky? Markers show what each camera sees and whether the forecast agrees.
-- **Data pipeline view**: a live diagram of every source, store, check and model with its status and the reason when something breaks.
-- **Webcam cloud map**: each camera's heading, zoom and tilt are measured by matching its skyline against the terrain model; what it sees (clear sky, visible slopes, cloud) becomes 3D evidence, fused across cameras so crossing views pin clouds down, and the forecast volume is nudged towards it for a few hours. Map layer "Webcam sightings".
-- **Automatic model choice**: every pipeline run checks each stored forecast model against the webcams and airport reports; the app shows the one that has matched best over the last 7 days (details and a manual override behind the ⓘ next to the status line).
+- **Data pipeline view**: a live diagram of every source, store, check and model with its status and the reason when something breaks. It has no button on the site; add `?pipeline` to the address to open it.
+- **Webcam cloud map**: each camera's heading, zoom and tilt are measured by matching its skyline against the terrain model; what it sees (clear sky, visible slopes, cloud) becomes 3D evidence, fused across cameras so crossing views pin clouds down, and the forecast volume is nudged towards it for a few hours. The cells it saw are always shown on the map.
+- **Automatic model choice**: every pipeline run checks each stored forecast model against the webcams and airport reports; the app shows the one that has matched best over the last 7 days (scores in the pipeline view).
 
 ### Controls
 

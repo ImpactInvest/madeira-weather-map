@@ -53,7 +53,7 @@ side by side in about 8 minutes (run it in the background); `npm run test:change
    desktop (1280×800), and look at a screenshot of every state:
    - pan, twist, tilt, zoom in fully and out fully, tap the compass;
    - tap a marker, open and close every panel and popover, tap the map with a popover open;
-   - hide and show the panels; turn the phone to landscape; open the pipeline view.
+   - hide and show the panels; turn the phone to landscape; open the pipeline view (`?pipeline` in the address).
    At each state, check in code that no text or icon overlaps or leaves the screen, and look at every
    screenshot yourself after the last change (a log saying "no problems" is not enough). Prove each
    check works by showing it catches a known bug.

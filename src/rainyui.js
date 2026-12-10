@@ -84,7 +84,7 @@ export function createRainy({ show, hide, isOpen, getData, getTime }) {
   addEventListener('resize', () => { if (!tip.hidden) place(); });
   // it steps aside while another popover or the pipeline view is open up there (a class on the body,
   // set only when one opens or closes: a :has() rule would be re-checked on every frame of the map)
-  const others = ['layers', 'info', 'pipeModal'].map($);
+  const others = ['layers', 'pipeModal'].map($);
   const mo = new MutationObserver(() => document.body.classList.toggle('pop-open', others.some((el) => !el.hidden)));
   for (const el of others) mo.observe(el, { attributes: true, attributeFilter: ['hidden'] });
   btn.onclick = (e) => { e.stopPropagation(); setOpen(!isOpen(card)); };

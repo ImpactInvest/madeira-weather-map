@@ -13,7 +13,7 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
  // layout audit: no two pieces of text in the visible chrome may overlap, and none may stick out of the screen
  const audit=(name)=>p.evaluate((name)=>{
    const vis=(e)=>{for(let n=e;n&&n!==document.body;n=n.parentElement){const cs=getComputedStyle(n);if(cs.display==='none'||cs.visibility==='hidden'||+cs.opacity<0.05||n.hidden)return false;}return true;};
-   const leaves=[...document.querySelectorAll('#top *, #timeline *, #info *, #layers *, #camCard *, #trailCard *, #sos *, #hint, #banner, #compass')].filter(e=>(e.matches('img.logo')||e.tagName==='svg'&&!e.closest('#timeline #track')||[...e.childNodes].some(c=>c.nodeType===3&&c.textContent.trim()))&&!e.closest('svg:not(:scope)')&&vis(e));
+   const leaves=[...document.querySelectorAll('#top *, #timeline *, #layers *, #camCard *, #trailCard *, #sos *, #hint, #banner, #compass')].filter(e=>(e.matches('img.logo')||e.tagName==='svg'&&!e.closest('#timeline #track')||[...e.childNodes].some(c=>c.nodeType===3&&c.textContent.trim()))&&!e.closest('svg:not(:scope)')&&vis(e));
    // text and icons (svg) alike
    const boxes=leaves.map(e=>{let r;if(e.tagName==='svg'||e.tagName==='IMG')r=e.getBoundingClientRect();else{const rg=document.createRange();rg.selectNodeContents(e);r=rg.getBoundingClientRect();}return {e,r,t:e.tagName==='svg'||e.tagName==='IMG'?('icon in '+(e.closest('[id]')?.id||'?')):e.textContent.trim().slice(0,24)};}).filter(b=>b.r.width>0);
    const bad=[];
@@ -32,7 +32,7 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
    await audit(`${w}x${h}`);
  }
  // again with the hiking routes on and the route with the longest name open
- await p.evaluate(()=>{document.getElementById('lTrails').click();document.getElementById('lAlt').click();
+ await p.evaluate(()=>{{const t=document.getElementById('lTrails');if(!t.checked)t.click();}
    const t=window.__mwm.trails.trails.reduce((a,b)=>b.name.length>a.name.length?b:a);window.__mwm.labels.find(L=>L.ref===t).el.click();});
  for (const [w,h] of [[320,640],[360,740],[390,760],[430,930],[600,900],[700,1000],[740,390],[844,390],[932,430],[1024,700],[1100,620],[1280,800],[1440,900]]) {
    await p.setViewportSize({width:w,height:h});
