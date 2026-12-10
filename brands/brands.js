@@ -101,7 +101,7 @@
       ],
     },
     belmond: {
-      enabled: false, // switched on in the brand's own branch, with its brands/belmond/ folder
+      enabled: true,
       name: "Belmond Reid's Palace",
       title: "Madeira Map, Reid's Palace",
       themeColor: '#1a1a1a',
