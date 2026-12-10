@@ -1,0 +1,126 @@
+/* Barceló Hotel Group: the map dressed in the group's design language, read from barcelo.com
+   (see brands/barcelo/BRAND.md). Loaded only with ?brand=barcelo (brands/brands.js). Every rule is scoped
+   to html[data-brand="barcelo"], so it can never touch the default map. To change the design language,
+   change this file (and the fonts beside it); nothing in the app needs to change. */
+
+/* Type: their site sets everything in Museo Sans, a licensed font, so the demo uses Nunito Sans, an open font close to it (fonts/OFL-*.txt). */
+@font-face { font-family: "Barcelo Sans"; src: url("fonts/nunito-sans-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Barcelo Sans"; src: url("fonts/nunito-sans-latin-600-normal.woff2") format("woff2"); font-weight: 500 600; font-style: normal; font-display: swap; }
+@font-face { font-family: "Barcelo Sans"; src: url("fonts/nunito-sans-latin-800-normal.woff2") format("woff2"); font-weight: 700 800; font-style: normal; font-display: block; }
+
+html[data-brand="barcelo"] {
+  /* their palette: slate rgb(56,64,68) for text and their header, blue rgb(21,85,131), and their call-to-action gradient from rgb(48,162,191) through rgb(46,126,153) to rgb(47,90,118) */
+  --ink-b: #384044; --acc-b: #2e7e99; --acc2-b: #155583; --grey-b: #526e7a;
+  --fg: var(--ink-b); --dim: rgba(56, 64, 68, 0.62); --faint: rgba(56, 64, 68, 0.12);
+  --glass: rgba(255, 255, 255, 0.86); --accent: var(--acc-b); --cream: var(--acc-b); --ink: #fff;
+  --sans: "Barcelo Sans", "Nunito Sans", -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, sans-serif;
+  --serif: "Barcelo Sans", "Nunito Sans", -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, sans-serif;
+  --r: 16px; /* their buttons are pills and their cards soft */
+}
+html[data-brand="barcelo"] body { background: var(--ink-b); }
+html[data-brand="barcelo"] .glass { border-color: rgba(56, 64, 68, 0.1); box-shadow: 0 10px 34px rgba(20, 26, 29, 0.22); }
+html[data-brand="barcelo"] button:focus-visible, html[data-brand="barcelo"] input:focus-visible { outline-color: rgba(46, 126, 153, 0.8); }
+
+/* round buttons: light glass with ink icons; the play button is their call-to-action colour */
+html[data-brand="barcelo"] .round { border-color: rgba(56, 64, 68, 0.1); box-shadow: 0 4px 14px rgba(20, 26, 29, 0.18); }
+html[data-brand="barcelo"] .round:hover { background: rgba(255, 255, 255, 0.96); }
+html[data-brand="barcelo"] .round.solid { color: #fff; background: linear-gradient(90deg, #30a2bf 0%, #2e7e99 30%, #2f5a76 100%); box-shadow: 0 4px 14px rgba(46, 126, 153, 0.35); }
+html[data-brand="barcelo"] .round.solid:hover { background: var(--acc2-b); }
+html[data-brand="barcelo"] .dot { background: rgba(56, 64, 68, 0.3); }
+
+/* text buttons: bold sentence case, as their buttons */
+html[data-brand="barcelo"] .text { font: 700 13px/16px var(--sans); letter-spacing: 0; text-transform: none; color: var(--ink-b); opacity: 1; border-radius: 999px; }
+html[data-brand="barcelo"] .text:hover { background: rgba(46, 126, 153, 0.12); }
+html[data-brand="barcelo"] .x { color: var(--dim); }
+html[data-brand="barcelo"] .x:hover { background: var(--faint); color: var(--ink-b); }
+html[data-brand="barcelo"] .cap, html[data-brand="barcelo"] #layers .text { color: var(--acc2-b); }
+html[data-brand="barcelo"] .cap { font: 700 11px/14px var(--sans); letter-spacing: 0.12em; text-transform: uppercase; }
+
+/* ---------- the corner: the logo on a light plate, like their header, legible over any sky */
+html[data-brand="barcelo"] .brand { background: rgba(255, 255, 255, 0.88); -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%);
+  border: 0.5px solid rgba(56, 64, 68, 0.1); border-radius: var(--r); padding: 10px 14px 8px; margin: -4px 0 0 -6px; box-shadow: 0 6px 22px rgba(20, 26, 29, 0.16); }
+html[data-brand="barcelo"] .brand h1, html[data-brand="barcelo"] .brand p { text-shadow: none; }
+html[data-brand="barcelo"] .brand p { color: var(--grey-b); margin-top: 6px; font: 500 12px/16px var(--sans); letter-spacing: 0.02em; }
+
+/* the logo: a bold "Barceló" with HOTEL GROUP in small spaced capitals beneath, as their header */
+html[data-brand="barcelo"] [data-branded] { display: flex; flex-direction: column; align-items: center; gap: 0; }
+html[data-brand="barcelo"] .brand h1 { gap: 0; align-items: center; }
+html[data-brand="barcelo"] [data-branded] .wm0 { text-align: center; font: 800 24px/1 var(--sans); letter-spacing: -0.02em; color: var(--ink-b); }
+html[data-brand="barcelo"] [data-branded] .wm1 { display: block; font: 700 7.5px/1 var(--sans); letter-spacing: 0.2em; margin: 3px -0.2em 0 0; text-transform: uppercase; color: var(--ink-b); }
+
+/* the plate is taller than "Madeira", so what opens beneath it moves down too */
+html[data-brand="barcelo"] #feeds { top: 98px; max-height: calc(100dvh - 230px); }
+@media (max-width: 760px) {
+  html[data-brand="barcelo"] #feeds { max-height: 40vh; }
+  html[data-brand="barcelo"] #banner { top: 96px; }
+}
+/* on a phone the rainy day card spans the width: it opens under the plate */
+@media (max-width: 760px) { html[data-brand="barcelo"] #rainCard { top: 96px; max-height: calc(100dvh - var(--tl-top, 106px) - 120px); } }
+
+/* ---------- panels: light glass, ink text, blue details */
+html[data-brand="barcelo"] .sw i { background: rgba(56, 64, 68, 0.16); }
+html[data-brand="barcelo"] .sw i::after { background: #fff; box-shadow: 0 1px 3px rgba(20, 26, 29, 0.3); }
+html[data-brand="barcelo"] .sw input:checked + i { background: var(--acc-b); }
+html[data-brand="barcelo"] .mlist .meter { background: var(--faint); }
+html[data-brand="barcelo"] .mlist .meter i { background: var(--acc-b); }
+html[data-brand="barcelo"] .link { text-decoration-color: rgba(56, 64, 68, 0.3); }
+html[data-brand="barcelo"] #updRing .track { stroke: rgba(56, 64, 68, 0.15); }
+html[data-brand="barcelo"] #updRing .arc { stroke: var(--acc-b); }
+html[data-brand="barcelo"] #camCard .title, html[data-brand="barcelo"] #trailCard .title, html[data-brand="barcelo"] #rainCard .title, html[data-brand="barcelo"] #sos .title { font: 700 18px/24px var(--serif); letter-spacing: -0.005em; }
+html[data-brand="barcelo"] .glass:hover, html[data-brand="barcelo"] #layers:hover, html[data-brand="barcelo"] .glass:focus-within { scrollbar-color: rgba(56, 64, 68, 0.25) transparent; }
+@media (hover: none) { html[data-brand="barcelo"] .glass, html[data-brand="barcelo"] #layers { scrollbar-color: rgba(56, 64, 68, 0.2) transparent; } }
+html[data-brand="barcelo"] #hint { box-shadow: 0 6px 22px rgba(20, 26, 29, 0.16); }
+/* errors and notices: a light ground with a blue edge */
+html[data-brand="barcelo"] #banner, html[data-brand="barcelo"] #banner.warn { background: rgba(255, 255, 255, 0.9); color: var(--ink-b); border-color: rgba(46, 126, 153, 0.6); border-radius: var(--r); }
+
+/* rainy day guide: section heads in their accent */
+html[data-brand="barcelo"] #rainCard h3 { color: var(--acc2-b); }
+html[data-brand="barcelo"] #rainTip { box-shadow: 0 6px 22px rgba(20, 26, 29, 0.16); }
+html[data-brand="barcelo"] #rainBtn .rain-dot { box-shadow: 0 0 0 1.5px #fff; }
+
+/* the SOS button: the same quiet red, readable on light glass */
+html[data-brand="barcelo"] .sos { color: #b3402a; background: color-mix(in srgb, var(--bad) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bad) 55%, transparent); border-radius: var(--r); }
+html[data-brand="barcelo"] .sos:hover, html[data-brand="barcelo"] .sos[aria-expanded="true"] { background: color-mix(in srgb, var(--bad) 22%, transparent); }
+
+/* ---------- timeline */
+html[data-brand="barcelo"] #timeline { border-radius: var(--r); }
+html[data-brand="barcelo"] #track { --rise: #b8913f; } /* sunrise: a deeper gold that reads on white */
+html[data-brand="barcelo"] #clock { font: 600 26px/30px var(--serif); letter-spacing: -0.01em; color: var(--ink-b); }
+html[data-brand="barcelo"] #trackBg { background: rgba(56, 64, 68, 0.12); }
+html[data-brand="barcelo"] #trackBg .seg-d { background: rgba(56, 64, 68, 0.3); }
+html[data-brand="barcelo"] #trackBg .seg-g { background: linear-gradient(90deg, rgba(227, 164, 64, 0), #e3a440); }
+html[data-brand="barcelo"] #trackLabels span.nowtick { background: var(--ink-b); }
+html[data-brand="barcelo"] #time::-webkit-slider-thumb { background: #fff; box-shadow: 0 0 0 1px rgba(56, 64, 68, 0.15), 0 1px 6px rgba(20, 26, 29, 0.35); }
+html[data-brand="barcelo"] #time::-moz-range-thumb { background: #fff; box-shadow: 0 0 0 1px rgba(56, 64, 68, 0.15), 0 1px 6px rgba(20, 26, 29, 0.35); }
+@media (max-width: 760px) { html[data-brand="barcelo"] #clock { font: 600 22px/26px var(--serif); } }
+
+/* ---------- the pipeline sheet stays dark: their darkest colour */
+html[data-brand="barcelo"] .modalBox { background: rgba(56, 64, 68, 0.94); color: rgba(255, 255, 255, 0.94); --fg: rgba(255, 255, 255, 0.94); --dim: rgba(255, 255, 255, 0.62); --faint: rgba(255, 255, 255, 0.14); }
+html[data-brand="barcelo"] .modalBox .title { font: 700 22px/28px var(--serif); letter-spacing: 0; }
+html[data-brand="barcelo"] .modal { background: rgba(20, 26, 29, 0.5); }
+html[data-brand="barcelo"] .pl-halo { stroke: #384044; }
+
+/* ---------- on the map: names stay white over the scene */
+html[data-brand="barcelo"] .lab .n { color: #fff; }
+html[data-brand="barcelo"] #credits { color: rgba(255, 255, 255, 0.55); text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6); }
+/* the group's hotels: a deep blue dot in a light blue ring, edged in white, unlike the orange viewpoints; named in their sans */
+html[data-brand="barcelo"] .lab.home .b { width: 16px; height: 16px; background: #2f5a76; box-shadow: inset 0 0 0 3.5px #30a2bf, 0 0 0 1.5px #fff, 0 2px 8px rgba(0, 0, 0, 0.45); }
+html[data-brand="barcelo"] .lab.home .n { font: 700 14px/1 var(--sans); letter-spacing: 0; text-shadow: 0 1px 3px rgba(20, 26, 29, 0.9), 0 0 12px rgba(20, 26, 29, 0.6); }
+html[data-brand="barcelo"] .lab.home.sel .b, html[data-brand="barcelo"] .lab.home.picked .b { box-shadow: inset 0 0 0 3.5px #30a2bf, 0 0 0 2px #fff, 0 0 0 6px rgba(48, 162, 191, 0.45), 0 2px 10px rgba(0, 0, 0, 0.45); }
+
+/* ---------- welcome: the island photo over their colours, the logo in white in the middle with the
+   welcome line beneath; when the map is ready the logo glides into the corner plate, which then appears */
+html[data-brand="barcelo"] .veil-bg { background: radial-gradient(130% 95% at 50% 110%, #8fd3e6 0%, #30a2bf 16%, #2e7e99 32%, #2f5a76 52%, #384044 74%, #1c2124 100%); }
+html[data-brand="barcelo"] .veil-birdbox { width: auto; }
+html[data-brand="barcelo"] .veil-mark { color: #fff; text-shadow: 0 2px 18px rgba(20, 26, 29, 0.55), 0 0 2px rgba(20, 26, 29, 0.35); animation: veil-in 1s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+html[data-brand="barcelo"] .veil-mark .wm0 { font: 800 clamp(52px, 10.5vw, 80px)/1 var(--sans); letter-spacing: -0.02em; color: #fff; }
+html[data-brand="barcelo"] .veil-mark .wm1 { font: 700 clamp(12px, 2vw, 15px)/1 var(--sans); letter-spacing: 0.24em; margin-right: -0.24em; text-transform: uppercase; color: #bfe8f3; margin: 6px -0.24em 0 0; }
+html[data-brand="barcelo"] .veil-hello { margin: -4px 0 0; padding: 0 24px; text-align: center; font: 600 12px/16px var(--sans); letter-spacing: 0.2em; text-transform: uppercase; color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 1px 10px rgba(20, 26, 29, 0.7); animation: veil-in 0.9s ease 0.3s backwards; transition: opacity 0.3s ease; }
+html[data-brand="barcelo"] #veil.gone .veil-hello { opacity: 0; }
+html[data-brand="barcelo"] .veil-dots i { background: #bfe8f3; }
+/* the corner plate waits, empty and clear, until the logo has landed in it */
+html[data-brand="barcelo"] .brand { transition: background-color 0.35s ease, box-shadow 0.35s ease, border-color 0.35s ease, -webkit-backdrop-filter 0.35s ease, backdrop-filter 0.35s ease; }
+html[data-brand="barcelo"] body:not(.landed) .brand { background-color: transparent; box-shadow: none; border-color: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-brand="barcelo"] body:not(.landed) #top [data-branded] { opacity: 0; }
+html[data-brand="barcelo"] #top [data-branded] { transition: opacity 0.3s ease; }

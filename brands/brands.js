@@ -116,7 +116,7 @@
       ],
     },
     barcelo: {
-      enabled: false, // switched on in the brand's own branch, with its brands/barcelo/ folder
+      enabled: true,
       name: 'Barceló Hotel Group',
       title: 'Madeira Map, Barceló',
       themeColor: '#384044',
