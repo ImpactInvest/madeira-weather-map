@@ -16,6 +16,7 @@ import { createTrails } from './trails.js';
 import { directionsUrl } from './trailheads.js';
 import { gradeOf, hikeWeather, lineDay, GRADE_NAME } from './hikes.js';
 import { createRainy } from './rainyui.js';
+import { tempAt, fmtTemp } from './temps.js';
 import { createUsage } from './usage.js';
 
 const $ = (id) => document.getElementById(id);
@@ -207,6 +208,7 @@ function setTime(t, fromSlider) {
   }
   S.view.setRain(rain);
   rainy.refresh();
+  spotTemps(i0, mix);
   const sp = sunPosition(S.t, ISLAND.lat, ISLAND.lon);
   S.view.setSun(sunVector(sp), sp.altitude, moonState(S.t, ISLAND.lat, ISLAND.lon));
   S.view.setStars(starMatrix(S.t, ISLAND.lat, ISLAND.lon));
@@ -335,6 +337,41 @@ function setCalm(on) {
   document.body.classList.toggle('calm', on);
   if (on) { setPopover('layers', 'layersBtn', false); setPopover('sos', 'sosBtn', false); rainy.close(); }
 }
+// ---------- temperatures at the sunset spots
+// Each spot's dot opens into a pill with the temperature there, at the spot's own height, for the
+// time on the timeline. Only text that changes touches the page.
+function spotTemps(i0, mix) {
+  const d = S.data;
+  if (!d || !$('lTemps').checked) return;
+  for (const L of S.labels) {
+    if (L.kind !== 'spot') continue;
+    const sp = L.ref, txt = fmtTemp(tempAt(d, i0, mix, sp.lon, sp.lat, sp.elevation_m ?? 0));
+    if (txt === L.temp) continue;
+    L.temp = txt;
+    L.el.querySelector('.tv').textContent = txt;
+    // the pill's width from the characters (no layout read): digits and the minus are about 0.62 em,
+    // the degree 0.45 em, at the label's text size (read once: it follows the reader's text size)
+    const n = txt.length - 1;
+    L.el.style.setProperty('--tn', String(n));
+    L.em ??= parseFloat(getComputedStyle(L.el.querySelector('.b')).fontSize) || 11;
+    L.bw = (n * 0.62 * L.em + 0.45 * L.em + 10) / 2 + 3; L.bh = (1.55 * L.em) / 2 + 2; // the size the declutter keeps clear around it
+    L.el.classList.toggle('temp', !!txt);
+    L.pill = !!txt;
+  }
+}
+function setTemps(on) {
+  $('lTemps').checked = on;
+  if (on) {
+    $('lSpots').checked = true; // the temperatures sit on the spots
+    if (S.data) { const f = (S.t - S.data.times[0]) / 3600000, i0 = Math.min(Math.floor(f), S.data.times.length - 2); spotTemps(i0, f - i0); }
+  } else {
+    for (const L of S.labels) if (L.kind === 'spot') { L.temp = null; L.pill = false; L.bw = null; L.el.classList.remove('temp'); }
+  }
+}
+S.setTemps = setTemps;
+$('lTemps').onchange = (e) => setTemps(e.target.checked);
+$('lSpots').addEventListener('change', (e) => { if (!e.target.checked && $('lTemps').checked) setTemps(false); });
+
 function pickSpot(sp) {
   flyTo(sp.lon, sp.lat, 14);
   for (const L of S.labels) if (L.kind === 'spot') L.el.classList.toggle('picked', L.ref === sp);
@@ -781,7 +818,7 @@ async function init() {
   // static registries
   const getJson = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); };
   S.spots = (await getJson('data/spots.json')).spots;
-  S.spots.forEach((sp) => addLabel('spot', sp, `<span class="b"></span><span class="n">${esc(sp.name)}</span>`, () => pickSpot(sp)));
+  S.spots.forEach((sp) => addLabel('spot', sp, `<span class="b"><span class="tv"></span></span><span class="n">${esc(sp.name)}</span>`, () => pickSpot(sp)));
   try { // official walking routes
     const tr = await getJson('data/trails.json');
     S.trails = createTrails(THREE, tr, S.view.surfaceY, S.terrain.heightAt);
@@ -811,7 +848,8 @@ async function init() {
   layerFade('rain', (v) => { cu.uRainOn.value = v; }, 1);
   layerFade('wind', (v) => S.wind.setShow(v), S.windOk ? 1 : 0);
   S.layer = (key, on) => fadeTo(key, on && (key !== 'wind' || S.windOk));
-  $('lCams').onchange = (e) => { camGroup.visible = e.target.checked; if (!e.target.checked) selectCam(null); };
+  $('lCams').onchange = (e) => { camGroup.visible = e.target.checked; $('skyKey').classList.toggle('open', e.target.checked); if (!e.target.checked) selectCam(null); };
+  $('windKey').hidden = !S.windOk; // no wind in this forecast: no wind on the map, so no scale for it
   const setFeeds = (on) => { $('lFeeds').checked = on; (on ? show : hide)($('feeds')); document.body.classList.toggle('feeds-open', on); };
   $('lFeeds').onchange = (e) => setFeeds(e.target.checked);
   $('feedsClose').onclick = () => setFeeds(false);

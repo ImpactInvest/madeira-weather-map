@@ -14,7 +14,9 @@ A free, open-source 3D map of **Madeira** showing where the clouds, rain and win
 - **Timeline**: drag or play from 6 hours ago to 48 hours ahead; sun and light follow.
 - **The real night sky**: about 2,000 stars from the Yale Bright Star Catalogue and the moon, each where it really stands over Madeira at the time shown, the moon in its true phase. A risen moon lights the land, the sea and the clouds.
 - **22 sunset viewpoints** on the map (layer "Sunset spots"): tap one to fly there. **Sunset** on the timeline jumps to just before the next sunset, and the 90 minutes before each sunset glow on the track.
-- **Wind** as animated streaks that bend around the island, **rain** as shafts under cloud.
+- **Wind** as animated streaks that bend around the island. **Rain** as shafts under cloud, and a blue wash on the land, the sea and the raining clouds wherever rain is expected, deeper where it is heavier.
+- **Temperatures** (layer "Temperatures"): each sunset spot shows the temperature at its own height for the time on the timeline, taken from the forecast's own temperature profile, so the trade-wind inversion's warm peaks show.
+- **A key in the Layers panel**: each layer shows what it looks like on the map, with scales for wind and rain and the webcam dots' sky colours.
 - **Webcams as ground truth**: 57 cameras with live feeds. Every run, each frame is analysed: is the camera inside cloud, and how cloudy is its sky? Markers show what each camera sees and whether the forecast agrees.
 - **Data pipeline view**: a live diagram of every source, store, check and model with its status and the reason when something breaks. It has no button on the site; add `?pipeline` to the address to open it.
 - **Webcam cloud map**: each camera's heading, zoom and tilt are measured by matching its skyline against the terrain model; what it sees (clear sky, visible slopes, cloud) becomes 3D evidence, fused across cameras so crossing views pin clouds down, and the forecast volume is nudged towards it for a few hours. The cells it saw are always shown on the map.
