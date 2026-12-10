@@ -915,8 +915,12 @@ function liftVeil() {
   liftedAt = performance.now();
   introEls().forEach((el) => el.addEventListener('animationend', () => { el.style.animation = 'none'; }, { once: true }));
   setTimeout(settleIntro, 3000); // ones that never showed (hidden on a small screen)
-  // hand over to the corner once it has landed (at once if the corner is hidden)
-  setTimeout(() => { veil.classList.add('landed'); document.body.classList.add('landed'); }, flies ? 1080 : 300);
+  // hand over to the corner once it has landed (at once if the corner is hidden): when the glide has
+  // truly ended, so a slow frame never hands over a pixel short of the corner; the timer is a fallback
+  const land = () => { bird.removeEventListener('transitionend', ended); clearTimeout(veil._land); veil.classList.add('landed'); document.body.classList.add('landed'); };
+  const ended = (e) => { if (e.target === bird && e.propertyName === 'transform') land(); };
+  clearTimeout(veil._land);
+  if (flies) { bird.addEventListener('transitionend', ended); veil._land = setTimeout(land, 1300); } else veil._land = setTimeout(land, 300);
   // then take the veil out of the page so its looping animations stop costing frames
   setTimeout(() => { veil.style.display = 'none'; }, 1700);
 }
