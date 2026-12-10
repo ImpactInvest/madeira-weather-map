@@ -5,6 +5,7 @@ import { THREE, loadTerrain, createScene } from './scene.js';
 import { loadForecast, validate } from './weather.js';
 import { buildVolume, terrainGrid, sampleVolume, lowLevelWind, steeringWinds, deckAt, levelHeightKm } from './cloudfield.js';
 import { sunPosition, sunVector, sunEvents } from './sun.js';
+import { moonState, starMatrix } from './sky.js';
 import * as pipe from './pipeline.js';
 import { createWind } from './wind.js';
 import { VOL } from './cloudfield.js';
@@ -202,7 +203,8 @@ function setTime(t, fromSlider) {
   S.view.setRain(rain);
   rainy.refresh();
   const sp = sunPosition(S.t, ISLAND.lat, ISLAND.lon);
-  S.view.setSun(sunVector(sp), sp.altitude);
+  S.view.setSun(sunVector(sp), sp.altitude, moonState(S.t, ISLAND.lat, ISLAND.lon));
+  S.view.setStars(starMatrix(S.t, ISLAND.lat, ISLAND.lon));
   S.wind.setGain(0.2 + 0.4 * Math.min(Math.max((sp.altitude + 4) / 14, 0), 1));
   // fine cloud texture slides along with the low-level wind
   const w = lowLevelWind(d.points[Math.floor((GRID_NX * GRID_NY) / 2)], i0);
