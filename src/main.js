@@ -81,7 +81,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { // closes the top-most thing that is open
     if (isOpen($('pipeModal'))) hide($('pipeModal'));
     else if (isOpen($('sos'))) setPopover('sos', 'sosBtn', false);
-    else if (rainy.isOpen()) rainy.close();
+    else if (rainy.isOpen()) rainy.escape();
     else if (isOpen($('layers'))) setPopover('layers', 'layersBtn', false);
     else if (S.selCam) selectCam(null);
     else if (S.selTrail) selectTrail(null);
@@ -683,14 +683,10 @@ async function loadState() {
   $('pipeSkill').textContent = bits.length ? `Forecast against reality, last 7 days: ${bits.join(', ')}. ${st.counts.forecasts} forecasts and ${st.counts.observations} observations stored.` : '';
   const usable = fresh ? Object.values(a.cams).filter((o) => o.in_cloud != null).length : 0;
   pipe.report('camlayer', 'ok', `${S.cams.length} cameras, ${usable} confirming right now`);
-  showUpdated();
 }
-// ---------- update now: one tap fetches new camera frames and airport reports, for everyone
-// (the server stores the result; every visitor sees it on their next load)
-function showUpdated(text) {
-  const at = S.state?.last?.started_at;
-  $('updWhen').textContent = text || (at ? `Updated ${fmtHM.format(Date.parse(at))}` : '');
-}
+// ---------- refresh now: one tap fetches new camera frames and airport reports, for everyone
+// (the server stores the result; every visitor sees it on their next load). Beside the button only
+// the ring while it runs, and a word if it failed: no time stamp.
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function updateNow() {
   const box = $('update'), arc = $('updRing').querySelector('.arc');
@@ -717,7 +713,7 @@ async function updateNow() {
   arc.style.transition = 'stroke-dashoffset 0.35s ease-out'; arc.style.strokeDashoffset = '0';
   await wait(450);
   box.classList.remove('busy');
-  showUpdated(failed ? 'Could not update' : '');
+  $('updWhen').textContent = failed ? 'Could not refresh' : '';
 }
 function refreshAfterState() {
   buildCones(); buildSightings();
@@ -843,7 +839,7 @@ async function init() {
   try { hinted = localStorage.getItem('mwm-hint') === '1'; } catch { /* private mode */ }
   if (!hinted) {
     const touch = matchMedia('(pointer: coarse)').matches;
-    $('hint').textContent = touch ? 'Drag to move, pinch to zoom, tap the map to hide the panels' : 'Drag to move, pinch or scroll to zoom, right-drag or twist to turn';
+    $('hint').textContent = touch ? 'Drag to move, pinch to zoom, tap the map to hide the panels' : 'Drag to move, pinch or scroll to zoom, slide two fingers or right-drag to turn';
     setTimeout(() => $('hint').classList.add('on'), 4200);
     const off = () => { $('hint').classList.remove('on'); try { localStorage.setItem('mwm-hint', '1'); } catch { /* ignore */ } };
     gl.addEventListener('pointerdown', off, { once: true }); gl.addEventListener('wheel', off, { once: true, passive: true });
