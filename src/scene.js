@@ -692,7 +692,7 @@ export function createScene(canvas, terrain, noise = noiseData()) {
       moonLit = (1 - smooth(-10, -5, alt)) * mUp * Math.pow(moon.illum, 1.5); // a half moon is far dimmer than a full one
       if (moonLit > 0) {
         lv = moon.dir;
-        sunCol = mix3([0.20, 0.15, 0.11], [0.15, 0.18, 0.25], low).map((v) => v * moonLit);
+        sunCol = mix3([0.15, 0.11, 0.08], [0.11, 0.13, 0.18], low).map((v) => v * moonLit);
       }
       setMoon(moon, alt, day);
     }
@@ -761,5 +761,5 @@ export function createScene(canvas, terrain, noise = noiseData()) {
   function setWinds(winds, scale = 1) {
     winds.forEach((w, k) => cloudMat.uniforms.uWind.value[k].set(w[0] * 3.6 * scale, -w[1] * 3.6 * scale));
   }
-  return { renderer, scene, camera, controls, cloudMat, landMat, seaMat, coastAt, surfaceY, overlay, render, setQuality, setSun, setStars, setVolumes, setRain, setWinds, sky: { stars, moon: moonMesh, starU, moonU } };
+  return { renderer, scene, camera, controls, cloudMat, landMat, seaMat, coastAt, surfaceY, overlay, render, setQuality, setSun, setStars, setVolumes, setRain, setWinds, sky: { stars, moon: moonMesh, starU, moonU, RenderTarget: THREE.WebGLRenderTarget } };
 }
