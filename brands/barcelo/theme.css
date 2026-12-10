@@ -111,6 +111,8 @@ html[data-brand="barcelo"] #trackLabels span.nowtick { background: var(--ink-b);
 html[data-brand="barcelo"] #time::-webkit-slider-thumb { background: #fff; box-shadow: 0 0 0 1px rgba(56, 64, 68, 0.15), 0 1px 6px rgba(20, 26, 29, 0.35); }
 html[data-brand="barcelo"] #time::-moz-range-thumb { background: #fff; box-shadow: 0 0 0 1px rgba(56, 64, 68, 0.15), 0 1px 6px rgba(20, 26, 29, 0.35); }
 @media (max-width: 760px) { html[data-brand="barcelo"] #clock { font: 600 22px/26px var(--serif); } }
+/* Nunito Sans stands taller than its line (ascent and descent 1.36 em): the day beneath the clock keeps clear of it */
+html[data-brand="barcelo"] #sunInfo { margin-top: 4px; }
 
 /* ---------- the pipeline sheet stays dark: their darkest colour */
 html[data-brand="barcelo"] .modalBox { background: rgba(56, 64, 68, 0.94); color: rgba(255, 255, 255, 0.94); --fg: rgba(255, 255, 255, 0.94); --dim: rgba(255, 255, 255, 0.62); --faint: rgba(255, 255, 255, 0.14); }
