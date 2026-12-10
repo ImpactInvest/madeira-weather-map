@@ -24,13 +24,17 @@
       // its photo, Directions and a call to the group. Coordinates are OpenStreetMap's (about 50 m):
       // confirm them with the partner before a launch. The photos are the partner's own, linked from
       // its site and never copied here: show them to guests only with the partner's OK.
+      // A place with several hotels (they stand too close to tell apart on the map) shares one pin, and
+      // its card switches between them.
       places: [
-        { id: 'savoy-palace', name: 'Savoy Palace', town: 'Funchal, home to The Reserve', lat: 32.64366, lon: -16.92056,
-          photo: 'https://www.savoysignature.com/media/4264/6-swimming-pool-8.jpg?width=900' },
-        { id: 'royal-savoy', name: 'Royal Savoy', town: 'Funchal, by the sea', lat: 32.64207, lon: -16.92048,
-          photo: 'https://www.savoysignature.com/media/5522/img_8150_2-01.jpg?width=900' },
-        { id: 'next', name: 'NEXT', town: 'Funchal', lat: 32.64259, lon: -16.91955,
-          photo: 'https://hotelnext.pt/wp-content/uploads/2021/11/savoynext_CloudRooftop_TS_IMG_9619-1.jpg' },
+        { id: 'funchal', name: 'Savoy in Funchal', lat: 32.64366, lon: -16.92056, hotels: [
+          { id: 'savoy-palace', name: 'Savoy Palace', town: 'Funchal, home to The Reserve', lat: 32.64366, lon: -16.92056,
+            photo: 'https://www.savoysignature.com/media/4264/6-swimming-pool-8.jpg?width=900' },
+          { id: 'royal-savoy', name: 'Royal Savoy', town: 'Funchal, by the sea', lat: 32.64207, lon: -16.92048,
+            photo: 'https://www.savoysignature.com/media/5522/img_8150_2-01.jpg?width=900' },
+          { id: 'next', name: 'NEXT', town: 'Funchal', lat: 32.64259, lon: -16.91955,
+            photo: 'https://hotelnext.pt/wp-content/uploads/2021/11/savoynext_CloudRooftop_TS_IMG_9619-1.jpg' },
+        ] },
         { id: 'saccharum', name: 'Saccharum', town: 'Calheta', lat: 32.71726, lon: -17.16791,
           photo: 'https://www.savoysignature.com/media/11206/savoy-signature-saccharum-infinite-swimming-pool.jpg?width=900' },
         { id: 'calheta-beach', name: 'Calheta Beach', town: 'Calheta, on the beach', lat: 32.71927, lon: -17.17378,

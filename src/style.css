@@ -475,6 +475,12 @@ body.ready #compass { animation: fade 1.2s ease 0.8s backwards; }
 #homeCard .ph img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1.03); transition: opacity 0.45s ease, transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1); }
 #homeCard .ph.in img { opacity: 1; transform: none; }
 #homeCard .ph.gone { display: none; }
+#homeCard .pick { display: flex; gap: 6px; padding: 12px 14px 0; overflow-x: auto; scrollbar-width: none; }
+#homeCard .pick::-webkit-scrollbar { display: none; }
+#homeCard .pick button { flex: none; min-height: 30px; padding: 0 12px; border-radius: 15px; color: var(--dim); background: rgba(255, 255, 255, 0.08); font: 600 var(--t-footnote); letter-spacing: var(--ls-footnote);
+  transition: background 0.2s ease, color 0.2s ease; }
+#homeCard .pick button[aria-selected="true"] { background: var(--cream); color: var(--ink); }
+#homeCard .pick + .head { padding-top: 10px; }
 #homeCard .head { gap: 10px; padding: 12px 14px 0; }
 #homeCard .title { font: 600 var(--t-headline); letter-spacing: var(--ls-headline); min-width: 0; overflow-wrap: anywhere; }
 #homeCard .meta { padding: 0 14px; margin-top: 3px; color: var(--dim); font: var(--t-footnote); letter-spacing: var(--ls-footnote); }
@@ -486,7 +492,7 @@ body.ready #compass { animation: fade 1.2s ease 0.8s backwards; }
 #homeCard .act.main { background: var(--cream); color: var(--ink); }
 #homeCard .act.main:hover { background: #fff8ec; }
 #homeCard .num { margin-top: 8px; text-align: right; -webkit-user-select: text; user-select: text; }
-@media (max-width: 760px) { #homeCard { left: 12px; right: 12px; width: auto; max-width: none; } }
+@media (max-width: 760px) { #homeCard { left: 12px; right: 12px; width: auto; max-width: none; } #homeCard .ph { aspect-ratio: 2 / 1; } }
 @media (max-height: 480px) and (min-width: 601px) { #homeCard { right: auto; width: 320px; } #homeCard .ph { aspect-ratio: 21 / 9; } }
 @media (min-width: 900px) { body.feeds-open #homeCard { left: 490px; } }
 #homeCard:not([hidden]) { animation: rise 0.42s cubic-bezier(0.2, 0.85, 0.25, 1) both; transform-origin: bottom center; }

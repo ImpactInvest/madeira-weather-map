@@ -377,10 +377,12 @@ function pickSpot(sp) {
   flyTo(sp.lon, sp.lat, 14);
   for (const L of S.labels) if (L.kind === 'spot' || L.kind === 'home') L.el.classList.toggle('picked', L.ref === sp);
 }
-// ---------- a partner brand's hotel (brands/brands.js): its photo, Directions and a call to the group
-function selectHome(h) {
-  if (h === S.selHome) return;
-  S.selHome = h;
+// ---------- a partner brand's hotel (brands/brands.js): its photo, Directions and a call to the group.
+// A pin with several hotels (place.hotels) shows one at a time, with their names to switch between.
+function selectHome(h, i = 0) {
+  if (h === S.selHome && (!h || i === S.selHomeAt)) return;
+  const swap = !!h && h === S.selHome; // another hotel of the same pin: no flight, the card cross-fades
+  S.selHome = h; S.selHomeAt = i;
   for (const L of S.labels) if (L.kind === 'home' || L.kind === 'spot') L.el.classList.toggle('picked', !!h && L.ref === h);
   document.body.classList.toggle('home-open', !!h);
   const card = $('homeCard');
@@ -388,20 +390,24 @@ function selectHome(h) {
   if (S.selCam) selectCam(null);
   if (S.selTrail) selectTrail(null);
   if (isOpen(card)) { card.classList.remove('fresh'); void card.offsetWidth; card.classList.add('fresh'); }
-  const call = window.MWM_BRAND?.call;
+  const all = h.hotels || [h], o = all[i], call = window.MWM_BRAND?.call;
   // the photo fades in once it has loaded, over a quiet tint, and the card keeps its shape meanwhile
-  card.innerHTML = `${h.photo ? `<figure class="ph"><img src="${esc(h.photo)}" alt="" decoding="async" referrerpolicy="no-referrer" onload="this.parentNode.classList.add('in')" onerror="this.parentNode.classList.add('gone')"></figure>` : ''}
-    <div class="head"><span class="title">${esc(h.name)}</span><button class="x" id="homeClose" aria-label="Close">×</button></div>
-    ${h.town ? `<div class="meta">${esc(h.town)}</div>` : ''}
-    <div class="acts"><a class="act main" data-track="hotelDirections" href="${esc(directionsUrl(h))}" target="_blank" rel="noopener" aria-label="Directions to ${esc(h.name)} in Google Maps">Directions</a>${call ? `<a class="act" data-track="hotelCall" href="tel:${esc(call.tel)}">${esc(call.label)}</a>` : ''}</div>
+  card.innerHTML = `${o.photo ? `<figure class="ph"><img src="${esc(o.photo)}" alt="" decoding="async" referrerpolicy="no-referrer" onload="this.parentNode.classList.add('in')" onerror="this.parentNode.classList.add('gone')"></figure>` : ''}
+    ${all.length > 1 ? `<div class="pick" role="tablist">${all.map((x, k) => `<button role="tab" data-k="${k}" aria-selected="${k === i}">${esc(x.name)}</button>`).join('')}</div>` : ''}
+    <div class="head"><span class="title">${esc(o.name)}</span><button class="x" id="homeClose" aria-label="Close">×</button></div>
+    ${o.town ? `<div class="meta">${esc(o.town)}</div>` : ''}
+    <div class="acts"><a class="act main" data-track="hotelDirections" href="${esc(directionsUrl(o))}" target="_blank" rel="noopener" aria-label="Directions to ${esc(o.name)} in Google Maps">Directions</a>${call ? `<a class="act" data-track="hotelCall" href="tel:${esc(call.tel)}">${esc(call.label)}</a>` : ''}</div>
     ${call ? `<div class="meta num">${esc(call.number)}</div>` : ''}`;
   $('homeClose').onclick = () => selectHome(null);
+  card.querySelectorAll('.pick button').forEach((b) => { b.onclick = () => selectHome(h, +b.dataset.k); });
   show(card);
+  if (swap) return;
   // fly there and keep the hotel in the open map above the card: on a narrow screen the card covers
-  // the lower half, so aim a little nearer the camera than the hotel itself
-  const w = lonLatToWorld(h.lon, h.lat), cam = S.view.camera.position, d = 14;
-  const narrow = innerWidth <= 760, k = narrow ? 0.2 * d : 0, dx = cam.x - w.x, dz = cam.z - w.z, n = Math.hypot(dx, dz) || 1;
-  S.rig.lookAt(w.x + (dx / n) * k, w.z + (dz / n) * k, d);
+  // the lower half, so aim a little nearer the camera than the hotel itself (back along the way the
+  // camera faces, which the flight keeps)
+  const w = lonLatToWorld(h.lon, h.lat), d = 14, f = S.view.camera.getWorldDirection(new THREE.Vector3());
+  const k = innerWidth <= 760 ? 0.9 * d : 0, n = Math.hypot(f.x, f.z) || 1;
+  S.rig.lookAt(w.x - (f.x / n) * k, w.z - (f.z / n) * k, d);
 }
 S.selectHome = selectHome;
 
