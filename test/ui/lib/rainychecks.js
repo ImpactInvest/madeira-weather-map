@@ -103,10 +103,6 @@ window.__rainyChecks = async function ({ tap } = {}) {
     await tap(...centre(btn));
     await until(() => !card.hidden && !card.classList.contains('leaving'), 3000); await wait(450);
     check('the umbrella opens the guide', !card.hidden);
-    $('infoBtn').click(); await wait(600);
-    check('opening the forecast info puts the guide away', card.hidden && !$('info').hidden);
-    $('infoBtn').click(); await wait(500);
-    await tap(...centre(btn)); await until(() => !card.hidden, 3000); await wait(450);
     // a tap on open map, away from every panel, closes it and leaves the map as it was
     const free = (() => {
       const avoid = [...document.querySelectorAll('#top .brand, #top .actions, #compass, #timeline, #rainCard, #rainTip, #banner, #trailCard, #camCard')].filter((e) => !e.hidden).map(box);

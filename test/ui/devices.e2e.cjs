@@ -2,7 +2,7 @@
 //   node test/ui/devices.e2e.cjs                  Chrome: Pixel 7 and a desktop Chrome
 //   BROWSER=webkit node test/ui/devices.e2e.cjs   Safari's engine: iPhone 15 and a desktop Safari
 // On each: the welcome screen lifts, a marker opens its card, the layers and info popovers open and
-// close (also by tapping the map), the pipeline sheet opens and closes, the phone turns to landscape.
+// close (also by tapping the map), the phone turns to landscape. The pipeline sheet has no button: ?pipeline opens it.
 // No page error may occur. A screenshot of every state goes to test/ui/shots/ for a person to look at.
 const pw = require('playwright'); const name = process.env.BROWSER || 'chromium'; const engine = pw[name];
 const http=require('http'),fs=require('fs'),path=require('path');
@@ -11,7 +11,7 @@ const types={js:'text/javascript',css:'text/css',html:'text/html',json:'applicat
 const devices = name === 'webkit' ? [['phone', pw.devices['iPhone 15']], ['laptop', { ...pw.devices['Desktop Safari'], viewport: { width: 1280, height: 800 } }]]
   : [['phone', pw.devices['Pixel 7']], ['laptop', { ...pw.devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } }]];
 const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]);if(u==='/')u='/index.html';const f=path.join(root,u);
- try{const b=fs.readFileSync(f);r.writeHead(200,{'content-type':types[f.split('.').pop()]||'application/octet-stream'});r.end(b)}catch{r.writeHead(404);r.end('{}')}}).listen(8793,async()=>{
+ try{const b=fs.readFileSync(f);r.writeHead(200,{'content-type':types[f.split('.').pop()]||'application/octet-stream'});r.end(b)}catch{r.writeHead(404);r.end('{}')}}).listen(0,async()=>{const host=`http://localhost:${srv.address().port}`;
  const b=await engine.launch(); let fails=0;
  const check=(ok,msg)=>{console.log((ok?'PASS ':'FAIL ')+msg);if(!ok)fails++;};
  for (const [dev, opts] of devices) {
@@ -23,7 +23,7 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
    const press=async(sel)=>{const el=p.locator(sel);if(opts.hasTouch)await el.tap();else await el.click();await p.waitForTimeout(500);};
    const calm=()=>p.evaluate(()=>document.body.classList.contains('calm'));
    const tapMap=async()=>{const v=p.viewportSize();const x=v.width*0.15,y=v.height*0.6; /* open map, clear of every panel */if(opts.hasTouch)await p.touchscreen.tap(x,y);else await p.mouse.click(x,y);await p.waitForTimeout(600);};
-   await p.goto('http://localhost:8793/?demo=1');
+   await p.goto(host+'/?demo=1');
    const ready=await p.waitForFunction(()=>document.body.classList.contains('ready'),null,{timeout:60000}).then(()=>true,()=>false);
    check(ready,`${tag}: the welcome screen lifts`); await p.waitForTimeout(1500);
    if (!ready) { await shot('1-start'); await ctx.close(); continue; }
@@ -35,18 +35,17 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
    check(!!mk,`${tag}: a marker is visible`);
    if (mk) { if(opts.hasTouch)await p.touchscreen.tap(mk.x,mk.y);else await p.mouse.click(mk.x,mk.y); await p.waitForTimeout(700);
      // a webcam opens its card; a place flies the map there and is marked
-     const card=await open('camCard')?'camCard':await open('info')?'info':null;
+     const card=await open('camCard')?'camCard':null;
      const picked=await p.evaluate(()=>!!document.querySelector('#labels .lab.picked'));
      check(!!card||picked,`${tag}: tapping a marker opens it`); await shot('2-marker');
      if (card==='camCard') { await press('#camClose'); check(!await open('camCard'),`${tag}: the card closes`); }
      else if (card) await tapMap(); }
    await press('#layersBtn'); check(await open('layers'),`${tag}: layers open`); await shot('3-layers');
+   check(await p.evaluate(()=>![...document.querySelectorAll('#layers .sw span')].some(e=>/terrain|observ/i.test(e.textContent))),`${tag}: layers have no terrain or observations switch`);
    await tapMap(); check(!await open('layers'),`${tag}: tapping the map closes the layers`);
    check(!await calm(),`${tag}: closing a popover by tapping the map keeps the panels`);
-   await press('#infoBtn'); check(await open('info'),`${tag}: info opens`); await shot('4-info');
-   await press('#infoBtn'); check(!await open('info'),`${tag}: info closes`);
-   await press('#pipeBtn'); check(await open('pipeModal'),`${tag}: the pipeline view opens`); await shot('5-pipeline');
-   await press('#pipeClose'); check(!await open('pipeModal'),`${tag}: the pipeline view closes`);
+   check(await p.evaluate(()=>!document.getElementById('infoBtn')&&!document.getElementById('info')&&!!document.getElementById('status').textContent.trim()),`${tag}: the cloud height shows with no info button beside it`); await shot('4-top');
+   check(await p.evaluate(()=>!document.getElementById('pipeBtn')&&!document.getElementById('lAlt')&&document.getElementById('pipeModal').hidden),`${tag}: no data-flow button or altitude rings switch, no pipeline view`);
    if (opts.hasTouch) { // on a laptop a click on the map does nothing, so a slip of the mouse never hides them
      await tapMap(); check(await calm(),`${tag}: tapping the map hides the panels`); await shot('6-hidden');
      await tapMap(); check(!await calm(),`${tag}: tapping again shows them`); }
@@ -54,6 +53,12 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
      const out=await p.evaluate(()=>[...document.querySelectorAll('#top, #timeline, #compass')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&(r.left<-1||r.right>innerWidth+1||r.bottom>innerHeight+1);}).map(e=>e.id));
      check(!out.length,`${tag}: in landscape everything stays on screen${out.length?' ('+out+')':''}`); await shot('7-landscape'); }
    check(!errs.length,`${tag}: no page errors${errs.length?': '+errs.join(' | '):''}`);
+   // the pipeline view is still there for the owner, behind ?pipeline in the address
+   await p.goto(host+'/?demo=1&pipeline'); await p.waitForFunction(()=>document.body.classList.contains('ready'),null,{timeout:60000}).catch(()=>{});
+   await p.waitForTimeout(1500);
+   check(await open('pipeModal')&&await p.evaluate(()=>document.querySelectorAll('#pipeGraph svg, #pipeGraph table').length>0),`${tag}: ?pipeline opens the pipeline view`); await shot('5-pipeline');
+   { const bb=await p.locator('#pipeClose').boundingBox(),x=bb.x+bb.width/2,y=bb.y+bb.height/2; if(opts.hasTouch)await p.touchscreen.tap(x,y);else await p.mouse.click(x,y); await p.waitForTimeout(800); } // a raw tap: right after a fresh load Playwright's own tap can wait on the page forever
+   check(!await open('pipeModal'),`${tag}: the pipeline view closes`);
    await ctx.close();
  }
  console.log(fails?`${fails} FAILED`:'ALL PASS'); process.exitCode=fails?1:0;

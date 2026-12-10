@@ -34,7 +34,8 @@ The front end has to feel like an Apple app: smooth, calm, and never janky. "It 
 No pull request is opened until its branch has been tested and shown to do what it is meant to,
 in Chrome **and** the Safari engine, on a phone and a laptop. Deploy only once all the tested pull
 requests are ready, and only when the owner asks. The full recipe, one command per browser and device,
-is the `ui-testing` skill (`.claude/skills/ui-testing/SKILL.md`): `npm run test:all` runs everything.
+is the `ui-testing` skill (`.claude/skills/ui-testing/SKILL.md`): `npm run test:all` runs everything
+side by side in about 8 minutes (run it in the background); `npm run test:changed` is the quick pass while working.
 
 ### Test like a user before calling front-end work done
 
@@ -52,7 +53,7 @@ is the `ui-testing` skill (`.claude/skills/ui-testing/SKILL.md`): `npm run test:
    desktop (1280×800), and look at a screenshot of every state:
    - pan, twist, tilt, zoom in fully and out fully, tap the compass;
    - tap a marker, open and close every panel and popover, tap the map with a popover open;
-   - hide and show the panels; turn the phone to landscape; open the pipeline view.
+   - hide and show the panels; turn the phone to landscape; open the pipeline view (`?pipeline` in the address).
    At each state, check in code that no text or icon overlaps or leaves the screen, and look at every
    screenshot yourself after the last change (a log saying "no problems" is not enough). Prove each
    check works by showing it catches a known bug.

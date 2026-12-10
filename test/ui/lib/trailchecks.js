@@ -1,4 +1,4 @@
-// In-page checks for the hiking routes and altitude rings, shared by every browser runner
+// In-page checks for the hiking routes, shared by every browser runner
 // (Chromium through Playwright: trails.e2e.cjs; WebKit, the Safari engine, through WebDriver:
 // webkit/run.py). Load the app with ?demo=1, inject this file, then
 //   await window.__trailChecks({ tap })   ->   [[name, ok, detail], ...]
@@ -17,14 +17,7 @@ window.__trailChecks = async function ({ tap, touch = false } = {}) {
   const setOn = (id, on) => { if ($(id).checked !== on) $(id).click(); };
   const view = (tx, ty, tz, px, py, pz) => { S.rig.cancel(); controls.target.set(tx, ty, tz); camera.position.set(px, py, pz); controls.update(); camera.updateMatrixWorld(); };
   const project = (x, y, z) => { const v = camera.position.clone().set(x, y, z).project(camera); return { x: ((v.x + 1) / 2) * W(), y: ((1 - v.y) / 2) * H(), z: v.z }; };
-  // the colour under a screen point, straight after a frame (the canvas is not kept between frames)
   const gl = renderer.getContext();
-  const pixel = (sx, sy) => { // the 3x3 pixels around a point
-    S.view.render();
-    const pr = renderer.getPixelRatio(), b = new Uint8Array(4 * 9);
-    gl.readPixels(Math.round(sx * pr) - 1, Math.round((H() - sy) * pr) - 1, 3, 3, gl.RGBA, gl.UNSIGNED_BYTE, b);
-    return b;
-  };
   // Software WebGL in a test machine is slow: timing checks run on cheap frames, and fades are
   // judged per 1/60 s of real time, as a person sees them.
   const realRender = renderer.render.bind(renderer);
@@ -58,9 +51,12 @@ window.__trailChecks = async function ({ tap, touch = false } = {}) {
   };
 
   // a calm, still scene: no clouds, rain or wind streaks in front of what we measure
-  for (const id of ['lClouds', 'lRain', 'lWind', 'lHigh']) setOn(id, false);
-  setOn('lAlt', false); setOn('lTrails', false);
+  for (const k of ['clouds', 'rain', 'wind', 'high']) S.layer(k, false);
+  setOn('lTrails', false);
   await settle();
+  // an earlier check may have left the routes on: wait until they have fully faded out (on a busy
+  // machine that takes longer than the settle above), so the fade-in below starts from nothing
+  await until(() => S.trails.group.children.every((m) => !m.visible && m.material.uniforms.uFade.value === 0), 8000);
   const T = S.trails, pr = T.trails.find((t) => t.code === 'PR 1' && t.island === 'Madeira');
   check('40 official routes loaded, Madeira and Porto Santo', T.trails.length >= 38 && T.trails.some((t) => t.island === 'Porto Santo'), T.trails.length);
 
@@ -81,6 +77,7 @@ window.__trailChecks = async function ({ tap, touch = false } = {}) {
 
   // 2. the toggle fades in, never pops, and nothing is drawn once it is off
   cheap(true);
+  await until(() => T.group.children[0].material.uniforms.uFade.value === 0); // routes start on: wait until they have faded out
   const f1 = await fadeSteps(() => T.group.children[0].material.uniforms.uFade.value, () => setOn('lTrails', true));
   check('routes fade in (no step bigger than 0.2 per 1/60 s)', f1.first === 0 && f1.worst <= 0.2 && f1.last > 0.9, `largest step ${f1.worst.toFixed(3)}`);
   cheap(false);
@@ -108,8 +105,17 @@ window.__trailChecks = async function ({ tap, touch = false } = {}) {
     return Math.hypot(p.s.x - a.x - s * dx, p.s.y - a.y - s * dy) < 9;
   });
   const open = pts.filter((p) => p.seen && clear(p)).slice(0, 25), shut = pts.filter((p) => p.hid && clear(p) && !nearSeen(p)).slice(0, 25);
+  // one whole frame without the routes and one with them, each read straight back; every point compares
+  // the 3x3 pixels around it (two renders in all, not two per point: software WebGL is slow)
   const T0 = T.group.children.map((m) => m.visible);
-  const delta = (p) => { T.group.children.forEach((m) => { m.visible = false; }); const off = pixel(p.s.x, p.s.y); T.group.children.forEach((m, i) => { m.visible = T0[i]; }); const on = pixel(p.s.x, p.s.y); return diff(on, off); };
+  const grab = () => { S.view.render(); const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, b = new Uint8Array(4 * w * h); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b); return { b, w }; };
+  T.group.children.forEach((m) => { m.visible = false; }); const offF = grab(); T.group.children.forEach((m, i) => { m.visible = T0[i]; }); const onF = grab();
+  const at = (F, sx, sy) => {
+    const pr = renderer.getPixelRatio(), x0 = Math.round(sx * pr) - 1, y0 = Math.round((H() - sy) * pr) - 1, b = new Uint8Array(4 * 9);
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) for (let k = 0; k < 4; k++) b[4 * (3 * j + i) + k] = F.b[4 * ((y0 + j) * F.w + x0 + i) + k];
+    return b;
+  };
+  const delta = (p) => diff(at(onF, p.s.x, p.s.y), at(offF, p.s.x, p.s.y));
   const seen = open.map(delta), hid = shut.map(delta);
   check('a route in open view shows on screen', seen.length > 5 && seen.filter((d) => d > 40).length / seen.length > 0.8, `${seen.filter((d) => d > 40).length} of ${seen.length} points drawn`);
   check('a route behind a ridge stays hidden', hid.length === 0 || hid.filter((d) => d > 40).length / hid.length < 0.15, `${hid.filter((d) => d > 40).length} of ${hid.length} hidden points leaked`);
@@ -148,6 +154,7 @@ window.__trailChecks = async function ({ tap, touch = false } = {}) {
   cheap(true); lab.el.click(); await until(() => !S.rig.busy, 8000); cheap(false); await settle(200);
   const box = lab.ref.box, ends = [[box.x0, box.z0], [box.x1, box.z1]].map(([x, z]) => project(x, surfaceY(x, z), z));
   check('choosing a route frames all of it', ends.every((e) => e.x > 0 && e.x < W() && e.y > 0 && e.y < H()), JSON.stringify(ends.map((e) => [Math.round(e.x), Math.round(e.y)])));
+  check('the route card has no dot separators', !$('trailCard').textContent.includes('\u00b7'), $('trailCard').textContent.trim().replace(/\s+/g, ' '));
   check('its card names it', $('trailCard').textContent.includes('Levada das 25 Fontes') && /\d km/.test($('trailCard').textContent), $('trailCard').textContent.trim().replace(/\s+/g, ' '));
   // the longest name, chosen: on a phone it fits neither side of its marker and must not run off the screen
   const lab1 = S.labels.find((L) => L.kind === 'trail' && L.ref.code === 'PR 1' && L.ref.island === 'Madeira');
@@ -158,28 +165,10 @@ window.__trailChecks = async function ({ tap, touch = false } = {}) {
   check('Escape closes the route card', S.selTrail === null && $('trailCard').hidden);
 
   alive('after choosing routes');
-  // 6. altitude rings fade in, appear on the ground and carry their heights
+  // 6. a wide view of the routes
   view(-14, 2, -1, -14, 14, 12); await settle(300);
-  const lm = S.view.landMat.uniforms.uContour;
-  cheap(true);
-  const f2 = await fadeSteps(() => lm.value, () => setOn('lAlt', true));
-  check('altitude rings fade in (no step bigger than 0.2 per 1/60 s)', f2.first === 0 && f2.worst <= 0.2 && f2.last > 0.9, `largest step ${f2.worst.toFixed(3)}`);
-  cheap(false);
-  const alts = S.labels.filter((L) => L.kind === 'alt');
-  check('ring heights are written exactly on their rings', alts.length > 6 && alts.every((L) => Math.abs(surfaceY(L.pos.x, L.pos.z) - L.pos.y) < 0.002 && Math.abs(L.pos.y * 500 - L.ref.m) < 1e-6), `${alts.length} labels`);
-  // rings drawn: across the whole view, switching them on changes a good share of the land's pixels
-  // (far rings fade out on purpose where they would crowd, so single points are not a fair test)
-  const whole = () => { S.view.render(); const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, b = new Uint8Array(4 * w * h); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b); return b; };
-  lm.value = 0; const off = whole(); lm.value = 1; const on = whole();
-  let changed = 0; for (let i = 0; i < on.length; i += 4) if (Math.abs(on[i] - off[i]) + Math.abs(on[i + 1] - off[i + 1]) + Math.abs(on[i + 2] - off[i + 2]) > 40) changed++;
-  const share = changed / (on.length / 4);
-  let lit = 0; for (let i = 0; i < on.length; i += 4) lit += on[i] + on[i + 1] + on[i + 2];
-  check('rings show on the ground', share > 0.01, `${(share * 100).toFixed(1)}% of the view changed; mean ${(lit / on.length * 4 / 3).toFixed(0)}; buffer ${gl.drawingBufferWidth}x${gl.drawingBufferHeight}; cam ${camera.position.toArray().map((v) => v.toFixed(1))}; calm ${document.body.className}`);
-  await until(() => S.labels.some((L) => L.kind === 'alt' && L.a > 0.5), 3000);
-  const visAlt = alts.filter((L) => L.a > 0.5).length;
-  check('ring heights are shown', visAlt > 0, `${visAlt} visible`);
 
-  // 7. no two visible markers overlap (dots, route codes and heights alike)
+  // 7. no two visible markers overlap (dots and route codes alike)
   const rects = S.labels.filter((L) => L.a > 0.6).map((L) => ({ L, r: L.el.querySelector('.b').getBoundingClientRect() }));
   let over = 0;
   for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) {
@@ -193,10 +182,10 @@ window.__trailChecks = async function ({ tap, touch = false } = {}) {
   check('no marker name runs off the screen', offNames.length === 0, `${offNames.length} names cut off`);
 
   // 8. off again: everything fades away and stops drawing
-  cheap(true); setOn('lAlt', false); setOn('lTrails', false);
-  await until(() => T.group.children.every((m) => !m.visible) && lm.value === 0); cheap(false);
+  cheap(true); setOn('lTrails', false);
+  await until(() => T.group.children.every((m) => !m.visible)); cheap(false);
   check('switched off, routes stop drawing', T.group.children.every((m) => !m.visible));
-  check('switched off, rings are gone', lm.value === 0);
-  for (const id of ['lClouds', 'lRain', 'lHigh', 'lWind']) setOn(id, true);
+  for (const k of ['clouds', 'rain', 'high', 'wind']) S.layer(k, true);
+  setOn('lTrails', true); // on by default
   return out;
 };

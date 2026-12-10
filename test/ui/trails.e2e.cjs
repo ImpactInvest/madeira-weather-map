@@ -1,18 +1,19 @@
-// Hiking routes and altitude rings in Chromium: a phone with real touch input and a laptop with a mouse.
+// Hiking routes in Chromium: a phone with real touch input and a laptop with a mouse.
 // The checks themselves live in lib/trailchecks.js and run unchanged in WebKit (webkit/run.py).
 //   node test/ui/trails.e2e.cjs     BROWSER=webkit runs it in Playwright's WebKit (Safari's engine), as in CI
 const engineName = process.env.BROWSER || 'chromium', engine = require('playwright')[engineName];
 const label = engineName === 'webkit' ? 'Safari' : 'Chrome';
+const {openApp}=require('./lib/harness.cjs');
 const http=require('http'),fs=require('fs'),path=require('path');
 const root=process.argv[2]||path.join(__dirname,'..','..');
 const types={js:'text/javascript',css:'text/css',html:'text/html',json:'application/json',png:'image/png',svg:'image/svg+xml'};
 const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]);if(u==='/')u='/index.html';const f=path.join(root,u);
- try{const b=fs.readFileSync(f);r.writeHead(200,{'content-type':types[f.split('.').pop()]||'application/octet-stream'});r.end(b)}catch{r.writeHead(404);r.end('{}')}}).listen(8787,async()=>{
+ try{const b=fs.readFileSync(f);r.writeHead(200,{'content-type':types[f.split('.').pop()]||'application/octet-stream'});r.end(b)}catch{r.writeHead(404);r.end('{}')}}).listen(0,async()=>{const host=`http://localhost:${srv.address().port}`;
  const b=await engine.launch(); let failed=0;
  for (const dev of [{name:label+' phone',viewport:{width:390,height:760},isMobile:true,hasTouch:true,deviceScaleFactor:2},{name:label+' laptop',viewport:{width:1280,height:800},deviceScaleFactor:1}]) {
    const ctx=await b.newContext(dev); const p=await ctx.newPage(); const errs=[];
    p.on('pageerror',e=>errs.push(e.message)); p.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
-   await p.goto('http://localhost:8787/?demo=1'); await p.waitForTimeout(9000);
+   await openApp(p,host+'/?demo=1');
    await p.addScriptTag({path:path.join(__dirname,'lib','trailchecks.js')});
    const cdp=dev.hasTouch&&engineName==='chromium'?await ctx.newCDPSession(p):null; // other engines: Playwright's touchscreen
    // the runner's finger: a real touch on the phone, a real mouse click on the laptop
