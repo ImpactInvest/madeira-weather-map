@@ -68,33 +68,78 @@ window.__rainyChecks = async function ({ tap } = {}) {
     await until(() => +getComputedStyle(tip).opacity < 0.02, 2000);
     check('once opened, the offer does not come back that day', !tip.classList.contains('on') && +getComputedStyle(tip).opacity < 0.05);
     check('the umbrella reads as open (aria-expanded)', btn.getAttribute('aria-expanded') === 'true');
-    const links = [...card.querySelectorAll('a.place')];
-    check('the guide lists places in three groups', links.length >= 15 && card.querySelectorAll('h3').length === 3, `${links.length} places`);
-    const badLink = links.find((a) => { try { const u = new URL(a.href); return u.host !== 'www.google.com' || !u.pathname.startsWith('/maps') || a.target !== '_blank' || !/noopener/.test(a.rel); } catch { return true; } });
-    check('every place opens in Google Maps, in a new tab', !badLink, badLink?.href || '');
-    const names = links.map((a) => a.querySelector('.pn').textContent);
-    check('poncha bars, go-karting and the casino are in it', [...card.querySelectorAll('h3')].some((h) => /Poncha/.test(h.textContent)) && links.some((a) => /kart/i.test(a.textContent)) && names.includes('Casino da Madeira'));
+    const list = card.querySelector('.rc-list'), sheet = card.querySelector('.rc-detail');
+    const rows = [...card.querySelectorAll('button.place')];
+    const heads = [...card.querySelectorAll('.kind h3')];
+    check('the guide lists places in four kinds, each headed with its icon', rows.length >= 15 && heads.length === 4 && heads.every((h) => h.querySelector('.ic svg')), `${rows.length} places, ${heads.map((h) => h.textContent).join(', ')}`);
+    const names = rows.map((a) => a.querySelector('.pn').textContent);
+    check('spas, poncha bars, go-karting and the casino are in it', heads.some((h) => /Spas/.test(h.textContent)) && heads.some((h) => /Poncha/.test(h.textContent)) && names.some((n) => /kart/i.test(n)) && names.includes('Casino da Madeira'));
+    check('a row is just the name: no line under it, no link out', rows.every((a) => a.textContent.trim() === a.querySelector('.pn').textContent.trim()) && !list.querySelector('a'));
     check('wet in the hills, dry in the south: the lede says so', /south coast stays drier/.test(card.querySelector('.lede').textContent), card.querySelector('.lede').textContent);
-    const sides = [...[...card.querySelectorAll('.places')][0].querySelectorAll('a.place')].map((a) => a.dataset.side);
+    const sides = [...[...card.querySelectorAll('.places')][0].querySelectorAll('button.place')].map((a) => a.dataset.side);
     const firstNorth = sides.indexOf('north');
     check('places on the drier side come first', firstNorth > 0 && sides.slice(firstNorth).every((x) => x === 'north'), sides.join(', '));
-    check('no middle dots between words', !/\u00b7/.test(card.textContent + tip.textContent));
+    check('no middle dots between words', !/·/.test(card.textContent + tip.textContent));
     // layout: on screen, under the buttons, above the timeline, no text cut off or on top of other text
     const r = box(card), topBtns = [...document.querySelectorAll('#top .actions button')].map(box);
     check('the guide sits on screen, below the buttons and above the timeline', onScreen(r) && topBtns.every((b) => r.top >= b.bottom - 0.5) && r.bottom <= box($('timeline')).top + 0.5,
       `${r.left.toFixed(0)},${r.top.toFixed(0)} ${r.width.toFixed(0)}x${r.height.toFixed(0)}; timeline top ${box($('timeline')).top.toFixed(0)}`);
-    const cut = [...card.querySelectorAll('.pn, .pw, .lede, .title, .cap')].filter((e) => e.scrollWidth > e.clientWidth + 1 || box(e).right > r.right + 0.5);
+    const cut = [...list.querySelectorAll('.pn, .lede, .title, h3')].filter((e) => e.scrollWidth > e.clientWidth + 1 || box(e).right > r.right + 0.5);
     check('no text in the guide is cut off or runs past its edge', !cut.length, cut.map((e) => e.textContent.slice(0, 30)).join(' | '));
-    const rows = links.map((a) => [box(a.querySelector('.pn')), box(a.querySelector('.pw')), box(a.querySelector('.go'))]);
-    const clash = rows.findIndex(([n, w, g]) => overlap(n, w) || overlap(n, g) || overlap(w, g));
-    check('in every row the name, the line and the arrow never overlap', clash < 0, clash >= 0 ? names[clash] : '');
-    check('rows are big enough to tap (44 px)', links.every((a) => box(a).height >= 44), Math.min(...links.map((a) => box(a).height)).toFixed(0));
+    const clash = rows.findIndex((a) => overlap(box(a.querySelector('.pn')), box(a.querySelector('.go'))));
+    check('in every row the name and the arrow never overlap', clash < 0, clash >= 0 ? names[clash] : '');
+    check('rows are big enough to tap (44 px)', rows.every((a) => box(a).height >= 44), Math.min(...rows.map((a) => box(a).height)).toFixed(0));
     // the list scrolls inside the panel; the page itself never moves
-    card.scrollTop = 0; card.scrollTop = 120; await wait(100);
-    const scrolls = card.scrollHeight <= card.clientHeight + 1 || card.scrollTop > 0;
-    check('a long list scrolls inside the panel', scrolls && getComputedStyle(card).overflowY === 'auto', `${card.scrollHeight} > ${card.clientHeight}, scrollTop ${card.scrollTop}`);
+    list.scrollTop = 0; list.scrollTop = 120; await wait(100);
+    const scrolls = list.scrollHeight <= list.clientHeight + 1 || list.scrollTop > 0;
+    check('a long list scrolls inside the panel', scrolls && getComputedStyle(list).overflowY === 'auto', `${list.scrollHeight} > ${list.clientHeight}, scrollTop ${list.scrollTop}`);
     check('the page itself has not moved', scrollX === 0 && scrollY === 0 && document.documentElement.scrollTop === 0);
-    card.scrollTop = 0;
+    list.scrollTop = 0;
+
+    // ---------- tap a name: its card rises over the list
+    const sheetUp = () => card.classList.contains('picked') && +getComputedStyle(sheet).opacity > 0.98 && getComputedStyle(sheet).transform === 'none';
+    const sheetDown = () => !card.classList.contains('picked') && +getComputedStyle(sheet).opacity < 0.02;
+    check('the place card is hidden until a name is tapped', sheetDown() && sheet.getAttribute('aria-hidden') === 'true');
+    const spaRow = rows.find((a) => /Laurea/.test(a.textContent)) || rows[0];
+    list.scrollTop = Math.max(0, spaRow.offsetTop - 40); await wait(150);
+    const keptAt = list.scrollTop;
+    await tap(...centre(spaRow));
+    const t0 = performance.now(), midway = await until(() => card.classList.contains('picked'), 2000);
+    await wait(80);
+    const mid = +getComputedStyle(sheet).opacity;
+    const rose = await until(sheetUp, 3000);
+    check('tapping a name opens its card, easing in (no pop)', midway && rose && parseFloat(getComputedStyle(sheet).transitionDuration) >= 0.2, `opacity ${mid.toFixed(2)} at 80 ms, settled after ${(performance.now() - t0).toFixed(0)} ms`);
+    const sr = box(sheet);
+    check('the card sits inside the guide, on screen', onScreen(sr) && sr.left >= r.left - 0.5 && sr.right <= r.right + 0.5 && sr.bottom <= r.bottom + 0.5 && sr.top >= r.top - 0.5, `${sr.left.toFixed(0)},${sr.top.toFixed(0)} ${sr.width.toFixed(0)}x${sr.height.toFixed(0)}`);
+    check('it names the place, where it is and what it is', /Laurea/.test(sheet.querySelector('h2').textContent) && sheet.querySelector('.town').textContent.length > 3 && sheet.querySelector('.about').textContent.length >= 40, sheet.querySelector('.about').textContent.slice(0, 60));
+    const dir = sheet.querySelector('a.act.main'), more = [...sheet.querySelectorAll('a.act')].find((a) => /Find out more/.test(a.textContent));
+    const outLink = (a) => a && a.target === '_blank' && /noopener/.test(a.rel);
+    let du = null; try { du = new URL(dir.href); } catch { /* none */ }
+    check('Directions opens Google Maps directions, in a new tab', du && du.host === 'www.google.com' && du.pathname === '/maps/dir/' && du.searchParams.get('destination') && outLink(dir), dir?.href);
+    check('Find out more opens the official page, in a new tab', more && /^https:/.test(more.href) && !/google\./.test(more.href) && outLink(more), more?.href);
+    const acts = [...sheet.querySelectorAll('.act')].map(box);
+    check('the buttons are big enough to tap, inside the card, apart from each other', acts.every((b) => b.height >= 44 && b.left >= sr.left && b.right <= sr.right + 0.5 && b.bottom <= sr.bottom + 0.5) && !overlap(acts[0], acts[1] || { left: 0, right: 0, top: 0, bottom: 0 }), acts.map((b) => `${b.width.toFixed(0)}x${b.height.toFixed(0)}`).join(' '));
+    const cut2 = [...sheet.querySelectorAll('h2, .town, .about, .act, figcaption')].filter((e) => e.scrollWidth > e.clientWidth + 1 || box(e).right > sr.right + 0.5);
+    check('no text in the card is cut off', !cut2.length, cut2.map((e) => e.textContent.slice(0, 30)).join(' | '));
+    const hx = sheet.querySelector('[data-back]'), hh = hx && document.elementFromPoint(...centre(hx));
+    check('the card has its own ×, uncovered, and the list behind it cannot be tapped', hx && (hh === hx || hx.contains(hh)) && list.inert !== false && list.getAttribute('aria-hidden') === 'true');
+    // a place without an official page shows Directions only
+    await tap(...centre(hx)); await until(sheetDown, 2000);
+    check('its × goes back to the list, which is where it was', sheetDown() && !card.hidden && Math.abs(list.scrollTop - keptAt) < 2, `scrollTop ${list.scrollTop}, was ${keptAt}`);
+    const plain = rows.find((a) => /Taberna da Poncha/.test(a.textContent));
+    plain.click(); await until(sheetUp, 2000);
+    check('a place with no official page offers Directions only', sheet.querySelectorAll('a.act').length === 1 && /Directions/.test(sheet.querySelector('a.act').textContent));
+    // Escape steps back one level: first the card, then the guide
+    esc(); await until(sheetDown, 2000);
+    check('Escape closes the card first, leaving the guide open', sheetDown() && !card.hidden);
+    // a tap on the dimmed list behind the card also goes back
+    rows[0].click(); await until(sheetUp, 2000);
+    const lr = box(list), hb = box(card.querySelector('.rc-list .head'));
+    const behind = [lr.left + lr.width / 2, Math.max(hb.bottom + 6, r.top + 10)];
+    if (behind[1] < box(sheet).top - 4) {
+      await tap(...behind); await until(sheetDown, 2000);
+      check('a tap on the list behind the card goes back to it', sheetDown() && !card.hidden);
+    } else { esc(); await until(sheetDown, 2000); }
 
     // ---------- other popovers and the map put it away
     $('layersBtn').click(); await wait(600);

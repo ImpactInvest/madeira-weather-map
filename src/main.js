@@ -80,7 +80,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { // closes the top-most thing that is open
     if (isOpen($('pipeModal'))) hide($('pipeModal'));
     else if (isOpen($('sos'))) setPopover('sos', 'sosBtn', false);
-    else if (rainy.isOpen()) rainy.close();
+    else if (rainy.isOpen()) rainy.escape();
     else if (isOpen($('layers'))) setPopover('layers', 'layersBtn', false);
     else if (S.selCam) selectCam(null);
     else if (S.selTrail) selectTrail(null);
