@@ -1,13 +1,14 @@
 // Layout sweep: at 13 screen sizes (phones, landscape, tablets, desktops) no text or icon in the
 // chrome may overlap another or leave the screen.   node test/ui/layout.e2e.cjs
 const engine = require('playwright')[process.env.BROWSER || 'chromium']; // BROWSER=webkit runs it in Safari's engine
+const {openApp}=require('./lib/harness.cjs');
 const http=require('http'),fs=require('fs'),path=require('path');
 const root=process.argv[2]||path.join(__dirname,'..','..');
 const types={js:'text/javascript',css:'text/css',html:'text/html',json:'application/json',png:'image/png',svg:'image/svg+xml'};
 const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]);if(u==='/')u='/index.html';const f=path.join(root,u);
- try{const b=fs.readFileSync(f);r.writeHead(200,{'content-type':types[f.split('.').pop()]||'application/octet-stream'});r.end(b)}catch{r.writeHead(404);r.end('{}')}}).listen(8786,async()=>{
+ try{const b=fs.readFileSync(f);r.writeHead(200,{'content-type':types[f.split('.').pop()]||'application/octet-stream'});r.end(b)}catch{r.writeHead(404);r.end('{}')}}).listen(0,async()=>{const host=`http://localhost:${srv.address().port}`;
  const b=await engine.launch();const ctx=await b.newContext({viewport:{width:390,height:760},deviceScaleFactor:1});const p=await ctx.newPage();
- await p.goto('http://localhost:8786/?demo=1'); await p.waitForTimeout(9000);
+ await openApp(p,host+'/?demo=1');
  await p.evaluate(()=>{window.__mwm.view.renderer.render=(sc,c)=>c.updateMatrixWorld();});
  // layout audit: no two pieces of text in the visible chrome may overlap, and none may stick out of the screen
  const audit=(name)=>p.evaluate((name)=>{

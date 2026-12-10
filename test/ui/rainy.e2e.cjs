@@ -5,11 +5,13 @@
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..', '..'), shots = path.join(__dirname, 'shots');
+const { openApp } = require('./lib/harness.cjs');
 const types = { js: 'text/javascript', css: 'text/css', html: 'text/html', json: 'application/json', png: 'image/png', svg: 'image/svg+xml' };
 const srv = http.createServer((q, r) => {
   let u = decodeURIComponent(q.url.split('?')[0]); if (u === '/') u = '/index.html';
   try { const b = fs.readFileSync(path.join(root, u)); r.writeHead(200, { 'content-type': types[u.split('.').pop()] || 'application/octet-stream' }); r.end(b); } catch { r.writeHead(404); r.end('{}'); }
-}).listen(8791, async () => {
+}).listen(0, async () => {
+  const host = `http://localhost:${srv.address().port}`;
   fs.mkdirSync(shots, { recursive: true });
   const b = await chromium.launch(); let failed = 0;
   for (const dev of [
@@ -21,9 +23,7 @@ const srv = http.createServer((q, r) => {
     const ctx = await b.newContext(dev); const p = await ctx.newPage(); const errs = [];
     p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
     p.on('popup', (w) => errs.push(`a link opened by itself: ${w.url()}`));
-    await p.goto('http://localhost:8791/?demo=1');
-    await p.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 120000 });
-    await p.waitForTimeout(3500);
+    await openApp(p, host + '/?demo=1', { timeout: 120000 });
     await p.addScriptTag({ path: path.join(__dirname, 'lib', 'rainychecks.js') });
     const cdp = dev.hasTouch ? await ctx.newCDPSession(p) : null;
     await p.exposeFunction('__tap', async (x, y) => {

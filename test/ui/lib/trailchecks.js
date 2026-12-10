@@ -17,14 +17,7 @@ window.__trailChecks = async function ({ tap, touch = false } = {}) {
   const setOn = (id, on) => { if ($(id).checked !== on) $(id).click(); };
   const view = (tx, ty, tz, px, py, pz) => { S.rig.cancel(); controls.target.set(tx, ty, tz); camera.position.set(px, py, pz); controls.update(); camera.updateMatrixWorld(); };
   const project = (x, y, z) => { const v = camera.position.clone().set(x, y, z).project(camera); return { x: ((v.x + 1) / 2) * W(), y: ((1 - v.y) / 2) * H(), z: v.z }; };
-  // the colour under a screen point, straight after a frame (the canvas is not kept between frames)
   const gl = renderer.getContext();
-  const pixel = (sx, sy) => { // the 3x3 pixels around a point
-    S.view.render();
-    const pr = renderer.getPixelRatio(), b = new Uint8Array(4 * 9);
-    gl.readPixels(Math.round(sx * pr) - 1, Math.round((H() - sy) * pr) - 1, 3, 3, gl.RGBA, gl.UNSIGNED_BYTE, b);
-    return b;
-  };
   // Software WebGL in a test machine is slow: timing checks run on cheap frames, and fades are
   // judged per 1/60 s of real time, as a person sees them.
   const realRender = renderer.render.bind(renderer);
@@ -61,6 +54,9 @@ window.__trailChecks = async function ({ tap, touch = false } = {}) {
   for (const k of ['clouds', 'rain', 'wind', 'high']) S.layer(k, false);
   setOn('lTrails', false);
   await settle();
+  // an earlier check may have left the routes on: wait until they have fully faded out (on a busy
+  // machine that takes longer than the settle above), so the fade-in below starts from nothing
+  await until(() => S.trails.group.children.every((m) => !m.visible && m.material.uniforms.uFade.value === 0), 8000);
   const T = S.trails, pr = T.trails.find((t) => t.code === 'PR 1' && t.island === 'Madeira');
   check('40 official routes loaded, Madeira and Porto Santo', T.trails.length >= 38 && T.trails.some((t) => t.island === 'Porto Santo'), T.trails.length);
 
@@ -109,8 +105,17 @@ window.__trailChecks = async function ({ tap, touch = false } = {}) {
     return Math.hypot(p.s.x - a.x - s * dx, p.s.y - a.y - s * dy) < 9;
   });
   const open = pts.filter((p) => p.seen && clear(p)).slice(0, 25), shut = pts.filter((p) => p.hid && clear(p) && !nearSeen(p)).slice(0, 25);
+  // one whole frame without the routes and one with them, each read straight back; every point compares
+  // the 3x3 pixels around it (two renders in all, not two per point: software WebGL is slow)
   const T0 = T.group.children.map((m) => m.visible);
-  const delta = (p) => { T.group.children.forEach((m) => { m.visible = false; }); const off = pixel(p.s.x, p.s.y); T.group.children.forEach((m, i) => { m.visible = T0[i]; }); const on = pixel(p.s.x, p.s.y); return diff(on, off); };
+  const grab = () => { S.view.render(); const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, b = new Uint8Array(4 * w * h); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b); return { b, w }; };
+  T.group.children.forEach((m) => { m.visible = false; }); const offF = grab(); T.group.children.forEach((m, i) => { m.visible = T0[i]; }); const onF = grab();
+  const at = (F, sx, sy) => {
+    const pr = renderer.getPixelRatio(), x0 = Math.round(sx * pr) - 1, y0 = Math.round((H() - sy) * pr) - 1, b = new Uint8Array(4 * 9);
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) for (let k = 0; k < 4; k++) b[4 * (3 * j + i) + k] = F.b[4 * ((y0 + j) * F.w + x0 + i) + k];
+    return b;
+  };
+  const delta = (p) => diff(at(onF, p.s.x, p.s.y), at(offF, p.s.x, p.s.y));
   const seen = open.map(delta), hid = shut.map(delta);
   check('a route in open view shows on screen', seen.length > 5 && seen.filter((d) => d > 40).length / seen.length > 0.8, `${seen.filter((d) => d > 40).length} of ${seen.length} points drawn`);
   check('a route behind a ridge stays hidden', hid.length === 0 || hid.filter((d) => d > 40).length / hid.length < 0.15, `${hid.filter((d) => d > 40).length} of ${hid.length} hidden points leaked`);

@@ -3,14 +3,15 @@
 // UAT for touch gestures: real CDP multi-touch, both fingers moving in the same event (as on a phone),
 // cheap frames (matrices updated per frame like a real render, without the expensive volume pass).
 const { chromium } = require('playwright');
+const {openApp}=require('./lib/harness.cjs');
 const http=require('http'),fs=require('fs'),path=require('path');
 const root=process.argv[2]||path.join(__dirname,'..','..');
 const types={js:'text/javascript',css:'text/css',html:'text/html',json:'application/json',png:'image/png',svg:'image/svg+xml'};
 const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]);if(u==='/')u='/index.html';const f=path.join(root,u);
- try{const b=fs.readFileSync(f);r.writeHead(200,{'content-type':types[f.split('.').pop()]||'application/octet-stream'});r.end(b)}catch{r.writeHead(404);r.end('{}')}}).listen(8771,async()=>{
+ try{const b=fs.readFileSync(f);r.writeHead(200,{'content-type':types[f.split('.').pop()]||'application/octet-stream'});r.end(b)}catch{r.writeHead(404);r.end('{}')}}).listen(0,async()=>{const host=`http://localhost:${srv.address().port}`;
  const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:390,height:760},deviceScaleFactor:1,isMobile:true,hasTouch:true});const p=await ctx.newPage();
  p.on('pageerror',e=>console.log('ERR',e.message));
- await p.goto('http://localhost:8771/?demo=1'); await p.waitForTimeout(9000);
+ await openApp(p,host+'/?demo=1');
  await p.evaluate(()=>{const S=window.__mwm;S.view.renderer.render=(sc,cam)=>cam.updateMatrixWorld();document.getElementById('labels').style.display='none';});
  const cdp=await ctx.newCDPSession(p);
  const touch=(type,pts)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map(([x,y],i)=>({x,y,id:i+1}))});
