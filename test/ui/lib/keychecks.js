@@ -120,8 +120,11 @@ window.__keyChecks = async ({ tap } = {}) => {
       v.setRain(new Array(n).fill(3)); const off = frame(); on.value = keep;
       let same = 0, m = 0; for (let i = 0; i < off.length; i += 64) { m++; if (Math.abs(off[i] - dry2[i]) + Math.abs(off[i + 1] - dry2[i + 1]) + Math.abs(off[i + 2] - dry2[i + 2]) < 9) same++; }
       check('the rain switch takes the wash away', same / m > 0.95, `${(100 * same / m).toFixed(0)}% as dry`);
-      cam.position.copy(saved.p); v.controls.target.copy(saved.t); cam.lookAt(saved.t); cam.updateProjectionMatrix();
+      cam.position.copy(saved.p); v.controls.target.copy(saved.t); cam.lookAt(saved.t); cam.updateProjectionMatrix(); v.controls.update();
       setT(t0);
+      // let the page settle on cheap frames before handing the real renderer back, so the next check
+      // (the welcome glide times its landing) does not start on a backlog of slow software frames
+      await sleep(800);
     }
   } catch (e) {
     check('key checks ran to the end', false, e && e.message);
