@@ -22,5 +22,12 @@ byte the same look. Nothing is remembered between visits, so a plain link always
    on the map share one place with a `hotels` list, and the card switches between them. Link a
    partner's photos from their own site rather than copying them in, and use them only with the
    partner's OK.
-5. Add it to `brands/index.html`, then test it like any branch (`ui-testing` skill), with
-   `?brand=<id>` added to the page.
+5. `brands/index.html` lists every enabled brand by itself. Test it like any branch (`ui-testing`
+   skill): `BRAND=<id> node test/ui/brand.e2e.cjs` in Chrome and
+   `npm run test:safari -- --query brand=<id>` in the Safari engine.
+
+## Hotel groups waiting on their own branches
+
+PortoBay, Dorisol, Grupo Cardoso, Hyatt Ziva, Belmond (Reid's Palace), Barceló and MGM Muthu each have
+an entry in `brands.js`, switched off. Each sits on its own branch, `brand/<id>`, which adds its
+`brands/<id>/` folder and turns the entry on: one line, so any set of them merges cleanly with the others.
