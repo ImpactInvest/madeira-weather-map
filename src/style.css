@@ -3,27 +3,51 @@
   --fg: rgba(255, 247, 234, 0.94); --dim: rgba(246, 230, 208, 0.62); --faint: rgba(255, 236, 208, 0.12);
   --glass: rgba(30, 40, 28, 0.6); --accent: #ec8f3e; --good: #8cc56f; --ok: #e9c04c; --bad: #df5a3f;
   --cream: #fbf1e1; --ink: #2a2116;
-  /* type: Apple's iOS text styles (size / leading in pt from the HIG) with SF Pro's tracking for each
-     size. Every piece of text uses one of these; weights are 400, 500, 600 or 700 only. */
+  /* type: Apple's iOS text styles (size / leading from the HIG) with SF Pro's tracking for each size.
+     Every piece of text uses one of these; weights are 400, 500, 600 or 700 only. Sizes follow the
+     reader's own text size: --u is one point at their setting (1rem is 16px in a browser at its default,
+     17px on an iPhone at the default Dynamic Type size, see the html rule below), held between 0.85x
+     and 1.35x so the panels keep their shape at the largest settings. Leading is a ratio, so it follows. */
   --sans: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
-  --t-title2: 22px/28px var(--sans);   --ls-title2: -0.012em;
-  --t-title3: 20px/25px var(--sans);   --ls-title3: -0.023em;
-  --t-headline: 17px/22px var(--sans); --ls-headline: -0.026em;
-  --t-subhead: 15px/20px var(--sans);  --ls-subhead: -0.016em;
-  --t-footnote: 13px/18px var(--sans); --ls-footnote: -0.006em;
-  --t-caption1: 12px/16px var(--sans); --ls-caption1: 0em;
-  --t-caption2: 11px/13px var(--sans); --ls-caption2: 0.006em;
+  --u: calc(1rem / 16);
+  --t-title2: clamp(18.7px, 22 * var(--u), 29.7px)/calc(28 / 22) var(--sans); --ls-title2: -0.012em;
+  --t-title3: clamp(17px, 20 * var(--u), 27px)/calc(25 / 20) var(--sans); --ls-title3: -0.023em;
+  --t-headline: clamp(14.45px, 17 * var(--u), 22.95px)/calc(22 / 17) var(--sans); --ls-headline: -0.026em;
+  --t-subhead: clamp(12.75px, 15 * var(--u), 20.25px)/calc(20 / 15) var(--sans); --ls-subhead: -0.016em;
+  --t-footnote: clamp(11.05px, 13 * var(--u), 17.55px)/calc(18 / 13) var(--sans); --ls-footnote: -0.006em;
+  --t-caption1: clamp(10.2px, 12 * var(--u), 16.2px)/calc(16 / 12) var(--sans); --ls-caption1: 0em;
+  --t-caption2: clamp(9.35px, 11 * var(--u), 14.85px)/calc(13 / 11) var(--sans); --ls-caption2: 0.006em;
   --r: 18px;
   /* the name, set as a wordmark: a refined Garamond, used only for "Madeira" */
   --display: "Cormorant Garamond", "Cormorant", Garamond, "Iowan Old Style", Palatino, Georgia, serif;
+}
+/* the bar along the bottom and the names on the map grow less (to 1.15x), as the tab bar and map labels
+   do on an iPhone: they must keep to one row and leave room for the map */
+#timeline, #labels {
+  --t-title2: clamp(18.7px, 22 * var(--u), 25.3px)/calc(28 / 22) var(--sans);
+  --t-title3: clamp(17px, 20 * var(--u), 23px)/calc(25 / 20) var(--sans);
+  --t-headline: clamp(14.45px, 17 * var(--u), 19.55px)/calc(22 / 17) var(--sans);
+  --t-subhead: clamp(12.75px, 15 * var(--u), 17.25px)/calc(20 / 15) var(--sans);
+  --t-footnote: clamp(11.05px, 13 * var(--u), 14.95px)/calc(18 / 13) var(--sans);
+  --t-caption1: clamp(10.2px, 12 * var(--u), 13.8px)/calc(16 / 12) var(--sans);
+  --t-caption2: clamp(9.35px, 11 * var(--u), 12.65px)/calc(13 / 11) var(--sans);
+}
+/* the reader's text size: iOS Safari gives it only through its system font (Dynamic Type, 17px at the
+   default size); -webkit-touch-callout narrows this to iOS, where macOS Safari's own body font is smaller.
+   Other browsers carry it in 1rem (their font size setting; Chrome on Android also the system's, see
+   the text-scale meta tag). The page sets no root size of its own. */
+@supports (font: -apple-system-body) and (-webkit-touch-callout: none) {
+  html { font: -apple-system-body; }
+  :root { --u: calc(1rem / 17); }
 }
 @font-face { font-family: "Cormorant Garamond"; font-style: normal; font-weight: 600; font-display: block;
   src: url("../assets/fonts/cormorant-garamond-600.woff2") format("woff2"); }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; overflow: hidden; position: fixed; inset: 0; width: 100%; overscroll-behavior: none;
   touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-text-size-adjust: 100%; background: #142016; color: var(--fg);
-  font: 400 var(--t-subhead); letter-spacing: var(--ls-subhead);
   -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; font-optical-sizing: auto; font-kerning: normal; text-rendering: optimizeLegibility; }
+/* the root keeps the reader's size (1rem, above); text starts from the body */
+body { font: 400 var(--t-subhead); letter-spacing: var(--ls-subhead); }
 #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
 #labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
 [hidden] { display: none !important; }
@@ -86,7 +110,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .sw input:focus-visible + i { outline: 2px solid rgba(255, 236, 208, 0.75); outline-offset: 2px; }
 #layers hr { border: 0; border-top: 0.5px solid var(--faint); margin: 6px 0; }
 #layers .text { margin: 2px 0 0 -10px; color: var(--dim); }
-/* update now: a light grey ring fills while the server fetches new camera frames and reports */
+/* refresh now: a light grey ring fills while the server fetches new camera frames and reports */
 #update { display: flex; align-items: center; gap: 8px; min-width: 0; }
 #update .text { flex: none; }
 #update .st { display: grid; align-items: center; min-width: 0; }
@@ -362,7 +386,8 @@ body.ready #compass { animation: fade 1.2s ease 0.8s backwards; }
 .lab .n { transition: opacity 0.25s ease; }
 
 /* ---------- hiking routes */
-#trailCard { left: 22px; bottom: calc(var(--tl-top, 106px) + 12px); width: 340px; max-width: calc(100vw - 44px); padding: 12px 14px 13px; z-index: 4; touch-action: pan-y; }
+#trailCard { left: 22px; bottom: calc(var(--tl-top, 106px) + 12px); width: 340px; max-width: calc(100vw - 44px); padding: 12px 14px 13px; z-index: 4; touch-action: pan-y;
+  max-height: calc(100dvh - var(--tl-top, 106px) - 24px - env(safe-area-inset-top)); overflow: auto; overscroll-behavior: contain; } /* at a large text size on a landscape phone it scrolls rather than leave the screen */
 #trailCard .head { gap: 10px; }
 #trailCard .title { font: 600 var(--t-headline); letter-spacing: var(--ls-headline); min-width: 0; overflow-wrap: anywhere; }
 #trailCard .code { display: inline-block; margin-right: 8px; padding: 1px 7px; border-radius: 7px; background: #ff6b42; color: #2a120a; font: 700 var(--t-footnote); letter-spacing: 0; vertical-align: 1px; }
@@ -458,7 +483,8 @@ body.ready #compass { animation: fade 1.2s ease 0.8s backwards; }
 @media (max-width: 760px) { #sos { left: 12px; right: 12px; width: auto; max-width: none; } }
 @media (max-height: 480px) and (min-width: 601px) { #sos { left: auto; right: 12px; width: 340px; } }
 /* the narrowest phones: a little less padding round Now and Sunset keeps SOS on the same row */
-@media (max-width: 360px) { #timeline .jump .text { padding: 6px 7px; } #timeline .sos { padding: 0 9px; } }
+@media (max-width: 360px) { #timeline .jump .text { padding: 6px 7px; } #timeline .sos { padding: 0 9px; }
+  #timeline { --u: min(calc(1rem / 16), 1px); } } /* the smallest phones: the bar keeps its size, to stay on one row */
 @media (max-width: 340px) { #timeline { gap: 4px 8px; } #timeline .jump .text { padding: 6px 5px; } .when { flex-basis: 64px; } }
 /* on a phone the webcams panel spans the width, under the compass: it rises above it, or the compass sits on its × */
 @media (max-width: 760px) { #feeds { z-index: 6; } }
