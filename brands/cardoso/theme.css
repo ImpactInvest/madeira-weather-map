@@ -122,7 +122,6 @@ html[data-brand="cardoso"] .veil-mark .wm2::before { width: 40px; height: 2px; }
 html[data-brand="cardoso"] .veil-hello { margin: -4px 0 0; padding: 0 24px; text-align: center; font: 600 12px/16px var(--sans); letter-spacing: 0.2em; text-transform: uppercase; color: rgba(255, 255, 255, 0.92);
   text-shadow: 0 1px 10px rgba(2, 13, 21, 0.7); animation: veil-in 0.9s ease 0.3s backwards; transition: opacity 0.3s ease; }
 html[data-brand="cardoso"] #veil.gone .veil-hello { opacity: 0; }
-html[data-brand="cardoso"] .veil-dots i { background: #f9a08f; }
 /* the corner plate waits, empty and clear, until the logo has landed in it */
 html[data-brand="cardoso"] .brand { transition: background-color 0.35s ease, box-shadow 0.35s ease, border-color 0.35s ease, -webkit-backdrop-filter 0.35s ease, backdrop-filter 0.35s ease; }
 html[data-brand="cardoso"] body:not(.landed) .brand { background-color: transparent; box-shadow: none; border-color: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
