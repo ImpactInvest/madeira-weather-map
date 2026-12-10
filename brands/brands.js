@@ -12,7 +12,7 @@
     savoy: {
       enabled: true,
       name: 'Savoy Signature',
-      title: 'Madeira Map · Savoy Signature',
+      title: 'Madeira Map, Savoy Signature',
       themeColor: '#272940',
       css: 'brands/savoy/theme.css',
       // fonts the first paint needs (the logo's), fetched alongside the stylesheet

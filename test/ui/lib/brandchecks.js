@@ -38,12 +38,14 @@ window.__brandChecks = async ({ tap }) => {
   // the logo sits on a solid enough plate to read over bright cloud and sunset alike
   const plate = getComputedStyle($('top').querySelector('.brand')).backgroundColor.match(/[\d.]+/g)?.map(Number) || [];
   check('the logo sits on a plate that reads over any sky', plate.length >= 3 && (plate[3] ?? 1) >= 0.8, getComputedStyle($('top').querySelector('.brand')).backgroundColor);
-  // what opens under the corner starts below the taller wordmark and its status line
+  // what opens under the corner starts below the plate: the rainy day card (full width on a phone)
   const line = $('top').querySelector('.brand').getBoundingClientRect(); // the corner, plate and all
-  $('infoBtn').click(); await until(() => !$('info').hidden, 2000); await sleep(500);
-  const infoTop = $('info').offsetTop; // its resting place, not a frame of its opening motion
-  check('the forecast popover opens below the corner', infoTop >= line.bottom + 2, `${infoTop} px vs ${Math.round(line.bottom)} px`);
-  $('infoBtn').click(); await until(() => $('info').hidden, 2000);
+  $('rainBtn').click(); await until(() => !$('rainCard').hidden, 2000); await sleep(500);
+  const rc = $('rainCard'), rr = { left: rc.offsetLeft, right: rc.offsetLeft + rc.offsetWidth, top: rc.offsetTop }; // its resting place, not a frame of its motion
+  const under = rr.left < line.right && rr.right > line.left;
+  check('the rainy day card keeps clear of the plate', !under || rr.top >= line.bottom + 2, `card ${rr.left}-${rr.right} from ${rr.top} px, plate ${Math.round(line.left)}-${Math.round(line.right)} to ${Math.round(line.bottom)} px`);
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await until(() => $('rainCard').hidden, 2000);
+  if (!$('rainCard').hidden) { $('rainBtn').click(); await until(() => $('rainCard').hidden, 2000); }
   if (!$('banner').hidden) {
     const bn = $('banner').getBoundingClientRect();
     const clear = bn.top >= line.bottom + 2 || bn.left >= line.right + 4;

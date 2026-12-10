@@ -233,7 +233,7 @@ export async function runPipeline({ trigger = 'manual', model = null, forceForec
       const r = await refreshForecast(m, { maxAgeMin: REFRESH_MIN.background });
       notes.push(`${m}: ${r.status === 'skipped' ? 'stored run fresh' : r.status}`);
     }
-    return { detail: notes.join(' · ') };
+    return { detail: notes.join(', ') };
   });
 
   // 2. airport reports
@@ -242,7 +242,7 @@ export async function runPipeline({ trigger = 'manual', model = null, forceForec
     for (const m of list) {
       await db().query(`insert into observations (kind, station, observed_at, data) values ('metar', $1, $2, $3) on conflict do nothing`, [m.icao, m.time, JSON.stringify(m)]);
     }
-    return { list, detail: list.map((m) => `${m.icao} ${m.clouds.map((c) => c.cover + (c.base ?? '')).join(' ') || 'no cloud reported'}`).join(' · ') };
+    return { list, detail: list.map((m) => `${m.icao} ${m.clouds.map((c) => c.cover + (c.base ?? '')).join(' ') || 'no cloud reported'}`).join(', ') };
   }))?.list || [];
 
   // 3. webcam frames

@@ -44,7 +44,7 @@ window.__tap = (x, y) => new Promise((done) => {
 
 LAYOUT_AUDIT = """
 const vis=(e)=>{for(let n=e;n&&n!==document.body;n=n.parentElement){const cs=getComputedStyle(n);if(cs.display==='none'||cs.visibility==='hidden'||+cs.opacity<0.05||n.hidden)return false;}return true;};
-const leaves=[...document.querySelectorAll('#top *, #timeline *, #info *, #layers *, #trailCard *, #camCard *, #hint, #banner, #compass')].filter(e=>[...e.childNodes].some(c=>c.nodeType===3&&c.textContent.trim())&&vis(e));
+const leaves=[...document.querySelectorAll('#top *, #timeline *, #layers *, #trailCard *, #camCard *, #sos *, #hint, #banner, #compass')].filter(e=>[...e.childNodes].some(c=>c.nodeType===3&&c.textContent.trim())&&vis(e));
 const boxes=leaves.map(e=>{const rg=document.createRange();rg.selectNodeContents(e);return {e,r:rg.getBoundingClientRect(),t:e.textContent.trim().slice(0,24)};}).filter(b=>b.r.width>0);
 const bad=[];
 for(let i=0;i<boxes.length;i++){const a=boxes[i];
@@ -119,23 +119,23 @@ def run_profile(name, size, phone, sizes, port, shots):
             results.append((name, f'layout at {iw}x{ih}: no text overlaps or leaves the screen', not bad, '; '.join(bad)))
             shot(f'3-{w}x{h}')
         d.set_window_size(*size); time.sleep(2)
-        # hiking routes and altitude rings: the states a person would look at
+        # hiking routes: the states a person would look at
         for label, js in [
-            ('routes', "document.getElementById('lTrails').click(); window.__mwm.view.controls.target.set(-14,2,-1); window.__mwm.view.camera.position.set(-14,14,12); window.__mwm.view.controls.update();"),
+            ('routes', "const t=document.getElementById('lTrails'); if (!t.checked) t.click(); window.__mwm.view.controls.target.set(-14,2,-1); window.__mwm.view.camera.position.set(-14,14,12); window.__mwm.view.controls.update();"),
             ('route card', "const L=window.__mwm.labels.find(l=>l.kind==='trail'&&l.ref.code==='PR 1'); L.el.click();"),
-            ('rings', "document.getElementById('lAlt').click();"),
         ]:
             d.execute_script(js); time.sleep(5)
             bad = d.execute_script(LAYOUT_AUDIT)
             results.append((name, f'layout with {label}: no text overlaps or leaves the screen', not bad, '; '.join(bad)))
             shot(f"5-{label.replace(' ', '-')}")
         d.execute_script("document.getElementById('trailCard').hidden || document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}))")
-        for label, js in [('layers', "document.getElementById('layersBtn').click()"), ('info', "document.getElementById('layersBtn').click(); document.getElementById('infoBtn').click()"),
-                          ('pipeline', "document.getElementById('infoBtn').click(); document.getElementById('pipeBtn').click()")]:
+        for label, js in [('layers', "document.getElementById('layersBtn').click()"),
+                          ('rainy day guide', "document.getElementById('layersBtn').click(); document.getElementById('rainBtn').click()"),
+                          ('emergency numbers', "document.getElementById('rainBtn').click(); document.getElementById('sosBtn').click()")]:
             d.execute_script(js); time.sleep(2)
             bad = d.execute_script(LAYOUT_AUDIT)
             results.append((name, f'layout with {label} open: no text overlaps or leaves the screen', not bad, '; '.join(bad)))
-            shot(f'4-{label}')
+            shot(f"4-{label.replace(' ', '-')}")
         errs = d.execute_script("return (window.__errs || []).join(' | ')")
         results.append((name, 'no page errors', not errs, errs))
     finally:
@@ -166,7 +166,7 @@ def run_with_mouse(d, fn):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--shots', default='')
-    ap.add_argument('--port', type=int, default=8794)
+    ap.add_argument('--port', type=int, default=0, help='0: any free port, so runners can work side by side')
     ap.add_argument('--query', default='', help='more URL settings, for example brand=savoy')
     ap.add_argument('--only', choices=['phone', 'laptop'], help='run one device profile')
     a = ap.parse_args()
@@ -175,12 +175,13 @@ def main():
     if a.shots:
         os.makedirs(a.shots, exist_ok=True)
     srv = serve(a.port)
+    port = srv.server_address[1]
     failed = 0
     try:
         for name, size, phone, sizes in PROFILES:
             if a.only and a.only not in name:
                 continue
-            for prof, n, ok, det in run_profile(name, size, phone, sizes, a.port, a.shots):
+            for prof, n, ok, det in run_profile(name, size, phone, sizes, port, a.shots):
                 print(f"{'PASS' if ok else 'FAIL'} [{prof}] {n}" + (f'  ({det})' if det else ''), flush=True)
                 failed += not ok
     finally:

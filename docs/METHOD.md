@@ -89,7 +89,7 @@ Tested on frames rendered from the real terrain (`test/synth.mjs`, `test/webcam.
 
 A camera inside cloud adds cloud at its own position. It needs no pose for that, so any camera at 300 m or higher that is in cloud feeds the map, oriented or not. On rendered frames, two cameras put a cloud blob's strongest cell exactly in the true grid cell; one camera alone leaves it spread out; a clear frame produces no cloud cells.
 
-**Into the model.** The app nudges the final cloud channel towards the map (strength from the evidence, full at the frame time, fading to nothing three hours either side), behind "Use observations". The part of the cloud that travels with the wind is left alone, so a correction stays where it was observed. Model verification and the automatic model choice use the uncorrected forecast, so the frames are never used to grade the correction they produced. The map layer "Webcam sightings" shows the cells (white: cloud, blue: confirmed clear air); camera cones use the measured heading.
+**Into the model.** The app nudges the final cloud channel towards the map (strength from the evidence, full at the frame time, fading to nothing three hours either side). The part of the cloud that travels with the wind is left alone, so a correction stays where it was observed. Model verification and the automatic model choice use the uncorrected forecast, so the frames are never used to grade the correction they produced. The map always shows the cells (white: cloud, blue: confirmed clear air); camera cones use the measured heading.
 
 **Status on 4 Dec 2026.** The live database had no usable pose: every camera's fit had failed (33 "zoom and tilt not separable", 8 "skyline does not match", 7 "horizon too flat"), so the cloud map never ran and clouds the cameras showed never reached the model. Part of the "does not match" failures came from skylines of different presets being fitted together, which views now prevent. Mountain cameras in cloud now feed the map without a pose. Separating zoom from tilt on short skylines is still open.
 
@@ -103,7 +103,7 @@ After every run (`server/pipeline.js`, stage `verify`) the same cloud model the 
 | Camera sky cover | forecast cover along the camera's view direction |
 | Airport cloud base (METAR LPMA, LPPS; lowest SCT/BKN/OVC layer, FEW as weak evidence) | forecast low-cloud base above the airport |
 
-Each mismatch implies a vertical shift of the low deck. The weighted median, limited to ±600 m, is applied to forecast hours near the observation time and fades to zero four hours away; it can be switched off ("Use observations"). All pairs are stored, and the pipeline view shows 7-day mean error, bias and the in-cloud hit rate.
+Each mismatch implies a vertical shift of the low deck. The weighted median, limited to ±600 m, is applied to forecast hours near the observation time and fades to zero four hours away. All pairs are stored, and the pipeline view shows 7-day mean error, bias and the in-cloud hit rate.
 
 First live run: 50 of 52 cameras agreed with the forecast on in-cloud, cloud base at the airports was 200–300 m too low, correction +110 m.
 

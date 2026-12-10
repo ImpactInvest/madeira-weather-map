@@ -50,8 +50,14 @@ const mix = (d, cols, name, k) => {
 // route, and one short line that says what they mean for a walker. null when the forecast does not
 // cover that day's walking hours.
 //   trail: { lon, lat, highM }   now: the present, for "today" and "tomorrow"
+// From 18:00, when the day's walking hours are over (or out of the forecast), the line is about the next day.
 export function hikeWeather(d, trail, t, now = Date.now()) {
   if (!d?.times?.length) return null;
+  const next = t + 86400000;
+  if (+hourOf.format(t) >= 18) return dayWeather(d, trail, next, now) || dayWeather(d, trail, t, now);
+  return dayWeather(d, trail, t, now) || dayWeather(d, trail, next, now);
+}
+function dayWeather(d, trail, t, now) {
   const day = dayKey.format(t), cols = around(trail.lon, trail.lat);
   const hours = [];
   for (let k = 0; k < d.times.length; k++) {

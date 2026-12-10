@@ -50,8 +50,6 @@ html[data-brand="savoy"] .brand { background: var(--glass); -webkit-backdrop-fil
   border: 0.5px solid rgba(39, 41, 64, 0.1); border-radius: var(--r); padding: 10px 14px 8px; margin: -4px 0 0 -6px; box-shadow: 0 6px 22px rgba(20, 22, 40, 0.16); }
 html[data-brand="savoy"] .brand h1, html[data-brand="savoy"] .brand p { text-shadow: none; }
 html[data-brand="savoy"] .brand p { color: var(--grey); margin-top: 6px; font: 500 12px/16px var(--sans); letter-spacing: 0.02em; }
-html[data-brand="savoy"] .info { color: var(--dim); filter: none; }
-html[data-brand="savoy"] .info:hover, html[data-brand="savoy"] .info[aria-expanded="true"] { color: var(--navy); background: var(--faint); }
 
 /* the logo: SAVOY in widely spaced serif capitals, "signature" beneath it in script, in bronze */
 html[data-brand="savoy"] [data-branded] { display: flex; flex-direction: column; align-items: center; gap: 0; }
@@ -60,13 +58,13 @@ html[data-brand="savoy"] [data-branded] .wm1 { display: block; font: 400 22px/0.
 html[data-brand="savoy"] .brand h1 { gap: 0; align-items: flex-start; }
 
 /* the plate is taller than "Madeira", so what opens beneath it moves down too */
-html[data-brand="savoy"] #info { top: 106px; }
 html[data-brand="savoy"] #feeds { top: 106px; max-height: calc(100dvh - 230px); }
 @media (max-width: 760px) {
-  html[data-brand="savoy"] #info { top: 104px; }
   html[data-brand="savoy"] #feeds { max-height: 40vh; }
   html[data-brand="savoy"] #banner { top: 104px; }
 }
+/* on a phone the rainy day card spans the width: it opens under the plate */
+@media (max-width: 760px) { html[data-brand="savoy"] #rainCard { top: 104px; max-height: calc(100dvh - var(--tl-top, 106px) - 120px); } }
 
 /* ---------- panels: white glass, navy text, bronze details */
 html[data-brand="savoy"] .sw i { background: rgba(39, 41, 64, 0.16); }
@@ -77,13 +75,18 @@ html[data-brand="savoy"] .mlist .meter i { background: var(--bronze); }
 html[data-brand="savoy"] .link { text-decoration-color: rgba(39, 41, 64, 0.3); }
 html[data-brand="savoy"] #updRing .track { stroke: rgba(39, 41, 64, 0.15); }
 html[data-brand="savoy"] #updRing .arc { stroke: var(--bronze); }
-html[data-brand="savoy"] #camCard .title, html[data-brand="savoy"] #trailCard .title { font: 400 19px/24px var(--serif); letter-spacing: 0; }
+html[data-brand="savoy"] #camCard .title, html[data-brand="savoy"] #trailCard .title, html[data-brand="savoy"] #rainCard .title, html[data-brand="savoy"] #sos .title { font: 400 19px/24px var(--serif); letter-spacing: 0; }
 html[data-brand="savoy"] .glass:hover, html[data-brand="savoy"] #layers:hover, html[data-brand="savoy"] .glass:focus-within { scrollbar-color: rgba(39, 41, 64, 0.25) transparent; }
 @media (hover: none) { html[data-brand="savoy"] .glass, html[data-brand="savoy"] #layers { scrollbar-color: rgba(39, 41, 64, 0.2) transparent; } }
 html[data-brand="savoy"] #hint { box-shadow: 0 6px 22px rgba(20, 22, 40, 0.16); }
 /* errors and notices: their pale ground with a bronze or red edge */
 html[data-brand="savoy"] #banner { background: rgba(255, 255, 255, 0.9); color: var(--navy); border-color: rgba(151, 126, 84, 0.6); border-radius: var(--r); }
 html[data-brand="savoy"] #banner.warn { background: rgba(255, 255, 255, 0.9); color: var(--navy); border-color: rgba(151, 126, 84, 0.6); }
+
+/* rainy day guide: section heads in their bronze small capitals */
+html[data-brand="savoy"] #rainCard h3 { color: var(--copper); }
+html[data-brand="savoy"] #rainTip { box-shadow: 0 6px 22px rgba(20, 22, 40, 0.16); }
+html[data-brand="savoy"] #rainBtn .rain-dot { box-shadow: 0 0 0 1.5px #fff; }
 
 /* ---------- timeline */
 html[data-brand="savoy"] #timeline { border-radius: var(--r); }

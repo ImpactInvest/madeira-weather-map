@@ -6,7 +6,9 @@ The front end has to feel like an Apple app: smooth, calm, and never janky. "It 
 
 - **Simplicity, always.** Remove what isn't needed: every label, number and control has to earn its place.
 - **Writing.** Never use the long dash (—), in the app's text or in replies to the owner. Use a colon,
-  a comma or a full stop instead. The browser tab is titled just "Madeira Map".
+  a comma or a full stop instead. Never separate words with a middle dot (·) either: it reads as
+  machine-made. Write it as a person would, and keep only the words that are needed.
+  The browser tab is titled just "Madeira Map".
 - **Motion.** Nothing pops or jumps. Things fade, ease and glide (eased curves, about 0.2 to 0.45 s).
   Move things on screen with GPU transforms (`translate3d`), never with `left`/`top` every frame.
   Map markers fade at the screen edges, behind terrain and when crowded, and never overlap.
@@ -22,13 +24,18 @@ The front end has to feel like an Apple app: smooth, calm, and never janky. "It 
   measured frame rate and never changes it during a gesture. Nothing loops invisibly.
 - **Layout.** No text overlaps or runs off the screen at any size: portrait phone, landscape
   phone, small window, desktop.
+- **Centred icons.** An icon sits at the exact centre of its button, which the hover circle makes
+  plain. Draw glyphs such as the close × as an SVG or CSS shape centred on the box (the `.x` class
+  does this), never as a typed character: fonts set it on their baseline, a pixel or two low and
+  different in every font. `test/ui/lib/soschecks.js` checks every close button.
 
 ### Test every branch before its pull request (the owner's rule)
 
 No pull request is opened until its branch has been tested and shown to do what it is meant to,
 in Chrome **and** the Safari engine, on a phone and a laptop. Deploy only once all the tested pull
 requests are ready, and only when the owner asks. The full recipe, one command per browser and device,
-is the `ui-testing` skill (`.claude/skills/ui-testing/SKILL.md`): `npm run test:all` runs everything.
+is the `ui-testing` skill (`.claude/skills/ui-testing/SKILL.md`): `npm run test:all` runs everything
+side by side in about 8 minutes (run it in the background); `npm run test:changed` is the quick pass while working.
 
 ### Test like a user before calling front-end work done
 
@@ -46,7 +53,7 @@ is the `ui-testing` skill (`.claude/skills/ui-testing/SKILL.md`): `npm run test:
    desktop (1280×800), and look at a screenshot of every state:
    - pan, twist, tilt, zoom in fully and out fully, tap the compass;
    - tap a marker, open and close every panel and popover, tap the map with a popover open;
-   - hide and show the panels; turn the phone to landscape; open the pipeline view.
+   - hide and show the panels; turn the phone to landscape; open the pipeline view (`?pipeline` in the address).
    At each state, check in code that no text or icon overlaps or leaves the screen, and look at every
    screenshot yourself after the last change (a log saying "no problems" is not enough). Prove each
    check works by showing it catches a known bug.
