@@ -5,10 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Madeira Map</title>
 <meta name="description" content="Open-source 3D map of Madeira showing where the clouds and rain are now and over the next hours, with sunset viewpoints and live webcams.">
+<meta name="text-scale" content="scale">
 <meta name="theme-color" content="#142016">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/rooster-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/rooster-64.png">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="preload" href="assets/fonts/cormorant-garamond-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="src/style.css">
 <script src="brands/brands.js"></script>
 </head>
@@ -18,7 +20,7 @@
   <div class="veil-bg"><div id="veilPhoto"></div></div>
   <div class="veil-in">
     <div class="veil-birdbox"><img class="veil-bird" src="assets/rooster.png" alt="" width="84" height="84"></div>
-    <div class="veil-dots"><i></i><i></i><i></i></div>
+    <div class="veil-word"><span>Madeira</span></div>
   </div>
 </div>
 <script>if (window.MWM_BRAND) MWM_BRAND.apply(document.getElementById('veil'));</script>
@@ -42,7 +44,7 @@
 
 <header id="top">
   <div class="brand">
-    <h1 data-brand-name><img class="logo" src="assets/rooster.png" alt="" width="26" height="26">Madeira</h1>
+    <h1 data-brand-name><img class="logo" src="assets/rooster.png" alt="" width="26" height="26"><span class="name">Madeira</span></h1>
     <p class="statusline"><span id="status">Loading…</span></p>
   </div>
   <div class="actions">
@@ -68,18 +70,34 @@
 
 
 <section id="layers" class="glass" hidden>
-  <label class="sw"><span>Sunset spots</span><input type="checkbox" id="lSpots" checked><i></i></label>
-  <label class="sw"><span>Hiking routes</span><input type="checkbox" id="lTrails" checked><i></i></label>
-  <label class="sw"><span>Webcams</span><input type="checkbox" id="lCams"><i></i></label>
-  <label class="sw"><span>Webcam feeds</span><input type="checkbox" id="lFeeds"><i></i></label>
+  <label class="sw"><span><span class="key spot" aria-hidden="true"></span>Sunset spots</span><input type="checkbox" id="lSpots" checked><i></i></label>
+  <label class="sw"><span><span class="key temp" aria-hidden="true">18°</span>Temperatures</span><input type="checkbox" id="lTemps"><i></i></label>
+  <label class="sw"><span><span class="key trail" aria-hidden="true"></span>Hiking routes</span><input type="checkbox" id="lTrails" checked><i></i></label>
+  <label class="sw"><span><span class="key cam" aria-hidden="true"></span>Webcams</span><input type="checkbox" id="lCams"><i></i></label>
+  <div id="skyKey" class="fold"><div class="fold-in"><div class="skies" aria-label="Sky at the webcams">
+    <span><span class="key cam" data-sky="clear"></span>Clear</span><span><span class="key cam" data-sky="partly"></span>Partly</span><span><span class="key cam" data-sky="cloudy"></span>Cloudy</span><span><span class="key cam" data-sky="incloud"></span>In cloud</span>
+  </div></div></div>
+  <label class="sw"><span><span class="key" aria-hidden="true"></span>Webcam feeds</span><input type="checkbox" id="lFeeds"><i></i></label>
+  <hr>
+  <div class="scale" id="windKey">
+    <span class="name">Wind</span>
+    <span class="ramp wind" aria-hidden="true"></span>
+    <span class="ends"><span>Calm</span><span>35 km/h</span></span>
+  </div>
+  <div class="scale" id="rainKey">
+    <span class="name">Rain</span>
+    <span class="ramp rain" aria-hidden="true"></span>
+    <span class="ends"><span>Light</span><span>Heavy</span></span>
+  </div>
   <hr>
   <div id="update">
-    <button id="reload" class="text">Update now</button>
+    <button id="reload" class="text">Refresh now</button>
     <span class="st">
       <svg id="updRing" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="8" class="track"/><circle cx="10" cy="10" r="8" class="arc" pathLength="100"/></svg>
       <span id="updWhen" role="status"></span>
     </span>
   </div>
+  <button id="privacy" class="text">Privacy</button>
 </section>
 
 <section id="feeds" class="glass" hidden>
@@ -120,15 +138,15 @@
      The hospital is Hospital Dr. Nélio Mendonça, Funchal, the public hospital for emergencies (visitmadeira.com). -->
 <section id="sos" class="glass" hidden role="dialog" aria-label="Emergency numbers">
   <div class="head"><span class="title">Emergency</span><button id="sosClose" class="x" aria-label="Close">×</button></div>
-  <a class="call main" href="tel:112">
+  <a class="call main" data-track="call112" href="tel:112">
     <span class="num">112</span>
     <span class="what"><b>Ambulance, fire, police</b><span>Mountain and sea rescue too. Free from any phone.</span></span>
   </a>
-  <a class="call" href="tel:+351800250250">
+  <a class="call" data-track="callPoison" href="tel:+351800250250">
     <span class="what"><b>Poison information</b><span>800 250 250, free, day and night</span></span>
     <svg class="go" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z" fill="currentColor"/></svg>
   </a>
-  <a class="call" href="https://www.google.com/maps/search/?api=1&amp;query=Hospital+Dr.+N%C3%A9lio+Mendon%C3%A7a+Funchal" target="_blank" rel="noopener">
+  <a class="call" data-track="hospital" href="https://www.google.com/maps/search/?api=1&amp;query=Hospital+Dr.+N%C3%A9lio+Mendon%C3%A7a+Funchal" target="_blank" rel="noopener">
     <span class="what"><b>Hospital</b><span>Main A&amp;E, Funchal. For an ambulance, call 112</span></span>
     <svg class="go" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 2.5 20 21l-8-4-8 4z" fill="currentColor" transform="rotate(45 12 12)"/></svg>
   </a>
@@ -143,6 +161,9 @@
     <div id="pipeGraph"></div>
   </div>
 </div>
+
+<!-- the cookie question: asked once, after the map has appeared; see src/usage.js -->
+<section id="consent" class="glass" hidden role="dialog" aria-label="Cookies"></section>
 
 <div id="credits">Forecast <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, airport reports NOAA AWC, terrain Mapzen, trails © OpenStreetMap contributors, webcams NetMadeira and Madeira-Web</div>
 
