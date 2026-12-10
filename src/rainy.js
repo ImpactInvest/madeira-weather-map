@@ -5,7 +5,8 @@ import { GRID_NX, GRID_NY, TIMEZONE } from './config.js';
 // Real places, checked against Visit Madeira, the Regional Directorate of Culture, the places' own
 // sites, Time Out and local guides (Dec 2026): the island's best known rainy day places, with a little
 // character. `about` is what the card says, `url` the place's own page (or its Visit Madeira page)
-// where there is one, `photos` free-licensed pictures with their credit. `side` is the side of the
+// where there is one, `photos` free-licensed pictures from Wikimedia Commons (saved
+// small in assets/places/) with their author, licence and Commons page. `side` is the side of the
 // island: the south coast often stays dry while rain sits on the mountains and the north.
 // (The São Vicente lava caves are left out: closed since 2020, still shut in Dec 2026.)
 export const GROUPS = [
@@ -17,12 +18,21 @@ export const GROUPS = [
 const VM = 'https://visitmadeira.com/en/';
 export const PLACES = [
   { group: 'see', name: 'Museu CR7', town: 'Funchal', side: 'south',
+    photos: [
+      { src: 'assets/places/cr7-1.webp', credit: 'Dietmar Rabich, CC BY-SA 4.0', page: 'https://commons.wikimedia.org/wiki/File:Funchal_(Madeira,_Portugal),_Museu_CR7_--_2025_--_1314.jpg' },
+      { src: 'assets/places/cr7-2.webp', credit: 'Tkotw12, CC BY-SA 4.0', page: 'https://commons.wikimedia.org/wiki/File:CR7_Museum_Funchal.jpg' } ],
     about: "Cristiano Ronaldo's trophies and shirts, in the city where he grew up, a short walk from the marina.",
     url: `${VM}what-to-do/culture-passionates/heritage/museums/cr7-museum/` },
   { group: 'see', name: "Blandy's Wine Lodge", town: 'Funchal', side: 'south',
+    photos: [
+      { src: 'assets/places/blandys-1.webp', credit: 'H. Zell, CC BY-SA 3.0', page: 'https://commons.wikimedia.org/wiki/File:Blandy%27s_Wine_Lodge_-_Funchal_01.jpg' },
+      { src: 'assets/places/blandys-2.webp', credit: 'H. Zell, CC BY-SA 3.0', page: 'https://commons.wikimedia.org/wiki/File:Blandy%27s_Wine_Lodge_-_Funchal_03.jpg' } ],
     about: 'Madeira wine ageing in old casks in a former monastery in the city centre. Guided tours end with a tasting.',
     url: 'https://blandyswinelodge.com/en/home/' },
   { group: 'see', name: 'Monte Palace Madeira', town: 'Monte', side: 'south',
+    photos: [
+      { src: 'assets/places/monte-palace-1.webp', credit: 'Otto Domes, CC BY-SA 4.0', page: 'https://commons.wikimedia.org/wiki/File:Madeira_Museum_Tropischer_Garten-0179.jpg' },
+      { src: 'assets/places/monte-palace-2.webp', credit: 'muffinn, CC BY 2.0', page: 'https://commons.wikimedia.org/wiki/File:Madeira_-_Monte_Palace_-_African_sculptures_(32649763334).jpg' } ],
     about: 'Take the cable car up to Monte for a museum of minerals, gems and modern art beneath a tropical garden.',
     url: 'https://montepalacemadeira.com/en/' },
   { group: 'see', name: '3D Fun Art Museum', town: 'Funchal', side: 'south',
@@ -32,6 +42,9 @@ export const PLACES = [
     about: "Life-size whales and dolphins, and the story of the island's whaling days, in the old whaling village of Caniçal.",
     url: `${VM}what-to-do/culture-passionates/heritage/museums/whale-museum/` },
   { group: 'see', name: 'Aquário da Madeira', town: 'Porto Moniz', side: 'north',
+    photos: [
+      { src: 'assets/places/aquario-1.webp', credit: 'Allie Caulfield, CC BY 2.0', page: 'https://commons.wikimedia.org/wiki/File:Tubar%C3%A3o_entre_cardumes_no_Aqu%C3%A1rio_da_Madeira_(5546439620).jpg' },
+      { src: 'assets/places/aquario-2.webp', credit: 'Andrew Bone, CC BY 2.0', page: 'https://commons.wikimedia.org/wiki/File:Forte_de_S%C3%A3o_Jo%C3%A3o_Baptista_e_entrada_do_Aqu%C3%A1rio_da_Madeira_no_Porto_Moniz_(54285187514).jpg' } ],
     about: "The sea life of Madeira's waters, inside a replica of an old fort beside the Porto Moniz lava pools.",
     url: `${VM}where-to-go/madeira/north-coast/porto-moniz/madeira-aquarium/` },
   { group: 'poncha', name: 'Taberna da Poncha', town: 'Serra de Água', side: 'south',
@@ -45,12 +58,19 @@ export const PLACES = [
   { group: 'poncha', name: 'Bar Number Two', town: 'Câmara de Lobos', side: 'south',
     about: 'A terrace bar on the fishing bay of Câmara de Lobos, with flavours you will not find elsewhere, from pitanga to mint.' },
   { group: 'poncha', name: 'Engenhos do Norte', town: 'Porto da Cruz', side: 'north',
+    photos: [
+      { src: 'assets/places/engenhos-1.webp', credit: 'Andrew Bone, CC BY 2.0', page: 'https://commons.wikimedia.org/wiki/File:Barris_de_rum_nos_Engenhos_do_Norte_no_Porto_da_Cruz_em_2025_(54286277617).jpg' },
+      { src: 'assets/places/engenhos-2.webp', credit: 'Andrew Bone, CC BY 2.0', page: 'https://commons.wikimedia.org/wiki/File:Entrada_dos_Engenhos_do_Norte_no_Porto_da_Cruz_em_2025_(54287590010).jpg' } ],
     about: 'A working rum mill by the sea in Porto da Cruz. Poncha made with its own rum, and aged rum to taste.',
     url: `${VM}where-to-go/madeira/east-coast/machico/engenho-do-norte/` },
   { group: 'spa', name: 'Laurea Spa', town: 'Funchal', place: 'Savoy Palace, Funchal', side: 'south',
+    photos: [
+      { src: 'assets/places/savoy-1.webp', credit: 'Ben Salter, CC BY 2.0', page: 'https://commons.wikimedia.org/wiki/File:Piscina_panor%C3%A2mica_do_Savoy_Palace_sobre_a_ba%C3%ADa_do_Funchal_(51944759162).jpg' } ],
     about: 'The spa of the Savoy Palace. A day pass for visitors includes the wellness circuit and a light lunch. Book ahead by phone.',
     url: 'https://www.savoysignature.com/savoypalacehotel/en/spa' },
   { group: 'spa', name: 'Maré Spa', town: 'Funchal', place: "Reid's Palace, Funchal", side: 'south',
+    photos: [
+      { src: 'assets/places/reids-1.webp', credit: 'Dr. Thomas Liptak, CC BY-SA 4.0', page: 'https://commons.wikimedia.org/wiki/File:Funchal,_Reid%E2%80%99s_Palace_(from_Ribeiro_Seco).jpg' } ],
     about: "The spa of Reid's Palace, the grand hotel on the cliff, with sea views, a sauna and a steam room.",
     url: 'https://www.belmond.com/en/hotels/europe/portugal/reids-palace-madeira/wellness' },
   { group: 'spa', name: 'Thalasso Sea Spa', town: 'Funchal', place: 'VidaMar Resort, Funchal', side: 'south',
@@ -58,9 +78,15 @@ export const PLACES = [
   { group: 'play', name: 'Go Kart Madeira', town: 'Água de Pena', side: 'south',
     about: 'An indoor kart track in the Água de Pena sports park near Machico, with races from 10 minutes.' },
   { group: 'play', name: 'Casino da Madeira', town: 'Funchal', side: 'south',
+    photos: [
+      { src: 'assets/places/casino-1.webp', credit: 'Jörg Schmalenberger, CC BY-SA 3.0', page: 'https://commons.wikimedia.org/wiki/File:Casino-Funchal.jpg' },
+      { src: 'assets/places/casino-2.webp', credit: 'Rob Oo, CC BY 4.0', page: 'https://commons.wikimedia.org/wiki/File:Rien_ne_va_plus_(55066681456).jpg' } ],
     about: 'The casino Oscar Niemeyer designed, with bars, restaurants and a nightclub. Open every day from 3 pm.',
     url: `${VM}what-to-do/experiencing-the-city-of-funchal/entertainment/nightlife/casino-madeira` },
   { group: 'play', name: 'Mercado dos Lavradores', town: 'Funchal', side: 'south',
+    photos: [
+      { src: 'assets/places/mercado-1.webp', credit: 'Dietmar Rabich, CC BY-SA 4.0', page: 'https://commons.wikimedia.org/wiki/File:Funchal_(Madeira,_Portugal),_Mercado_dos_Lavradores_--_2025_--_0995.jpg' },
+      { src: 'assets/places/mercado-2.webp', credit: 'Dietmar Rabich, CC BY-SA 4.0', page: 'https://commons.wikimedia.org/wiki/File:Funchal_(Madeira,_Portugal),_Mercado_dos_Lavradores_--_2025_--_0997.jpg' } ],
     about: 'Funchal\'s covered market: exotic fruit, flowers, and a fish hall with the black scabbardfish. Closed on Sundays.',
     url: `${VM}what-to-do/culture-passionates/heritage/monuments-and-architecture/mercado-dos-lavradores` },
 ].map((p) => ({ photos: [], ...p }));

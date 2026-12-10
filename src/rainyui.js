@@ -56,13 +56,21 @@ export function createRainy({ show, hide, isOpen, getData, getTime }) {
       ${ordered(outlook).map((g) => `<section class="kind kind-${g.id}"><h3><span class="ic">${ICONS[g.icon]}</span>${esc(g.title)}</h3><ul class="places">${g.places.map((p) => `<li><button class="place" data-i="${PLACES.indexOf(p)}" data-side="${p.side}"><span class="pn">${esc(p.name)}</span><span class="go">${CHEVRON}</span></button></li>`).join('')}</ul></section>`).join('')}`;
     if (swap) { list.classList.remove('fresh'); void list.offsetWidth; list.classList.add('fresh'); }
   }
+  // Photo credits under the pictures, each one linked to its Commons page (author and licence, as the
+  // licences ask). Two photos by the same author share one credit.
+  function credits(photos) {
+    const seen = new Map();
+    for (const ph of photos) if (!seen.has(ph.credit)) seen.set(ph.credit, ph.page);
+    return `${photos.length > 1 ? 'Photos' : 'Photo'}: ${[...seen].map(([c, page]) => page ? `<a href="${esc(page)}" target="_blank" rel="noopener">${esc(c)}</a>` : esc(c)).join('; ')}`;
+  }
   function pick(p) {
     picked = p;
     if (p) {
       detail.setAttribute('aria-label', p.name);
       detail.innerHTML = `<div class="head"><h2>${esc(p.name)}</h2><button class="x" data-back aria-label="Back to the list">×</button></div>
         <p class="town">${esc(p.place || p.town)}</p>
-        ${p.photos.length ? `<div class="photos">${p.photos.slice(0, 2).map((ph) => `<figure><img src="${esc(ph.src)}" alt="" loading="lazy" decoding="async" onerror="this.parentNode.classList.add('gone')"><figcaption>${esc(ph.credit)}</figcaption></figure>`).join('')}</div>` : ''}
+        ${p.photos.length ? `<div class="photos">${p.photos.slice(0, 2).map((ph) => `<figure><img src="${esc(ph.src)}" alt="" loading="lazy" decoding="async" onerror="this.parentNode.classList.add('gone')"></figure>`).join('')}</div>
+        <p class="credit">${credits(p.photos.slice(0, 2))}</p>` : ''}
         <p class="about">${esc(p.about)}</p>
         <div class="acts"><a class="act main" href="${esc(mapsUrl(p))}" target="_blank" rel="noopener">Directions</a>${p.url ? `<a class="act" href="${esc(p.url)}" target="_blank" rel="noopener">Find out more</a>` : ''}</div>`;
       detail.scrollTop = 0;

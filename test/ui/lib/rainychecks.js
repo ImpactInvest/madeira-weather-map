@@ -117,10 +117,26 @@ window.__rainyChecks = async function ({ tap } = {}) {
     let du = null; try { du = new URL(dir.href); } catch { /* none */ }
     check('Directions opens Google Maps directions, in a new tab', du && du.host === 'www.google.com' && du.pathname === '/maps/dir/' && du.searchParams.get('destination') && outLink(dir), dir?.href);
     check('Find out more opens the official page, in a new tab', more && /^https:/.test(more.href) && !/google\./.test(more.href) && outLink(more), more?.href);
+    // with a photo the card can be taller than a small phone's panel: it scrolls, so scroll to the buttons first
+    sheet.scrollTop = sheet.scrollHeight; await wait(100);
     const acts = [...sheet.querySelectorAll('.act')].map(box);
     check('the buttons are big enough to tap, inside the card, apart from each other', acts.every((b) => b.height >= 44 && b.left >= sr.left && b.right <= sr.right + 0.5 && b.bottom <= sr.bottom + 0.5) && !overlap(acts[0], acts[1] || { left: 0, right: 0, top: 0, bottom: 0 }), acts.map((b) => `${b.width.toFixed(0)}x${b.height.toFixed(0)}`).join(' '));
-    const cut2 = [...sheet.querySelectorAll('h2, .town, .about, .act, figcaption')].filter((e) => e.scrollWidth > e.clientWidth + 1 || box(e).right > sr.right + 0.5);
+    sheet.scrollTop = 0; await wait(100);
+    const cut2 = [...sheet.querySelectorAll('h2, .town, .about, .act, .credit')].filter((e) => e.scrollWidth > e.clientWidth + 1 || box(e).right > sr.right + 0.5);
     check('no text in the card is cut off', !cut2.length, cut2.map((e) => e.textContent.slice(0, 30)).join(' | '));
+    // photos: free-licensed, they load, they sit inside the card above the words, each credited and linked
+    const photoOk = async (n) => {
+      const imgs = [...sheet.querySelectorAll('.photos img')];
+      await until(() => imgs.every((im) => im.complete), 6000);
+      const cr = sheet.querySelector('.credit'), links = cr ? [...cr.querySelectorAll('a')] : [];
+      const fr = imgs.map((im) => box(im.parentNode)), ab = box(sheet.querySelector('.about'));
+      check(`${sheet.querySelector('h2').textContent}: ${n} photo${n > 1 ? 's' : ''}, loaded, inside the card, above the words`, imgs.length === n && imgs.every((im) => im.naturalWidth >= 600 && !im.parentNode.classList.contains('gone'))
+        && fr.every((f) => f.left >= sr.left - 0.5 && f.right <= sr.right + 0.5 && f.bottom <= ab.top && f.height >= 60) && !(n === 2 && overlap(fr[0], fr[1])),
+        imgs.map((im) => `${im.naturalWidth}x${im.naturalHeight}`).join(' '));
+      check(`${sheet.querySelector('h2').textContent}: the credit names author and licence and links to Wikimedia Commons`, cr && /^Photos?: /.test(cr.textContent) && /CC (BY|0)|Public domain/.test(cr.textContent) && links.length >= 1
+        && links.every((a) => /^https:\/\/commons\.wikimedia\.org\/wiki\/File:/.test(a.href) && outLink(a)) && box(cr).right <= sr.right + 0.5 && box(cr).bottom <= ab.top, cr?.textContent);
+    };
+    await photoOk(1);
     const hx = sheet.querySelector('[data-back]'), hh = hx && document.elementFromPoint(...centre(hx));
     check('the card has its own ×, uncovered, and the list behind it cannot be tapped', hx && (hh === hx || hx.contains(hh)) && list.inert !== false && list.getAttribute('aria-hidden') === 'true');
     // a place without an official page shows Directions only
@@ -129,6 +145,15 @@ window.__rainyChecks = async function ({ tap } = {}) {
     const plain = rows.find((a) => /Taberna da Poncha/.test(a.textContent));
     plain.click(); await until(sheetUp, 2000);
     check('a place with no official page offers Directions only', sheet.querySelectorAll('a.act').length === 1 && /Directions/.test(sheet.querySelector('a.act').textContent));
+    check('a place with no good free photo shows none, and no credit', !sheet.querySelector('.photos, .credit'));
+    esc(); await until(sheetDown, 2000);
+    rows.find((a) => /Museu CR7/.test(a.textContent)).click(); await until(sheetUp, 2000);
+    await photoOk(2);
+    // every photo in the guide is there to load, at least 600 px wide
+    const { PLACES } = await import(new URL('src/rainy.js', location.href).href);
+    const all = PLACES.flatMap((p) => p.photos.map((ph) => ph.src));
+    const sizes = await Promise.all(all.map((src) => new Promise((res) => { const im = new Image(); im.onload = () => res(im.naturalWidth); im.onerror = () => res(0); im.src = src; })));
+    check('every photo in the guide loads', all.length >= 10 && sizes.every((w) => w >= 600), `${all.length} photos, ${sizes.filter((w) => w < 600).length} missing`);
     // Escape steps back one level: first the card, then the guide
     esc(); await until(sheetDown, 2000);
     check('Escape closes the card first, leaving the guide open', sheetDown() && !card.hidden);
