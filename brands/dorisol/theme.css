@@ -48,7 +48,7 @@ html[data-brand="dorisol"] .brand p { color: var(--grey-b); margin-top: 6px; fon
 /* the logo: DORISOL in rounded teal capitals with HOTELS widely spaced beneath, as in their header */
 html[data-brand="dorisol"] [data-branded] { display: flex; flex-direction: column; align-items: center; gap: 0; }
 html[data-brand="dorisol"] .brand h1 { gap: 0; align-items: center; }
-html[data-brand="dorisol"] [data-branded] .wm0 { text-align: center; font: 600 23px/1 "Dorisol Logo", "Fredoka", var(--sans); letter-spacing: 0.1em; margin-right: -0.1em; text-transform: uppercase; color: var(--acc-b); }
+html[data-brand="dorisol"] [data-branded] .wm0 { text-align: center; font: 600 24px/1 "Dorisol Logo", "Fredoka", var(--sans); letter-spacing: 0.1em; margin-right: -0.1em; text-transform: uppercase; color: var(--acc-b); }
 html[data-brand="dorisol"] [data-branded] .wm1 { display: block; font: 500 8.5px/1 var(--sans); letter-spacing: 0.62em; margin: 4px -0.62em 0 0; text-transform: uppercase; color: var(--ink-b); }
 
 /* the plate is taller than "Madeira", so what opens beneath it moves down too */
