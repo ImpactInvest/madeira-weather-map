@@ -1,4 +1,4 @@
-// POST /api/collect -> usage events from a visitor who tapped Allow (src/usage.js).
+// POST /api/collect -> usage events from a visitor who tapped Accept (src/usage.js).
 // The visitor is the random id in their mwm_vid cookie, which exists only after consent: a request
 // without it is dropped. The IP address and the user agent string are never stored, only the kind of
 // device, the browser family and the country (from Vercel's edge). {forget: true} deletes everything

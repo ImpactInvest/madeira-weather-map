@@ -43,13 +43,15 @@ window.__consentChecks = async function ({ tap } = {}) {
     check('the card stays on screen', c.left >= 0 && c.right <= W + 0.5 && c.top >= 0 && c.bottom <= H, `${Math.round(c.left)},${Math.round(c.top)} to ${Math.round(c.right)},${Math.round(c.bottom)} in ${W}x${H}`);
     check('the card sits above the timeline, not over it', c.bottom <= tl.top - 4, `card bottom ${Math.round(c.bottom)}, timeline top ${Math.round(tl.top)}`);
     const no = $('consentNo'), yes = $('consentYes'), nb = no.getBoundingClientRect(), yb = yes.getBoundingClientRect();
-    check('No thanks and Allow are the same size (an equal choice)', Math.abs(nb.width - yb.width) < 1 && Math.abs(nb.height - yb.height) < 1, `${Math.round(nb.width)}x${Math.round(nb.height)} vs ${Math.round(yb.width)}x${Math.round(yb.height)}`);
+    check('Decline and Accept are the same size (an equal choice)', Math.abs(nb.width - yb.width) < 1 && Math.abs(nb.height - yb.height) < 1, `${Math.round(nb.width)}x${Math.round(nb.height)} vs ${Math.round(yb.width)}x${Math.round(yb.height)}`);
     check('both answers are comfortable targets', nb.height >= 40 && yb.height >= 40, `${Math.round(nb.height)} px`);
     const hit = document.elementFromPoint(...mid(yes));
     check('nothing covers the answers', hit === yes && document.elementFromPoint(...mid(no)) === no, hit && (hit.id || hit.className));
     const clipped = [...card.querySelectorAll('p, button')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > c.right + 0.5).map((e) => e.textContent.slice(0, 20));
     check('no text in the card is cut off', !clipped.length, clipped.join(' | '));
     check('the card says what is kept and for how long', /cookie/i.test(card.textContent) && /13 months/.test(card.textContent));
+    check('the answers are Accept and Decline', $('consentYes').textContent === 'Accept' && $('consentNo').textContent === 'Decline');
+    check('it never asks to count the visit', !/count your visit/i.test(card.textContent));
     check('it uses no long dash or middle dot', !/[—·]/.test(card.textContent));
 
     // it steps aside while the emergency numbers are open
@@ -60,15 +62,15 @@ window.__consentChecks = async function ({ tap } = {}) {
     await wait(700);
     check('and comes back after', +getComputedStyle(card).opacity > 0.95, getComputedStyle(card).opacity);
 
-    // No thanks
+    // Decline
     await tapEl($('consentNo'));
-    check('No thanks closes the card', await until(() => card.hidden));
-    check('No thanks stores only the answer', cookie('mwm_consent') === 'no' && !cookie('mwm_vid'), document.cookie);
+    check('Decline closes the card', await until(() => card.hidden));
+    check('Decline stores only the answer', cookie('mwm_consent') === 'no' && !cookie('mwm_vid'), document.cookie);
     await tapEl($('play')); await wait(200); await tapEl($('play')); await wait(200);
     S.usage.flush(); await wait(300);
-    check('after No thanks nothing is sent', !sent.length, sent.length + ' sent');
+    check('after Decline nothing is sent', !sent.length, sent.length + ' sent');
 
-    // Allow, from Privacy in Layers
+    // Accept, from Privacy in Layers
     await tapEl($('layersBtn')); await wait(500);
     const pv = $('privacy');
     check('Layers has a Privacy button', pv && pv.getBoundingClientRect().height > 0);
@@ -77,30 +79,30 @@ window.__consentChecks = async function ({ tap } = {}) {
     check('Privacy can be reached inside the Layers sheet', pr.top >= lr.top - 0.5 && pr.bottom <= lr.bottom + 0.5 && pr.bottom <= innerHeight, `${Math.round(pr.top)}-${Math.round(pr.bottom)} in ${Math.round(lr.top)}-${Math.round(lr.bottom)}`);
     await tapEl(pv);
     check('Privacy opens the question again', await until(open));
-    check('it says counting is off', /off/i.test(card.querySelector('.ask').textContent), card.querySelector('.ask').textContent);
+    check('it says cookies were declined', /declined/i.test(card.querySelector('.ask').textContent), card.querySelector('.ask').textContent);
     await wait(500);
     await tapEl($('consentYes'));
     await until(() => card.hidden);
-    check('Allow sets a random visitor cookie', /^[a-f0-9]{24}$/.test(cookie('mwm_vid') || '') && cookie('mwm_consent') === 'yes', document.cookie);
+    check('Accept sets a random visitor cookie', /^[a-f0-9]{24}$/.test(cookie('mwm_vid') || '') && cookie('mwm_consent') === 'yes', document.cookie);
     await tapEl($('layersBtn')); await wait(400);
     await tapEl($('layersBtn')); await wait(400);
     S.usage.flush(); await wait(400);
     const evs = sent.flatMap((t) => { try { return JSON.parse(t).e || []; } catch { return []; } });
-    check('after Allow, a visit is started', evs.some((e) => e.k === 'start'), evs.map((e) => e.k).join(','));
-    check('after Allow, taps are counted by name', evs.filter((e) => e.k === 'tap' && e.n === 'layersBtn').length >= 2, evs.filter((e) => e.k === 'tap').map((e) => e.n).join(','));
+    check('after Accept, a visit is started', evs.some((e) => e.k === 'start'), evs.map((e) => e.k).join(','));
+    check('after Accept, taps are counted by name', evs.filter((e) => e.k === 'tap' && e.n === 'layersBtn').length >= 2, evs.filter((e) => e.k === 'tap').map((e) => e.n).join(','));
     check('the answer buttons themselves are not counted', !evs.some((e) => e.k === 'tap' && /^consent/.test(e.n || '')));
     check('nothing personal is sent (no page address, no text typed)', !sent.some((t) => /location|href|cookie/i.test(t)));
 
-    // Turn off: consent withdrawn, data deleted
+    // Decline: consent withdrawn, data deleted
     sent.length = 0;
     S.usage.ask();
     await until(open); await wait(500);
-    check('with counting on, the card offers to turn it off', $('consentNo').textContent === 'Turn off' && /deletes/.test(card.textContent));
+    check('with cookies accepted, the card says Decline deletes the data', $('consentNo').textContent === 'Decline' && /deletes/.test(card.textContent));
     await tapEl($('consentNo'));
     await until(() => card.hidden);
     await wait(300);
-    check('turning it off asks the server to delete what it has', sent.some((t) => /"forget":true/.test(t)), sent.join(' | '));
-    check('turning it off stores No', cookie('mwm_consent') === 'no');
+    check('declining asks the server to delete what it has', sent.some((t) => /"forget":true/.test(t)), sent.join(' | '));
+    check('declining stores No', cookie('mwm_consent') === 'no');
     check('and the visitor cookie goes', await until(() => !cookie('mwm_vid'), 3000), document.cookie);
   } catch (e) {
     check('consent checks ran without an error', false, e.message);

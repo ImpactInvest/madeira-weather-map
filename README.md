@@ -61,6 +61,17 @@ Database tables: `forecast_runs` (7 days), `observations` (90 days), `verificati
 
 Method, formulas and sources: [docs/METHOD.md](docs/METHOD.md).
 
+## Privacy and usage counting
+
+Nothing about a visitor is stored or sent until they tap Accept on the cookie card (`src/usage.js`).
+After Accept, a first-party cookie (`mwm_vid`, a random id, 13 months) lets the app count visits, taps on
+each control, time with the app on screen, load time and browser errors, sent to `/api/collect` and kept
+in the app's own Postgres (`usage_events`) for 13 months. No IP address or user agent string is stored,
+only the kind of device, the browser family and the country. Decline stores only the answer. Layers,
+Privacy changes the answer; declining after accepting deletes everything stored under that cookie.
+Every request to the app's API is logged with its status and time (`api_requests`, 90 days) so server
+errors show up on the owner's dashboard, which reads these tables through the Neon connector.
+
 ## Cost
 
 Free tiers throughout: Vercel Hobby (static site + three small functions), Neon free plan, Open-Meteo without a key, NOAA aviation weather API.

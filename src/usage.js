@@ -1,11 +1,11 @@
 // Usage counting, only with the visitor's consent (GDPR and the ePrivacy rules on cookies).
 //
-// Nothing is stored on the device and nothing is sent until the visitor taps Allow. Then a
+// Nothing is stored on the device and nothing is sent until the visitor taps Accept. Then a
 // first-party cookie (mwm_vid, a random id, 13 months) tells one visit from the next, and the app
 // sends, in small batches to its own server (/api/collect, Postgres in Frankfurt): which controls
 // are tapped, how long the app is in use, how fast it loaded and any error it hit. The server adds
 // the kind of device and the country, never the IP address. No third party sees any of it.
-// No thanks stores only that answer (the mwm_consent cookie, so the question is not asked again).
+// Decline stores only that answer (the mwm_consent cookie, so the question is not asked again).
 // Changing the answer later (Layers, Privacy) withdraws consent and deletes what was collected.
 
 const YEAR13 = 400 * 86400; // 13 months, the longest a consent cookie should last (CNIL guidance)
@@ -94,9 +94,9 @@ export function createUsage({ show, hide }) {
   // ---------- the question
   function render(changing) {
     const yes = consent() === 'yes';
-    card.innerHTML = `<p class="ask">${changing ? (yes ? 'You allow anonymous usage counting.' : 'Usage counting is off.') : 'May we count your visit?'}</p>
-      <p class="more">A cookie lets us see which parts of the map are used and how long, so we can make it better. No ads, nothing shared, nothing about who you are. Kept 13 months.${changing && yes ? ' Turning it off deletes what we have.' : ''}</p>
-      <div class="row"><button id="consentNo" class="pill">${changing && yes ? 'Turn off' : 'No thanks'}</button><button id="consentYes" class="pill solid">${changing && yes ? 'Keep on' : 'Allow'}</button></div>`;
+    card.innerHTML = `<p class="ask">${changing ? (yes ? 'Cookies accepted' : 'Cookies declined') : 'Cookies'}</p>
+      <p class="more">We use one cookie to see which parts of the map are used, so we can make it better. No ads, nothing shared, nothing about who you are. Kept 13 months.${changing && yes ? ' Declining now deletes what we have.' : ''}</p>
+      <div class="row"><button id="consentNo" class="pill">Decline</button><button id="consentYes" class="pill solid">Accept</button></div>`;
     $('consentNo').onclick = () => answer(false);
     $('consentYes').onclick = () => answer(true);
   }
