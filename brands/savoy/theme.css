@@ -52,6 +52,12 @@ html[data-brand="savoy"] .brand { --halo: 0 0 1px rgba(255, 255, 255, 0.95), 0 0
 html[data-brand="savoy"] .brand h1 { text-shadow: none; }
 html[data-brand="savoy"] .brand h1 .wm0, html[data-brand="savoy"] .brand h1 .wm1 { text-shadow: var(--halo); }
 html[data-brand="savoy"] .brand p { color: var(--grey); margin-top: 6px; font: 500 12px/16px var(--sans); letter-spacing: 0.02em; text-shadow: var(--halo); }
+/* at night the map is dark: the logo turns white, as on the welcome screen, with a soft dark halo */
+html[data-brand="savoy"] body.dark .brand { --halo: 0 1px 2px rgba(10, 12, 28, 0.6), 0 0 12px rgba(10, 12, 28, 0.55); }
+html[data-brand="savoy"] body.dark .brand h1 .wm0 { color: #fff; }
+html[data-brand="savoy"] body.dark .brand h1 .wm1 { color: #e6d2ae; }
+html[data-brand="savoy"] body.dark .brand p { color: rgba(255, 255, 255, 0.85); }
+html[data-brand="savoy"] .brand h1 .wm0, html[data-brand="savoy"] .brand h1 .wm1, html[data-brand="savoy"] .brand p { transition: color 0.6s ease, text-shadow 0.6s ease; }
 
 /* the logo: SAVOY in widely spaced serif capitals, "signature" beneath it in script, in bronze */
 html[data-brand="savoy"] [data-branded] { display: flex; flex-direction: column; align-items: center; gap: 0; }

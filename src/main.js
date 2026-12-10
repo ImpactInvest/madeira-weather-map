@@ -212,6 +212,7 @@ function setTime(t, fromSlider) {
   spotTemps(i0, mix);
   const sp = sunPosition(S.t, ISLAND.lat, ISLAND.lon);
   S.view.setSun(sunVector(sp), sp.altitude, moonState(S.t, ISLAND.lat, ISLAND.lon));
+  if (document.body.classList.contains('dark') !== sp.altitude < -3) document.body.classList.toggle('dark', sp.altitude < -3); // the map shows night: what sits on it can turn light
   S.view.setStars(starMatrix(S.t, ISLAND.lat, ISLAND.lon));
   S.wind.setGain(0.2 + 0.4 * Math.min(Math.max((sp.altitude + 4) / 14, 0), 1));
   // fine cloud texture slides along with the low-level wind

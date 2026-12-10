@@ -42,6 +42,14 @@ window.__brandChecks = async ({ tap }) => {
   const corner = $('top').querySelector('.brand'), plate = getComputedStyle(corner).backgroundColor.match(/[\d.]+/g)?.map(Number) || [];
   const solid = plate.length >= 3 && (plate[3] ?? 1) >= 0.8, halo = getComputedStyle(corner.querySelector('.wm0')).textShadow;
   check('the logo reads over any sky (a plate or a halo)', solid || (halo && halo !== 'none'), `plate ${getComputedStyle(corner).backgroundColor}, letters ${halo}`);
+  if (!solid) { // with no plate, a night map turns the logo light (body.dark, set from the sun)
+    const lum = () => { const c = getComputedStyle(corner.querySelector('.wm0')).color.match(/[\d.]+/g).map(Number); return (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255; };
+    const had = document.body.classList.contains('dark'), wmEl = corner.querySelector('.wm0'), tr = wmEl.style.transition;
+    wmEl.style.transition = 'none';
+    document.body.classList.remove('dark'); const day = lum(); document.body.classList.add('dark'); const night = lum();
+    document.body.classList.toggle('dark', had); wmEl.style.transition = tr;
+    check('at night the logo turns light, by day it is dark', night > 0.8 && day < 0.4, `day ${day.toFixed(2)}, night ${night.toFixed(2)}`);
+  }
   // what opens under the corner starts below the plate: the rainy day card (full width on a phone)
   const line = $('top').querySelector('.brand').getBoundingClientRect(); // the corner, plate and all
   $('rainBtn').click(); await until(() => !$('rainCard').hidden, 5000); await sleep(500);
