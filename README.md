@@ -50,7 +50,7 @@ flowchart LR
   VF --> CAM[Webcam layer]
 ```
 
-One server pipeline (`server/pipeline.js`) runs when someone taps **Update now** in the app's options, and once a day at midday (the forecast itself is refreshed every two hours, within a hard call budget, see the method notes): fetch forecast → fetch airport reports → fetch and analyse webcam frames → compare forecast with observations → store everything. The browser reads the result from two endpoints and builds the 3D clouds locally.
+One server pipeline (`server/pipeline.js`) runs when someone taps **Refresh now** in the app's options, and once a day at midday (the forecast itself is refreshed every two hours, within a hard call budget, see the method notes): fetch forecast → fetch airport reports → fetch and analyse webcam frames → compare forecast with observations → store everything. The browser reads the result from two endpoints and builds the 3D clouds locally.
 
 | Endpoint | Returns |
 | --- | --- |
