@@ -49,13 +49,13 @@ html[data-brand="cardoso"] [data-branded] .wm2 { display: block; font: 600 8px/1
 html[data-brand="cardoso"] [data-branded] .wm2::before { content: ""; position: absolute; left: 0; top: 0; width: 18px; height: 1.5px; background: #f9423a; }
 
 /* the plate is taller than "Madeira", so what opens beneath it moves down too */
-html[data-brand="cardoso"] #feeds { top: 110px; max-height: calc(100dvh - 230px); }
+html[data-brand="cardoso"] #feeds { top: 114px; max-height: calc(100dvh - 230px); }
 @media (max-width: 760px) {
   html[data-brand="cardoso"] #feeds { max-height: 40vh; }
-  html[data-brand="cardoso"] #banner { top: 108px; }
+  html[data-brand="cardoso"] #banner { top: 112px; }
 }
 /* on a phone the rainy day card spans the width: it opens under the plate */
-@media (max-width: 760px) { html[data-brand="cardoso"] #rainCard { top: 108px; max-height: calc(100dvh - var(--tl-top, 106px) - 120px); } }
+@media (max-width: 760px) { html[data-brand="cardoso"] #rainCard { top: 112px; max-height: calc(100dvh - var(--tl-top, 106px) - 120px); } }
 
 /* ---------- panels: light glass, ink text, coral details */
 html[data-brand="cardoso"] .sw i { background: rgba(4, 28, 44, 0.16); }
