@@ -126,7 +126,8 @@ def run_profile(name, size, phone, sizes, port, shots):
             results.append((name, f'layout with {label}: no text overlaps or leaves the screen', not bad, '; '.join(bad)))
             shot(f"5-{label.replace(' ', '-')}")
         d.execute_script("document.getElementById('trailCard').hidden || document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}))")
-        for label, js in [('layers', "document.getElementById('layersBtn').click()"),
+        # the layers open with the temperatures on: the key, and the spots' temperature pills on the map
+        for label, js in [('layers', "const t=document.getElementById('lTemps'); if (!t.checked) t.click(); document.getElementById('layersBtn').click()"),
                           ('rainy day guide', "document.getElementById('layersBtn').click(); document.getElementById('rainBtn').click()"),
                           ('emergency numbers', "document.getElementById('rainBtn').click(); document.getElementById('sosBtn').click()")]:
             d.execute_script(js); time.sleep(2)

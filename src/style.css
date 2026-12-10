@@ -89,10 +89,10 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .key.cam[data-sky="partly"]::after { background: #9fd0ee; }
 .key.cam[data-sky="cloudy"]::after { background: #aeb4bd; }
 .key.cam[data-sky="incloud"]::after { background: #fff; box-shadow: 0 0 0 2.5px rgba(255, 255, 255, 0.35); }
-/* the sky colours of the webcam dots open below the switch while the webcams are on */
-.fold { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 0.32s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.25s ease; }
-.fold.open { grid-template-rows: 1fr; opacity: 1; }
-.fold-in { overflow: hidden; min-height: 0; }
+/* the sky colours of the webcam dots open below the switch while the webcams are on (max-height
+   glides in every Safari; a grid-row transition would jump before Safari 17.4) */
+.fold { max-height: 0; overflow: hidden; opacity: 0; transition: max-height 0.36s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.25s ease; }
+.fold.open { max-height: 64px; opacity: 1; }
 .skies { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 8px; padding: 0 0 6px 0; color: var(--dim); font: 500 var(--t-caption1); letter-spacing: var(--ls-caption1); }
 .skies > span { display: flex; align-items: center; white-space: nowrap; }
 .skies .key { width: 16px; margin-right: 6px; }

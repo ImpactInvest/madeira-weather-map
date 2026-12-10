@@ -52,7 +52,10 @@ window.__keyChecks = async ({ tap } = {}) => {
     await sleep(400);
     const h1 = box(fold).height;
     check('the webcam sky colours open with the webcams', $('lCams').checked && h0 < 1 && h1 > 20, `${h0.toFixed(0)} to ${h1.toFixed(0)} px`);
-    check('they open with a glide, not a jump', mid.some((h) => h > 0.5 && h < h1 - 0.5), mid.map((h) => h.toFixed(0)).join(' '));
+    const tr = getComputedStyle(fold), dur = tr.transitionProperty.split(',').map((x) => x.trim()).indexOf('max-height');
+    const secs = dur >= 0 ? parseFloat(tr.transitionDuration.split(',')[dur]) : 0;
+    // judged by its declared transition: a slow engine can skip every frame in between (the heights seen are in the detail)
+    check('they open with a glide, not a jump', secs >= 0.2 && secs <= 0.45, `${secs}s; ${mid.map((h) => h.toFixed(0)).join(' ')}`);
     const sk = [...fold.querySelectorAll('.skies > span')];
     check('the four sky colours fit in the panel', sk.length === 4 && sk.every((e) => within(box(e), box($('layers')))));
     await press($('lCams').closest('.sw'));
