@@ -40,7 +40,7 @@ export function createRainy({ show, hide, isOpen, getData, getTime }) {
     rendered = sig;
     card.innerHTML = `<div class="head"><span class="title">Rainy day</span><button class="x" id="rainClose" aria-label="Close">×</button></div>
       <p class="lede">${esc(lede(outlook, t))}</p>
-      ${ordered(outlook).map((g) => `<h3 class="cap">${esc(g.title)}</h3><ul class="places">${g.places.map((p) => `<li><a class="place" href="${esc(mapsUrl(p))}" target="_blank" rel="noopener" data-side="${p.side}"><span class="pn">${esc(p.name)}</span><span class="pw">${esc(p.what)}</span><span class="go" aria-hidden="true">${ARROW}</span></a></li>`).join('')}</ul>`).join('')}
+      ${ordered(outlook).map((g) => `<h3 class="cap">${esc(g.title)}</h3><ul class="places">${g.places.map((p) => `<li><a class="place" data-track="rainyPlace" href="${esc(mapsUrl(p))}" target="_blank" rel="noopener" data-side="${p.side}"><span class="pn">${esc(p.name)}</span><span class="pw">${esc(p.what)}</span><span class="go" aria-hidden="true">${ARROW}</span></a></li>`).join('')}</ul>`).join('')}
 `;
     $('rainClose').onclick = () => setOpen(false);
     if (swap) { card.classList.remove('fresh'); void card.offsetWidth; card.classList.add('fresh'); }

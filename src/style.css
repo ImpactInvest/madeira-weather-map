@@ -494,3 +494,22 @@ body:not(.ready) #rainTip, body.calm #rainTip, body.feeds-open #rainTip, body.po
 @media (max-height: 480px) and (min-width: 601px) {
   #rainCard { left: auto; right: 18px; width: 330px; }
 }
+
+/* the cookie question: a quiet card just above the timeline, two equal answers */
+#consent { left: 50%; bottom: var(--above, 120px); width: min(400px, calc(100vw - 24px)); padding: 14px 16px 14px; z-index: 7;
+  transform: translate3d(-50%, 0, 0); }
+#consent:not([hidden]) { animation: rise-center 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+#consent.leaving { animation: consent-out 0.24s cubic-bezier(0.4, 0, 1, 1) both !important; }
+@keyframes consent-out { to { opacity: 0; transform: translate3d(-50%, 8px, 0); } }
+#consent .ask { margin: 0; font: 600 var(--t-headline); letter-spacing: var(--ls-headline); }
+#consent .more { margin: 4px 0 12px; color: var(--dim); font: var(--t-footnote); letter-spacing: var(--ls-footnote); }
+#consent .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#consent .pill { min-height: 40px; padding: 8px 12px; border-radius: 999px; font: 600 var(--t-subhead); letter-spacing: var(--ls-subhead);
+  background: rgba(255, 255, 255, 0.1); color: var(--fg); transition: background 0.18s ease, transform 0.15s ease; }
+#consent .pill:hover { background: rgba(255, 255, 255, 0.16); }
+#consent .pill:active { transform: scale(0.97); }
+#consent .pill.solid { background: var(--cream); color: var(--ink); }
+#consent .pill.solid:hover { background: #fff8ec; }
+/* it steps aside while the panels are hidden or another sheet is open, and comes back after */
+body.calm #consent, body.pop-open #consent, body.feeds-open #consent, #sos:not([hidden]) ~ #consent, #rainCard:not([hidden]) ~ #consent { opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
+#layers #privacy { display: block; }
