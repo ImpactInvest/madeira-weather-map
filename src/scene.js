@@ -113,6 +113,28 @@ const GLSL_VOL = `
   }
 `;
 const PRE = 'precision highp float; precision highp sampler3D;';
+// Where rain is expected the ground and the sea take a soft blue wash, deeper where it is heavier, so
+// rain reads at a glance from any height (the rain shafts under the clouds only show up close).
+// The forecast's rain is a coarse grid; the wash is that grid smoothed, fading out at its rounded edge.
+const RAIN_GLSL_COL = 'const vec3 RAIN_COL = vec3(0.17, 0.16, 0.92);'; // an indigo blue that stands out on the turquoise sea and the green land
+const GLSL_RAIN = `
+  ${RAIN_GLSL_COL}
+  uniform sampler2D uRain; uniform float uRainOn;
+  float rainAt(vec2 xz){ // mm/h
+    vec2 uv = (xz + uHalf.xz) / (2.0 * uHalf.xz);
+    vec2 n = vec2(${GRID_NX}.0, ${GRID_NY}.0);
+    vec2 tc = (vec2(uv.x, 1.0 - uv.y) * (n - 1.0) + 0.5) / n; // grid points sit on texel centres
+    return texture(uRain, tc).r * 12.0 * edgeFade(uv) * uRainOn;
+  }
+  vec3 rainWash(vec3 c, vec2 xz){
+    if (uRainOn < 0.003) return c;
+    float r = rainAt(xz);
+    float a = smoothstep(0.08, 0.5, r) * (0.5 + 0.3 * smoothstep(0.5, 4.0, r));
+    if (a <= 0.0) return c;
+    float light = dot(uAmbTop * 0.85 + uSunCol * 0.18, vec3(0.333));
+    return mix(c, RAIN_COL * light * 0.8, a);
+  }
+`;
 // The coast, shared by the sea and the land so the two meet in one soft line: signed distance to the
 // waterline in km (positive at sea), and the surf drawn on both sides of it.
 const GLSL_COAST = `
@@ -253,14 +275,16 @@ export function createScene(canvas, terrain, noise = noiseData()) {
   const volAU = { value: volA }, volBU = { value: volB };
   const mixU = { value: 0 }, halfU = { value: new THREE.Vector3(HALF_X, topY, HALF_Z) };
   const sunDirU = { value: new THREE.Vector3(0, 1, 0) };
+  // rain and its layer switch, shared by the clouds (rain shafts), the land and the sea (the wash)
+  const rainU = { uRain: { value: rainTex }, uRainOn: { value: 1 } };
 
   // --- terrain material
   const landMat = new THREE.ShaderMaterial({
-    uniforms: { ...U, ...coastU, uWater: { value: waterTex }, uVolA: volAU, uVolB: volBU, uMix: mixU, uHalf: halfU, uShape: { value: shapeTex } },
+    uniforms: { ...U, ...coastU, ...rainU, uWater: { value: waterTex }, uVolA: volAU, uVolB: volBU, uMix: mixU, uHalf: halfU, uShape: { value: shapeTex } },
     alphaToCoverage: true, // the waterline is cut smoothly, antialiased by the multisampled canvas
     vertexShader: `attribute vec3 aCol; varying vec3 vW, vN, vC;
       void main(){ vW = position; vN = normal; vC = aCol; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `${PRE} uniform sampler3D uShape; uniform sampler2D uWater; uniform float uClock; ${GLSL_COMMON} ${GLSL_VOL} ${GLSL_COAST}
+    fragmentShader: `${PRE} uniform sampler3D uShape; uniform sampler2D uWater; uniform float uClock; ${GLSL_COMMON} ${GLSL_VOL} ${GLSL_RAIN} ${GLSL_COAST}
       varying vec3 vW, vN, vC;
       void main(){
         if (vW.y < 0.0005) discard; // the sea floor skirt must never show through the water
@@ -312,6 +336,7 @@ export function createScene(canvas, terrain, noise = noiseData()) {
           float sunUp = clamp(uSunV.y * 3.0, 0.0, 1.0);
           c = mix(c, (uAmbTop + uSunCol * 0.40 * sunUp) * 0.92, foam * 0.75);
         }
+        c = rainWash(c, vW.xz);
         c = mix(c, hazeCol(rd), hazeAmt(dist, cameraPosition.y, vW.y));
         gl_FragColor = vec4(finalize(c), cover);
       }`,
@@ -326,9 +351,9 @@ export function createScene(canvas, terrain, noise = noiseData()) {
     // The sea is pushed back in depth so the land always wins. It is safe: the camera is above the
     // water, so nothing above sea level can ever be behind the water along a line of sight.
     polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 64,
-    uniforms: { ...U, ...coastU, uWater: { value: waterTex }, uVolA: volAU, uVolB: volBU, uMix: mixU, uHalf: halfU },
+    uniforms: { ...U, ...coastU, ...rainU, uWater: { value: waterTex }, uVolA: volAU, uVolB: volBU, uMix: mixU, uHalf: halfU },
     vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `${PRE} uniform sampler2D uWater; uniform float uClock; ${GLSL_COMMON} ${GLSL_VOL} ${GLSL_COAST}
+    fragmentShader: `${PRE} uniform sampler2D uWater; uniform float uClock; ${GLSL_COMMON} ${GLSL_VOL} ${GLSL_RAIN} ${GLSL_COAST}
       varying vec3 vW;
       void main(){
         vec3 V = vW - cameraPosition; float dist = length(V); vec3 rd = V / dist;
@@ -377,6 +402,7 @@ export function createScene(canvas, terrain, noise = noiseData()) {
           float foam = surf(cd, fp, t, surfNoise(p, t)) * (1.0 - smoothstep(30.0, 90.0, dist));
           c = mix(c, (uAmbTop + uSunCol * 0.40 * sunUp * lit) * 0.92, foam * 0.75);
         }
+        c = rainWash(c, p);
         c = mix(c, hazeCol(rd), hazeAmt(dist, cameraPosition.y, 0.0));
         c += (ign(gl_FragCoord.xy) - 0.5) * (1.0 / 255.0); // no banding on the big smooth gradients
         gl_FragColor = vec4(finalize(c), 1.0);
@@ -410,14 +436,14 @@ export function createScene(canvas, terrain, noise = noiseData()) {
     side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false, premultipliedAlpha: true,
     uniforms: {
       ...U,
-      uVolA: volAU, uVolB: volBU, uMix: mixU, uShape: { value: shapeTex }, uDetail: { value: detailTex }, uHeight: { value: hTex }, uRain: { value: rainTex },
+      uVolA: volAU, uVolB: volBU, uMix: mixU, uShape: { value: shapeTex }, uDetail: { value: detailTex }, uHeight: { value: hTex }, uRain: rainU.uRain,
       uHalf: halfU, uSunDir: sunDirU,
-      uDrift: { value: new THREE.Vector3() }, uClouds: { value: 1 }, uRainOn: { value: 1 }, uHigh: { value: 1 },
+      uDrift: { value: new THREE.Vector3() }, uClouds: { value: 1 }, uRainOn: rainU.uRainOn, uHigh: { value: 1 },
       uWind: { value: [0, 1, 2, 3].map(() => new THREE.Vector2()) },
     },
     vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `${PRE}
-      uniform sampler3D uShape, uDetail; uniform sampler2D uHeight, uRain;
+      uniform sampler3D uShape, uDetail; uniform sampler2D uHeight, uRain; ${RAIN_GLSL_COL}
       uniform float uClock, uClouds, uRainOn, uHigh; uniform vec2 uWind[4]; uniform vec3 uSunDir, uDrift;
       ${GLSL_COMMON} ${GLSL_VOL}
       varying vec3 vW;
@@ -529,6 +555,15 @@ export function createScene(canvas, terrain, noise = noiseData()) {
         if (alpha < 0.002) { gl_FragColor = vec4(0.0); return; }
         vec3 col = acc / alpha;
         float md = wsum / alpha;
+        // clouds that are raining take the rain's blue (the same blue the ground gets beneath them),
+        // so rain reads from above too, where the cloud would hide the ground
+        if (uRainOn > 0.003) {
+          vec3 hp = ro + rd * md;
+          vec2 huv = (hp.xz + uHalf.xz) / (2.0 * uHalf.xz), gn = vec2(${GRID_NX}.0, ${GRID_NY}.0);
+          float rr = texture(uRain, (vec2(huv.x, 1.0 - huv.y) * (gn - 1.0) + 0.5) / gn).r * 12.0 * edgeFade(huv) * uRainOn;
+          float ra = smoothstep(0.08, 0.5, rr) * (0.5 + 0.3 * smoothstep(0.5, 4.0, rr));
+          col = mix(col, vec3(0.50, 0.58, 1.35) * dot(col, vec3(0.333)), ra); // a softer slate blue on the cloud itself
+        }
         col = mix(col, hazeCol(rd), hazeAmt(md, ro.y, ro.y + rd.y * md));
         gl_FragColor = vec4(finalize(col) * alpha, alpha);
       }`,

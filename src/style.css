@@ -77,6 +77,35 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .sw input:checked + i { background: var(--good); }
 .sw input:checked + i::after { transform: translateX(15px); }
 .sw input:focus-visible + i { outline: 2px solid rgba(255, 236, 208, 0.75); outline-offset: 2px; }
+/* the key: each switch shows what its layer looks like on the map, and the wind and rain scales
+   below say what their strength means */
+.sw > span:first-child { display: flex; align-items: center; min-width: 0; }
+.key { flex: none; width: 28px; height: 16px; margin-right: 10px; display: grid; place-items: center; position: relative; }
+.key.spot::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: #f2a65a; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); }
+.key.temp { box-sizing: border-box; height: 17px; padding: 0; border-radius: 8.5px; background: #f2a65a; color: var(--ink); font: 700 var(--t-caption2); letter-spacing: 0; }
+.key.trail::after { content: ""; width: 22px; height: 4px; border-radius: 2px; background: #ff6b42; box-shadow: 0 0 0 1px rgba(26, 15, 10, 0.55); }
+.key.cam::after { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 1.5px rgba(255, 246, 230, 0.92); }
+.key.cam[data-sky="clear"]::after { background: #4aa8ff; }
+.key.cam[data-sky="partly"]::after { background: #9fd0ee; }
+.key.cam[data-sky="cloudy"]::after { background: #aeb4bd; }
+.key.cam[data-sky="incloud"]::after { background: #fff; box-shadow: 0 0 0 2.5px rgba(255, 255, 255, 0.35); }
+/* the sky colours of the webcam dots open below the switch while the webcams are on */
+.fold { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 0.32s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.25s ease; }
+.fold.open { grid-template-rows: 1fr; opacity: 1; }
+.fold-in { overflow: hidden; min-height: 0; }
+.skies { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 8px; padding: 0 0 6px 0; color: var(--dim); font: 500 var(--t-caption1); letter-spacing: var(--ls-caption1); }
+.skies > span { display: flex; align-items: center; white-space: nowrap; }
+.skies .key { width: 16px; margin-right: 6px; }
+.scale { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 12px; padding: 6px 0 3px; }
+.scale .name { min-width: 36px; }
+.scale .ramp { height: 8px; border-radius: 4px; }
+.scale .ends { grid-column: 2; display: flex; justify-content: space-between; gap: 8px; margin-top: 3px; color: var(--dim); font: 500 var(--t-caption2); letter-spacing: var(--ls-caption2); white-space: nowrap; }
+/* wind: streaks that grow brighter with the wind, as on the map */
+.ramp.wind { background: linear-gradient(90deg, rgba(255, 255, 255, 0.14), #fff);
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 9px, transparent 9px 13px); mask: repeating-linear-gradient(90deg, #000 0 9px, transparent 9px 13px);
+  height: 3px; border-radius: 2px; }
+/* rain: the blue the map lays where rain is expected, deeper where it is heavier */
+.ramp.rain { background: linear-gradient(90deg, rgba(112, 118, 240, 0.35), rgba(112, 118, 240, 0.95)); }
 #layers hr { border: 0; border-top: 0.5px solid var(--faint); margin: 6px 0; }
 #layers .text { margin: 2px 0 0 -10px; color: var(--dim); }
 /* update now: a light grey ring fills while the server fetches new camera frames and reports */
@@ -151,7 +180,12 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .lab .n { position: absolute; left: 100%; margin-left: 7px; white-space: nowrap; font: 500 var(--t-caption1); letter-spacing: var(--ls-caption1); text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9), 0 0 12px rgba(0, 0, 0, 0.6);
   opacity: 0; transition: opacity 0.15s; pointer-events: none; }
 .lab.near .n, .lab:hover .n, .lab.sel .n { opacity: 1; }
-.lab.spot .b { width: 12px; height: 12px; background: #f2a65a; }
+.lab.spot .b { width: 12px; height: 12px; background: #f2a65a; overflow: hidden; }
+/* with temperatures on, a sunset spot's dot opens into a small pill holding the temperature there */
+.lab.spot .tv { opacity: 0; font: 700 var(--t-caption2); letter-spacing: 0; color: var(--ink); white-space: nowrap; transition: opacity 0.25s ease; }
+.lab.spot .b { transition: width 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), height 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), border-radius 0.3s ease, transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.lab.spot.temp .b { width: var(--tw, 30px); height: 17px; border-radius: 8.5px; box-shadow: 0 0 0 1.5px rgba(255, 246, 230, 0.9), 0 1px 6px rgba(0, 0, 0, 0.45); }
+.lab.spot.temp .tv { opacity: 1; transition-delay: 0.08s; }
 .lab.cam .b { width: 10px; height: 10px; background: var(--accent); box-shadow: 0 0 0 1.5px rgba(255, 246, 230, 0.92), 0 1px 5px rgba(0, 0, 0, 0.5); }
 .lab.cam.sel .b { width: 14px; height: 14px; }
 

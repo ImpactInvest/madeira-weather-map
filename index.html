@@ -65,10 +65,25 @@
 
 
 <section id="layers" class="glass" hidden>
-  <label class="sw"><span>Sunset spots</span><input type="checkbox" id="lSpots" checked><i></i></label>
-  <label class="sw"><span>Hiking routes</span><input type="checkbox" id="lTrails" checked><i></i></label>
-  <label class="sw"><span>Webcams</span><input type="checkbox" id="lCams"><i></i></label>
-  <label class="sw"><span>Webcam feeds</span><input type="checkbox" id="lFeeds"><i></i></label>
+  <label class="sw"><span><span class="key spot" aria-hidden="true"></span>Sunset spots</span><input type="checkbox" id="lSpots" checked><i></i></label>
+  <label class="sw"><span><span class="key temp" aria-hidden="true">18°</span>Temperatures</span><input type="checkbox" id="lTemps"><i></i></label>
+  <label class="sw"><span><span class="key trail" aria-hidden="true"></span>Hiking routes</span><input type="checkbox" id="lTrails" checked><i></i></label>
+  <label class="sw"><span><span class="key cam" aria-hidden="true"></span>Webcams</span><input type="checkbox" id="lCams"><i></i></label>
+  <div id="skyKey" class="fold"><div class="fold-in"><div class="skies" aria-label="Sky at the webcams">
+    <span><span class="key cam" data-sky="clear"></span>Clear</span><span><span class="key cam" data-sky="partly"></span>Partly</span><span><span class="key cam" data-sky="cloudy"></span>Cloudy</span><span><span class="key cam" data-sky="incloud"></span>In cloud</span>
+  </div></div></div>
+  <label class="sw"><span><span class="key" aria-hidden="true"></span>Webcam feeds</span><input type="checkbox" id="lFeeds"><i></i></label>
+  <hr>
+  <div class="scale" id="windKey">
+    <span class="name">Wind</span>
+    <span class="ramp wind" aria-hidden="true"></span>
+    <span class="ends"><span>Calm</span><span>35 km/h</span></span>
+  </div>
+  <div class="scale" id="rainKey">
+    <span class="name">Rain</span>
+    <span class="ramp rain" aria-hidden="true"></span>
+    <span class="ends"><span>Light</span><span>Heavy</span></span>
+  </div>
   <hr>
   <div id="update">
     <button id="reload" class="text">Update now</button>
