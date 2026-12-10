@@ -24,13 +24,13 @@ Classic hotel. White pages, Lato, burgundy links and a gold button, a serif mono
 
 ## Colour
 
-Burgundy rgb(155,33,54) for links and their book button, gold rgb(173,149,87) for buttons, ink rgb(26,26,26).
+Burgundy rgb(155,33,54) for links and their book button, gold rgb(173,149,87) for buttons (a deeper gold, rgb(140,118,63), for small text so it reads on white), ink rgb(26,26,26).
 
 | Role in the map | Value |
 |---|---|
 | Text in panels, the clock, the browser bar | `#1a1a1a` |
 | Play button, switches, timeline details | `#9b2136` |
-| Section captions, pressed play button | `#ad9557` |
+| Section captions, pressed play button | `#8c763f` |
 | Status line under the logo | `#666666` |
 | Hotel markers | `#9b2136` dot in a `#ad9557` ring, edged in white |
 

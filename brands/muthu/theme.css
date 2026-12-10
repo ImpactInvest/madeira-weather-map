@@ -9,8 +9,8 @@
 @font-face { font-family: "Muthu Serif"; src: url("fonts/cinzel-latin-500-normal.woff2") format("woff2"); font-weight: 400 600; font-style: normal; font-display: block; }
 
 html[data-brand="muthu"] {
-  /* their palette: burgundy rgb(155,33,54) for links and their book button, gold rgb(173,149,87) for buttons, ink rgb(26,26,26) */
-  --ink-b: #1a1a1a; --acc-b: #9b2136; --acc2-b: #ad9557; --grey-b: #666666;
+  /* their palette: burgundy rgb(155,33,54) for links and their book button, gold rgb(173,149,87) for buttons (a deeper gold, rgb(140,118,63), for small text so it reads on white), ink rgb(26,26,26) */
+  --ink-b: #1a1a1a; --acc-b: #9b2136; --acc2-b: #8c763f; --grey-b: #666666;
   --fg: var(--ink-b); --dim: rgba(26, 26, 26, 0.62); --faint: rgba(26, 26, 26, 0.12);
   --glass: rgba(255, 255, 255, 0.86); --accent: var(--acc-b); --cream: var(--acc-b); --ink: #fff;
   --sans: "Muthu Sans", "Lato", -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, sans-serif;
@@ -35,6 +35,8 @@ html[data-brand="muthu"] .x { color: var(--dim); }
 html[data-brand="muthu"] .x:hover { background: var(--faint); color: var(--ink-b); }
 html[data-brand="muthu"] .cap, html[data-brand="muthu"] #layers .text { color: var(--acc2-b); }
 html[data-brand="muthu"] .cap { font: 700 11px/14px var(--sans); letter-spacing: 0.12em; text-transform: uppercase; }
+/* on the narrowest phones the timeline's words keep to one row beside the clock */
+@media (max-width: 360px) { html[data-brand="muthu"] #timeline .text { letter-spacing: 0.02em; font-size: 11px; } }
 
 /* ---------- the corner: the logo on a light plate, like their header, legible over any sky */
 html[data-brand="muthu"] .brand { background: rgba(255, 255, 255, 0.88); -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%);
