@@ -40,12 +40,12 @@ window.__brandChecks = async ({ tap }) => {
   check('the logo sits on a plate that reads over any sky', plate.length >= 3 && (plate[3] ?? 1) >= 0.8, getComputedStyle($('top').querySelector('.brand')).backgroundColor);
   // what opens under the corner starts below the plate: the rainy day card (full width on a phone)
   const line = $('top').querySelector('.brand').getBoundingClientRect(); // the corner, plate and all
-  $('rainBtn').click(); await until(() => !$('rainCard').hidden, 2000); await sleep(500);
+  $('rainBtn').click(); await until(() => !$('rainCard').hidden, 5000); await sleep(500);
   const rc = $('rainCard'), rr = { left: rc.offsetLeft, right: rc.offsetLeft + rc.offsetWidth, top: rc.offsetTop }; // its resting place, not a frame of its motion
   const under = rr.left < line.right && rr.right > line.left;
   check('the rainy day card keeps clear of the plate', !under || rr.top >= line.bottom + 2, `card ${rr.left}-${rr.right} from ${rr.top} px, plate ${Math.round(line.left)}-${Math.round(line.right)} to ${Math.round(line.bottom)} px`);
-  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await until(() => $('rainCard').hidden, 2000);
-  if (!$('rainCard').hidden) { $('rainBtn').click(); await until(() => $('rainCard').hidden, 2000); }
+  $('rainBtn').click(); // the button that opened it closes it
+  check('the rainy day card closes again', await until(() => $('rainCard').hidden, 10000)); // software WebGL frames can hold up its 0.24 s fade
   if (!$('banner').hidden) {
     const bn = $('banner').getBoundingClientRect();
     const clear = bn.top >= line.bottom + 2 || bn.left >= line.right + 4;
@@ -66,8 +66,9 @@ window.__brandChecks = async ({ tap }) => {
     if (L) {
       const before = S.view.controls.target.clone();
       await tap(L.x, L.y);
+      const top = document.elementFromPoint(L.x, L.y);
       const picked = await until(() => L.el.classList.contains('picked'), 3000);
-      check(`tapping ${L.ref.name} picks it`, picked);
+      check(`tapping ${L.ref.name} picks it`, picked, picked ? '' : `on top at ${Math.round(L.x)},${Math.round(L.y)}: ${top && (top.id || top.className || top.tagName)}`);
       const moved = await until(() => S.view.controls.target.distanceTo(before) > 0.5, 6000);
       check(`tapping ${L.ref.name} flies the map to it`, moved, `${S.view.controls.target.distanceTo(before).toFixed(2)} km`);
       const named = await until(() => getComputedStyle(L.el.querySelector('.n')).opacity > 0.9, 3000);

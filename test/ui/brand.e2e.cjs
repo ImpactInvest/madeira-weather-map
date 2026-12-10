@@ -37,8 +37,9 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
    if (query==='brand=savoy') {
      await p.waitForTimeout(8000); await p.screenshot({path:path.join(shots,`brand-savoy-${dev.hasTouch?'phone':'laptop'}-hotel.png`),timeout:120000});
      // every panel open in the brand: still readable and nothing runs off (shots for a person to look at)
-     await p.click('#layersBtn',{noWaitAfter:true}); await p.waitForTimeout(1200); await p.screenshot({path:path.join(shots,`brand-savoy-${dev.hasTouch?'phone':'laptop'}-layers.png`),timeout:120000});
-     await p.click('#infoBtn',{noWaitAfter:true}); await p.waitForTimeout(1200); await p.screenshot({path:path.join(shots,`brand-savoy-${dev.hasTouch?'phone':'laptop'}-info.png`),timeout:120000});
+     await p.evaluate(()=>document.getElementById('layersBtn').click()); await p.waitForTimeout(1200); await p.screenshot({path:path.join(shots,`brand-savoy-${dev.hasTouch?'phone':'laptop'}-layers.png`),timeout:120000});
+     await p.evaluate(()=>document.getElementById('layersBtn').click()); await p.evaluate(()=>document.getElementById('rainBtn').click()); await p.waitForTimeout(1500); await p.screenshot({path:path.join(shots,`brand-savoy-${dev.hasTouch?'phone':'laptop'}-rainy.png`),timeout:120000});
+     await p.evaluate(()=>document.getElementById('rainBtn').click()); await p.waitForTimeout(800); const sosBtn=await p.$('.sos'); if(sosBtn){ await p.evaluate(()=>document.querySelector('.sos').click()); await p.waitForTimeout(1500); await p.screenshot({path:path.join(shots,`brand-savoy-${dev.hasTouch?'phone':'laptop'}-sos.png`),timeout:120000}); await p.evaluate(()=>document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))); await p.waitForTimeout(800); }
      if (dev.hasTouch) { await p.setViewportSize({width:760,height:390}); await p.waitForTimeout(3000); await p.screenshot({path:path.join(shots,'brand-savoy-landscape.png'),timeout:120000});
        const wm=await p.evaluate(()=>{const a=document.querySelector('#top .brand').getBoundingClientRect(),c=document.querySelector('#top .actions').getBoundingClientRect();return [a.right,c.left];});
        report(tag+' landscape','the wordmark fits beside the buttons',wm[0]+8<=wm[1],`${Math.round(wm[0])} vs ${Math.round(wm[1])}`);

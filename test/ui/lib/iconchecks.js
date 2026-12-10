@@ -19,7 +19,9 @@ window.__iconChecks = async function () {
     if (l.rel === 'apple-touch-icon') check('home screen icon is opaque (iOS paints see-through corners black)', clear === 0, `${clear} see-through pixels`);
     else check(`${l.getAttribute('href')} has a clear background, not a grey haze`, d[3] === 0 && d[4 * (n - 1) + 3] === 0, `corner alpha ${d[3]}, ${d[4 * (n - 1) + 3]}`);
   }
-  for (const [sel, size] of [['#top .logo', 26], ['.veil-bird', 0]]) {
+  // a partner brand (?brand=, brands/brands.js) puts its own logo in the corner instead of the rooster
+  if (window.MWM_BRAND) check('with a brand, its logo takes the rooster\'s place in the corner', !document.querySelector('#top .logo') && !!document.querySelector('#top [data-branded]'));
+  for (const [sel, size] of [['#top .logo', 26], ['.veil-bird', 0]].filter(([sel]) => !(window.MWM_BRAND && sel === '#top .logo'))) {
     const el = document.querySelector(sel); if (!el) { check(`${sel} is on the page`, false); continue; }
     if (!el.complete) await new Promise((r) => { el.onload = el.onerror = r; });
     check(`${sel} shows the new rooster`, /rooster\.png$/.test(el.getAttribute('src')) && el.naturalWidth >= 252, `${el.getAttribute('src')} ${el.naturalWidth}px`);
