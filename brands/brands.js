@@ -181,6 +181,9 @@
       hi.className = 'veil-hello';
       hi.setAttribute('data-brand-hello', '');
       box.parentNode.insertBefore(hi, box.nextSibling);
+      // the logo already carries the name, so the plain one under the rooster goes
+      var word = box.parentNode.querySelector('.veil-word');
+      if (word) word.remove();
     }
     var els = (scope || document).querySelectorAll('[data-brand-name]:not([data-branded])');
     for (var i = 0; i < els.length; i++) {

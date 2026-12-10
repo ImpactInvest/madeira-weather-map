@@ -2,12 +2,13 @@
 // Called by the "Update now" button in the app and once a day by the Vercel cron. The result is
 // stored, so one tap updates the map for everyone. Safe to call by anyone: it refuses to run more
 // often than every 5 minutes (that also caps how often the webcam hosts and the airport API are contacted).
+import { measured } from '../server/metrics.js';
 import { hasDb, db, ensureSchema } from '../server/db.js';
 import { runPipeline } from '../server/pipeline.js';
 
 export const config = { maxDuration: 60 };
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   if (!hasDb()) return res.status(503).json({ error: 'database not configured (DATABASE_URL missing)' });
   try {
     await ensureSchema();
@@ -20,3 +21,5 @@ export default async function handler(req, res) {
     res.status(500).json({ error: String(e.message || e) });
   }
 }
+
+export default measured('run', handler);

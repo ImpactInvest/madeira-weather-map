@@ -8,6 +8,38 @@ import { TRAILHEADS } from './trailheads.js';
 
 const CORE = [1.0, 0.42, 0.26]; // trail-sign red, warm enough to sit with the map's palette
 
+// Round the corners of a route. The mapped path is a chain of straight pieces (thinned at bake time), which
+// reads as a jagged wire on the 3D land; a walker's path curves. A centripetal Catmull-Rom spline passes
+// through every mapped point, so it never cuts a switchback or leaves the path, and unlike the uniform
+// kind it cannot loop or swing wide where points bunch up. Sampled about every `step` km, and at least
+// four times between two mapped points, so even a short bend of a zigzag is rounded.
+export function smoothLine(pts, step = 0.02) {
+  const p = pts.filter((q, i) => i === 0 || Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]) > 1e-7);
+  if (p.length < 3) return p.map((q) => [q[0], q[1]]);
+  const n = p.length, out = [[p[0][0], p[0][1]]];
+  // ends extended by mirroring, so the curve leaves the first and last point along the path
+  const at = (i) => (i < 0 ? [2 * p[0][0] - p[1][0], 2 * p[0][1] - p[1][1]]
+    : i >= n ? [2 * p[n - 1][0] - p[n - 2][0], 2 * p[n - 1][1] - p[n - 2][1]] : p[i]);
+  const knot = (a, b) => Math.max(Math.sqrt(Math.hypot(b[0] - a[0], b[1] - a[1])), 1e-6);
+  for (let i = 0; i < n - 1; i++) {
+    const P0 = at(i - 1), P1 = p[i], P2 = p[i + 1], P3 = at(i + 2);
+    const t1 = knot(P0, P1), t2 = t1 + knot(P1, P2), t3 = t2 + knot(P2, P3);
+    const k = Math.max(4, Math.ceil(Math.hypot(P2[0] - P1[0], P2[1] - P1[1]) / step));
+    for (let j = 1; j <= k; j++) {
+      if (j === k) { out.push([P2[0], P2[1]]); break; }
+      const t = t1 + ((t2 - t1) * j) / k, q = [0, 0];
+      for (let c = 0; c < 2; c++) { // Barry and Goldman's pyramid
+        const A1 = ((t1 - t) * P0[c] + t * P1[c]) / t1, A2 = ((t2 - t) * P1[c] + (t - t1) * P2[c]) / (t2 - t1);
+        const A3 = ((t3 - t) * P2[c] + (t - t2) * P3[c]) / (t3 - t2);
+        const B1 = ((t2 - t) * A1 + t * A2) / t2, B2 = ((t3 - t) * A2 + (t - t1) * A3) / (t3 - t1);
+        q[c] = ((t2 - t) * B1 + (t - t1) * B2) / (t2 - t1);
+      }
+      out.push(q);
+    }
+  }
+  return out;
+}
+
 // Split a world segment at every mesh edge it crosses: x and z grid lines and the cell diagonals.
 function drape(pts, surfaceY) {
   const [cx, cz] = surfaceY.cell, out = [];
@@ -33,7 +65,7 @@ function drape(pts, surfaceY) {
 
 export function createTrails(THREE, data, surfaceY, heightAt) {
   const trails = data.trails.map((t, id) => {
-    const lines = t.lines.map((l) => l.map(([lon, lat]) => { const w = lonLatToWorld(lon, lat); return [w.x, w.z]; }));
+    const lines = t.lines.map((l) => smoothLine(l.map(([lon, lat]) => { const w = lonLatToWorld(lon, lat); return [w.x, w.z]; })));
     // stats from the fine heightmap (the mesh is coarser), rounded: the walker's own map is the authority
     let lo = Infinity, hi = -Infinity, len = 0, all = [];
     for (const l of lines) for (let i = 0; i < l.length; i++) {

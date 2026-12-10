@@ -16,8 +16,11 @@ export function sunPosition(ms, lat, lon) {
   const alt = Math.asin(Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(ha));
   const az = Math.atan2(-Math.sin(ha), Math.tan(dec) * Math.cos(la) - Math.sin(la) * Math.cos(ha));
   let altDeg = alt / RAD;
-  // Bennett refraction, only meaningful near/above the horizon.
-  if (altDeg > -1) altDeg += 1.02 / Math.tan((altDeg + 10.3 / (altDeg + 5.11)) * RAD) / 60;
+  // Bennett refraction, only meaningful near/above the horizon; below it, eased out over two degrees so the
+  // sun's height (and the light it sets) never jumps as it sinks.
+  const bennett = (a) => 1.02 / Math.tan((a + 10.3 / (a + 5.11)) * RAD) / 60;
+  if (altDeg > -1) altDeg += bennett(altDeg);
+  else if (altDeg > -3) altDeg += bennett(-1) * (altDeg + 3) / 2;
   return { azimuth: ((az / RAD) + 360) % 360, altitude: altDeg };
 }
 

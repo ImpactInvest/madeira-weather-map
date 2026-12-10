@@ -5,6 +5,7 @@ import { THREE, loadTerrain, createScene } from './scene.js';
 import { loadForecast, validate } from './weather.js';
 import { buildVolume, terrainGrid, sampleVolume, lowLevelWind, steeringWinds, deckAt, levelHeightKm } from './cloudfield.js';
 import { sunPosition, sunVector, sunEvents } from './sun.js';
+import { moonState, starMatrix } from './sky.js';
 import * as pipe from './pipeline.js';
 import { createWind } from './wind.js';
 import { VOL } from './cloudfield.js';
@@ -13,8 +14,10 @@ import { createCameraRig } from './camera.js';
 import { createGovernor } from './governor.js';
 import { createTrails } from './trails.js';
 import { directionsUrl } from './trailheads.js';
-import { gradeOf, hikeWeather, dayOf, GRADE_NAME } from './hikes.js';
+import { gradeOf, hikeWeather, lineDay, GRADE_NAME } from './hikes.js';
 import { createRainy } from './rainyui.js';
+import { tempAt, fmtTemp } from './temps.js';
+import { createUsage } from './usage.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -80,7 +83,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { // closes the top-most thing that is open
     if (isOpen($('pipeModal'))) hide($('pipeModal'));
     else if (isOpen($('sos'))) setPopover('sos', 'sosBtn', false);
-    else if (rainy.isOpen()) rainy.close();
+    else if (rainy.isOpen()) rainy.escape();
     else if (isOpen($('layers'))) setPopover('layers', 'layersBtn', false);
     else if (S.selCam) selectCam(null);
     else if (S.selTrail) selectTrail(null);
@@ -94,6 +97,10 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === '-' || e.key === '_') S.rig.zoom(3.2);
 });
 $('pipeClose').onclick = () => hide($('pipeModal'));
+// usage counting, only once the visitor allows it (src/usage.js); Privacy in Layers changes the answer
+const usage = createUsage({ show, hide });
+S.usage = usage;
+$('privacy').onclick = () => { setPopover('layers', 'layersBtn', false); usage.ask(); };
 $('pipeModal').onclick = (e) => { if (e.target === $('pipeModal')) hide($('pipeModal')); };
 
 // ---------- forecast model: picked automatically from how well each one matched the webcams
@@ -201,8 +208,10 @@ function setTime(t, fromSlider) {
   }
   S.view.setRain(rain);
   rainy.refresh();
+  spotTemps(i0, mix);
   const sp = sunPosition(S.t, ISLAND.lat, ISLAND.lon);
-  S.view.setSun(sunVector(sp), sp.altitude);
+  S.view.setSun(sunVector(sp), sp.altitude, moonState(S.t, ISLAND.lat, ISLAND.lon));
+  S.view.setStars(starMatrix(S.t, ISLAND.lat, ISLAND.lon));
   S.wind.setGain(0.2 + 0.4 * Math.min(Math.max((sp.altitude + 4) / 14, 0), 1));
   // fine cloud texture slides along with the low-level wind
   const w = lowLevelWind(d.points[Math.floor((GRID_NX * GRID_NY) / 2)], i0);
@@ -328,6 +337,41 @@ function setCalm(on) {
   document.body.classList.toggle('calm', on);
   if (on) { setPopover('layers', 'layersBtn', false); setPopover('sos', 'sosBtn', false); rainy.close(); }
 }
+// ---------- temperatures at the sunset spots
+// Each spot's dot opens into a pill with the temperature there, at the spot's own height, for the
+// time on the timeline. Only text that changes touches the page.
+function spotTemps(i0, mix) {
+  const d = S.data;
+  if (!d || !$('lTemps').checked) return;
+  for (const L of S.labels) {
+    if (L.kind !== 'spot') continue;
+    const sp = L.ref, txt = fmtTemp(tempAt(d, i0, mix, sp.lon, sp.lat, sp.elevation_m ?? 0));
+    if (txt === L.temp) continue;
+    L.temp = txt;
+    L.el.querySelector('.tv').textContent = txt;
+    // the pill's width from the characters (no layout read): digits and the minus are about 0.62 em,
+    // the degree 0.45 em, at the label's text size (read once: it follows the reader's text size)
+    const n = txt.length - 1;
+    L.el.style.setProperty('--tn', String(n));
+    L.em ??= parseFloat(getComputedStyle(L.el.querySelector('.b')).fontSize) || 11;
+    L.bw = (n * 0.62 * L.em + 0.45 * L.em + 10) / 2 + 3; L.bh = (1.55 * L.em) / 2 + 2; // the size the declutter keeps clear around it
+    L.el.classList.toggle('temp', !!txt);
+    L.pill = !!txt;
+  }
+}
+function setTemps(on) {
+  $('lTemps').checked = on;
+  if (on) {
+    $('lSpots').checked = true; // the temperatures sit on the spots
+    if (S.data) { const f = (S.t - S.data.times[0]) / 3600000, i0 = Math.min(Math.floor(f), S.data.times.length - 2); spotTemps(i0, f - i0); }
+  } else {
+    for (const L of S.labels) if (L.kind === 'spot') { L.temp = null; L.pill = false; L.bw = null; L.el.classList.remove('temp'); }
+  }
+}
+S.setTemps = setTemps;
+$('lTemps').onchange = (e) => setTemps(e.target.checked);
+$('lSpots').addEventListener('change', (e) => { if (!e.target.checked && $('lTemps').checked) setTemps(false); });
+
 function pickSpot(sp) {
   flyTo(sp.lon, sp.lat, 14);
   for (const L of S.labels) if (L.kind === 'spot' || L.kind === 'home') L.el.classList.toggle('picked', L.ref === sp);
@@ -584,7 +628,7 @@ function startRow(st) {
   if (!st) return '';
   return `<div class="start"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
     <span class="where">Starts at <b>${esc(st.name)}</b>${st.via ? `, ${esc(st.via)}` : ''}</span>
-    <a class="go" href="${esc(directionsUrl(st))}" target="_blank" rel="noopener" aria-label="Directions to ${esc(st.name)} in Google Maps">Directions</a></div>`;
+    <a class="go" data-track="directions" href="${esc(directionsUrl(st))}" target="_blank" rel="noopener" aria-label="Directions to ${esc(st.name)} in Google Maps">Directions</a></div>`;
 }
 function selectTrail(t) {
   if (t === S.selTrail) return;
@@ -598,7 +642,7 @@ function selectTrail(t) {
   if (isOpen(card)) { card.classList.remove('fresh'); void card.offsetWidth; card.classList.add('fresh'); }
   const heights = t.highM - t.lowM < 30 ? `around ${t.highM} m` : `${t.lowM} to ${t.highM} m`;
   card.innerHTML = `<div class="head"><span class="title"><span class="code">${esc(t.code)}</span>${esc(t.name)}</span><button class="x" id="trailClose" aria-label="Close">×</button></div>
-    <div class="meta">${t.km} km${t.island === 'Porto Santo' ? ' on Porto Santo' : ''}, ${heights}, <a href="https://www.openstreetmap.org/relation/${t.osm}" target="_blank" rel="noopener">© OpenStreetMap</a></div>
+    <div class="meta">${t.km} km${t.island === 'Porto Santo' ? ' on Porto Santo' : ''}, ${heights}, <a data-track="routeMap" href="https://www.openstreetmap.org/relation/${t.osm}" target="_blank" rel="noopener">© OpenStreetMap</a></div>
     ${gradeRow(t)}${startRow(t.start)}`;
   S.trailDay = null; trailWeather();
   $('trailClose').onclick = () => selectTrail(null);
@@ -618,7 +662,7 @@ function gradeRow(t) {
 function trailWeather() {
   const t = S.selTrail, el = $('trailWx');
   if (!t || !el || !S.data) return;
-  const day = `${t.id} ${dayOf(S.t)} ${S.data.generated}`;
+  const day = `${t.id} ${lineDay(S.t)} ${S.data.generated}`; // an evening and the night after it share tomorrow's line
   if (day === S.trailDay) return; // worked out once per route, day and forecast, not every frame
   const first = S.trailDay == null; S.trailDay = day;
   const w = hikeWeather(S.data, { lon: t.lon, lat: t.lat, highM: t.highM }, S.t), key = w ? w.text : '';
@@ -628,7 +672,7 @@ function trailWeather() {
   el.classList.add('out'); clearTimeout(el._t); el._t = setTimeout(put, 180); // a calm cross-fade, never a jump
 }
 function buildFeeds() {
-  $('feedGrid').innerHTML = S.cams.map((c) => `<div class="feed" data-id="${esc(c.id)}">${embedHtml(c, false)}<div class="capt">${esc(c.name)}</div></div>`).join('');
+  $('feedGrid').innerHTML = S.cams.map((c) => `<div class="feed" data-track="webcamFeed" data-id="${esc(c.id)}">${embedHtml(c, false)}<div class="capt">${esc(c.name)}</div></div>`).join('');
   $('feedGrid').querySelectorAll('.feed').forEach((el) => { el.onclick = () => selectCam(S.cams.find((c) => c.id === el.dataset.id)); });
 }
 // ---------- server pipeline state: what ran, what the cameras and airports saw
@@ -678,14 +722,10 @@ async function loadState() {
   $('pipeSkill').textContent = bits.length ? `Forecast against reality, last 7 days: ${bits.join(', ')}. ${st.counts.forecasts} forecasts and ${st.counts.observations} observations stored.` : '';
   const usable = fresh ? Object.values(a.cams).filter((o) => o.in_cloud != null).length : 0;
   pipe.report('camlayer', 'ok', `${S.cams.length} cameras, ${usable} confirming right now`);
-  showUpdated();
 }
-// ---------- update now: one tap fetches new camera frames and airport reports, for everyone
-// (the server stores the result; every visitor sees it on their next load)
-function showUpdated(text) {
-  const at = S.state?.last?.started_at;
-  $('updWhen').textContent = text || (at ? `Updated ${fmtHM.format(Date.parse(at))}` : '');
-}
+// ---------- refresh now: one tap fetches new camera frames and airport reports, for everyone
+// (the server stores the result; every visitor sees it on their next load). Beside the button only
+// the ring while it runs, and a word if it failed: no time stamp.
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function updateNow() {
   const box = $('update'), arc = $('updRing').querySelector('.arc');
@@ -712,7 +752,7 @@ async function updateNow() {
   arc.style.transition = 'stroke-dashoffset 0.35s ease-out'; arc.style.strokeDashoffset = '0';
   await wait(450);
   box.classList.remove('busy');
-  showUpdated(failed ? 'Could not update' : '');
+  $('updWhen').textContent = failed ? 'Could not refresh' : '';
 }
 function refreshAfterState() {
   buildCones(); buildSightings();
@@ -778,7 +818,7 @@ async function init() {
   // static registries
   const getJson = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); };
   S.spots = (await getJson('data/spots.json')).spots;
-  S.spots.forEach((sp) => addLabel('spot', sp, `<span class="b"></span><span class="n">${esc(sp.name)}</span>`, () => pickSpot(sp)));
+  S.spots.forEach((sp) => addLabel('spot', sp, `<span class="b"><span class="tv"></span></span><span class="n">${esc(sp.name)}</span>`, () => pickSpot(sp)));
   // a partner brand (brands/brands.js, only with its ?brand= flag) adds its own places, its hotels
   for (const h of window.MWM_BRAND?.places || []) addLabel('home', h, `<span class="b"></span><span class="n">${esc(h.name)}</span>`, () => pickSpot(h));
   try { // official walking routes
@@ -810,7 +850,8 @@ async function init() {
   layerFade('rain', (v) => { cu.uRainOn.value = v; }, 1);
   layerFade('wind', (v) => S.wind.setShow(v), S.windOk ? 1 : 0);
   S.layer = (key, on) => fadeTo(key, on && (key !== 'wind' || S.windOk));
-  $('lCams').onchange = (e) => { camGroup.visible = e.target.checked; if (!e.target.checked) selectCam(null); };
+  $('lCams').onchange = (e) => { camGroup.visible = e.target.checked; $('skyKey').classList.toggle('open', e.target.checked); if (!e.target.checked) selectCam(null); };
+  $('windKey').hidden = !S.windOk; // no wind in this forecast: no wind on the map, so no scale for it
   const setFeeds = (on) => { $('lFeeds').checked = on; (on ? show : hide)($('feeds')); document.body.classList.toggle('feeds-open', on); };
   $('lFeeds').onchange = (e) => setFeeds(e.target.checked);
   $('feedsClose').onclick = () => setFeeds(false);
@@ -840,7 +881,7 @@ async function init() {
   try { hinted = localStorage.getItem('mwm-hint') === '1'; } catch { /* private mode */ }
   if (!hinted) {
     const touch = matchMedia('(pointer: coarse)').matches;
-    $('hint').textContent = touch ? 'Drag to move, pinch to zoom, tap the map to hide the panels' : 'Drag to move, pinch or scroll to zoom, right-drag or twist to turn';
+    $('hint').textContent = touch ? 'Drag to move, pinch to zoom, tap the map to hide the panels' : 'Drag to move, pinch or scroll to zoom, slide two fingers or right-drag to turn';
     setTimeout(() => $('hint').classList.add('on'), 4200);
     const off = () => { $('hint').classList.remove('on'); try { localStorage.setItem('mwm-hint', '1'); } catch { /* ignore */ } };
     gl.addEventListener('pointerdown', off, { once: true }); gl.addEventListener('wheel', off, { once: true, passive: true });
@@ -904,12 +945,13 @@ function glide(el, from, to) {
 }
 function liftVeil() {
   const veil = $('veil');
-  // the rooster glides up beside the name in the corner and hands over to the corner's own, the
-  // loading pulse fades, and the photo dissolves into the map
-  const bird = veil.querySelector('.veil-birdbox');
-  // with a partner brand (brands/brands.js) its logo flies instead, landing on the corner's own
+  // the rooster and the name glide up into the corner and hand over to the corner's own, and the
+  // photo dissolves into the map; with a partner brand (brands/brands.js) its logo flies instead,
+  // landing on the corner's own
+  const bird = veil.querySelector('.veil-birdbox'), word = veil.querySelector('.veil-word');
   const from = bird.querySelector('.wm0') || bird, to = document.querySelector('#top .logo') || document.querySelector('#top [data-branded] .wm0');
   const flies = !!to && glide(bird, from.getBoundingClientRect(), to.getBoundingClientRect());
+  if (word && !glide(word, word.getBoundingClientRect(), document.querySelector('#top .name').getBoundingClientRect())) word.style.opacity = '0';
   veil.classList.add('gone');
   document.body.classList.add('ready');
   liftedAt = performance.now();
@@ -923,6 +965,7 @@ function liftVeil() {
   if (flies) { bird.addEventListener('transitionend', ended); veil._land = setTimeout(land, 1300); } else veil._land = setTimeout(land, 300);
   // then take the veil out of the page so its looping animations stop costing frames
   setTimeout(() => { veil.style.display = 'none'; }, 1700);
+  usage.ready(performance.now());
 }
 S.liftVeil = liftVeil; // the welcome checks replay the glide (test/ui/lib/welcomechecks.js)
 init().catch((e) => { console.error(e); liftVeil(); if ($('banner').hidden) { $('banner').hidden = false; $('banner').textContent = `Error: ${e.message}`; } });
