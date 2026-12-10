@@ -63,9 +63,8 @@
       hello: 'All you need for your stay',
       // Positions from OpenStreetMap (about 50 m): confirm them with the partner before a launch.
       places: [
-        { id: 'mimosa', name: 'Mimosa Studio Hotel', lat: 32.64057, lon: -16.93060 },
-        { id: 'buganvilia', name: 'Buganvília Studio Hotel', lat: 32.63979, lon: -16.93009 },
-        { id: 'estrelicia', name: 'Estrelícia Hotel', lat: 32.64018, lon: -16.93029 },
+        // Mimosa, Buganvília and Estrelícia stand side by side (one address), so they share one pin
+        { id: 'estrelicia', name: 'Estrelícia, Mimosa, Buganvília', lat: 32.64018, lon: -16.93029 },
         { id: 'florasol', name: 'Florasol Residence Hotel', lat: 32.63871, lon: -16.93352 },
       ],
     },
