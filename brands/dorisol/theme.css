@@ -39,11 +39,18 @@ html[data-brand="dorisol"] .cap { font: 600 11px/14px var(--sans); letter-spacin
 /* on the narrowest phones the timeline's words keep to one row beside the clock */
 @media (max-width: 360px) { html[data-brand="dorisol"] #timeline .text { letter-spacing: 0.02em; font-size: 11px; } }
 
-/* ---------- the corner: the logo on a light plate, like their header, legible over any sky */
-html[data-brand="dorisol"] .brand { background: rgba(255, 255, 255, 0.88); -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%);
-  border: 0.5px solid rgba(13, 43, 58, 0.1); border-radius: var(--r); padding: 10px 14px 8px; margin: -4px 0 0 -6px; box-shadow: 0 6px 22px rgba(6, 24, 32, 0.16); }
-html[data-brand="dorisol"] .brand h1, html[data-brand="dorisol"] .brand p { text-shadow: none; }
-html[data-brand="dorisol"] .brand p { color: var(--grey-b); margin-top: 6px; font: 500 12px/16px var(--sans); letter-spacing: 0.02em; }
+/* ---------- the corner: the logo alone, no plate. A soft white halo hugs the letters, so the ink
+   reads over a bright cloud and the halo itself over the dark sea */
+html[data-brand="dorisol"] .brand { --halo: 0 0 1px rgba(255, 255, 255, 0.95), 0 0 5px rgba(255, 255, 255, 0.9), 0 0 14px rgba(255, 255, 255, 0.55);
+  padding: 10px 14px 8px; margin: -4px 0 0 -6px; }
+html[data-brand="dorisol"] .brand h1 { text-shadow: var(--halo); }
+html[data-brand="dorisol"] .brand p { color: var(--grey-b); margin-top: 6px; font: 500 12px/16px var(--sans); letter-spacing: 0.02em; text-shadow: var(--halo); }
+/* at night the map is dark: the logo turns white, as on the welcome screen, with a soft dark halo */
+html[data-brand="dorisol"] body.dark .brand { --halo: 0 1px 2px rgba(6, 24, 32, 0.6), 0 0 12px rgba(6, 24, 32, 0.55); }
+html[data-brand="dorisol"] body.dark .brand h1 .wm0, html[data-brand="dorisol"] body.dark .brand h1 .wm2 { color: #fff; }
+html[data-brand="dorisol"] body.dark .brand h1 .wm1 { color: #cfe2e7; }
+html[data-brand="dorisol"] body.dark .brand p { color: rgba(255, 255, 255, 0.85); }
+html[data-brand="dorisol"] .brand h1, html[data-brand="dorisol"] .brand h1 [class^="wm"], html[data-brand="dorisol"] .brand p { transition: color 0.6s ease, text-shadow 0.6s ease; }
 
 /* the logo: DORISOL in rounded teal capitals with HOTELS widely spaced beneath, as in their header */
 html[data-brand="dorisol"] [data-branded] { display: flex; flex-direction: column; align-items: center; gap: 0; }
@@ -51,13 +58,13 @@ html[data-brand="dorisol"] .brand h1 { gap: 0; align-items: center; }
 html[data-brand="dorisol"] [data-branded] .wm0 { text-align: center; font: 600 24px/1 "Dorisol Logo", "Fredoka", var(--sans); letter-spacing: 0.1em; margin-right: -0.1em; text-transform: uppercase; color: var(--acc-b); }
 html[data-brand="dorisol"] [data-branded] .wm1 { display: block; font: 500 8.5px/1 var(--sans); letter-spacing: 0.62em; margin: 4px -0.62em 0 0; text-transform: uppercase; color: var(--ink-b); }
 
-/* the plate is taller than "Madeira", so what opens beneath it moves down too */
+/* the logo is taller than "Madeira", so what opens beneath it moves down too */
 html[data-brand="dorisol"] #feeds { top: 100px; max-height: calc(100dvh - 230px); }
 @media (max-width: 760px) {
   html[data-brand="dorisol"] #feeds { max-height: 40vh; }
   html[data-brand="dorisol"] #banner { top: 98px; }
 }
-/* on a phone the rainy day card spans the width: it opens under the plate */
+/* on a phone the rainy day card spans the width: it opens under the logo */
 @media (max-width: 760px) { html[data-brand="dorisol"] #rainCard { top: 98px; max-height: calc(100dvh - var(--tl-top, 106px) - 120px); } }
 
 /* ---------- panels: light glass, ink text, teal details */
@@ -69,12 +76,21 @@ html[data-brand="dorisol"] .mlist .meter i { background: var(--acc-b); }
 html[data-brand="dorisol"] .link { text-decoration-color: rgba(13, 43, 58, 0.3); }
 html[data-brand="dorisol"] #updRing .track { stroke: rgba(13, 43, 58, 0.15); }
 html[data-brand="dorisol"] #updRing .arc { stroke: var(--acc-b); }
-html[data-brand="dorisol"] #camCard .title, html[data-brand="dorisol"] #trailCard .title, html[data-brand="dorisol"] #rainCard .title, html[data-brand="dorisol"] #sos .title { font: 600 18px/24px var(--serif); letter-spacing: -0.01em; }
+html[data-brand="dorisol"] #camCard .title, html[data-brand="dorisol"] #trailCard .title, html[data-brand="dorisol"] #homeCard .title, html[data-brand="dorisol"] #rainCard .title, html[data-brand="dorisol"] #sos .title { font: 600 18px/24px var(--serif); letter-spacing: -0.01em; }
 html[data-brand="dorisol"] .glass:hover, html[data-brand="dorisol"] #layers:hover, html[data-brand="dorisol"] .glass:focus-within { scrollbar-color: rgba(13, 43, 58, 0.25) transparent; }
 @media (hover: none) { html[data-brand="dorisol"] .glass, html[data-brand="dorisol"] #layers { scrollbar-color: rgba(13, 43, 58, 0.2) transparent; } }
 html[data-brand="dorisol"] #hint { box-shadow: 0 6px 22px rgba(6, 24, 32, 0.16); }
 /* errors and notices: a light ground with a teal edge */
 html[data-brand="dorisol"] #banner, html[data-brand="dorisol"] #banner.warn { background: rgba(255, 255, 255, 0.9); color: var(--ink-b); border-color: rgba(15, 112, 135, 0.6); border-radius: var(--r); }
+
+/* a hotel's card: their title type, their buttons, Directions in their accent */
+html[data-brand="dorisol"] #homeCard .act { font: 600 13px/16px var(--sans); letter-spacing: 0; text-transform: none; border-radius: 999px; background: rgba(13, 43, 58, 0.06); color: var(--ink-b); }
+html[data-brand="dorisol"] #homeCard .act:hover { background: rgba(15, 112, 135, 0.14); }
+html[data-brand="dorisol"] #homeCard .act.main { background: #0f7087; color: #fff; }
+html[data-brand="dorisol"] #homeCard .act.main:hover { background: var(--acc2-b); }
+html[data-brand="dorisol"] #homeCard .num { color: var(--grey-b); }
+html[data-brand="dorisol"] #homeCard .pick button { border-radius: 999px; background: rgba(13, 43, 58, 0.06); color: var(--ink-b); font: 600 13px/16px var(--sans); letter-spacing: 0.02em; }
+html[data-brand="dorisol"] #homeCard .pick button[aria-selected="true"] { background: var(--ink-b); color: #fff; }
 
 /* rainy day guide: section heads in their accent */
 html[data-brand="dorisol"] #rainCard h3 { color: var(--acc2-b); }
@@ -112,7 +128,7 @@ html[data-brand="dorisol"] .lab.home .n { font: 600 14px/1 var(--sans); letter-s
 html[data-brand="dorisol"] .lab.home.sel .b, html[data-brand="dorisol"] .lab.home.picked .b { box-shadow: inset 0 0 0 3.5px #cfe2e7, 0 0 0 2px #fff, 0 0 0 6px rgba(207, 226, 231, 0.45), 0 2px 10px rgba(0, 0, 0, 0.45); }
 
 /* ---------- welcome: the island photo over their colours, the logo in white in the middle with the
-   welcome line beneath; when the map is ready the logo glides into the corner plate, which then appears */
+   welcome line beneath; when the map is ready the logo glides into the corner */
 html[data-brand="dorisol"] .veil-bg { background: radial-gradient(130% 95% at 50% 110%, #cfe2e7 0%, #3e9bb0 18%, #0f7087 40%, #0b3c49 70%, #061d24 100%); }
 html[data-brand="dorisol"] .veil-birdbox { width: auto; }
 html[data-brand="dorisol"] .veil-mark { color: #fff; text-shadow: 0 2px 18px rgba(4, 20, 26, 0.55), 0 0 2px rgba(4, 20, 26, 0.35); animation: veil-in 1s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
@@ -121,8 +137,6 @@ html[data-brand="dorisol"] .veil-mark .wm1 { font: 500 clamp(12px, 2vw, 15px)/1 
 html[data-brand="dorisol"] .veil-hello { margin: -4px 0 0; padding: 0 24px; text-align: center; font: 600 12px/16px var(--sans); letter-spacing: 0.2em; text-transform: uppercase; color: rgba(255, 255, 255, 0.92);
   text-shadow: 0 1px 10px rgba(4, 20, 26, 0.7); animation: veil-in 0.9s ease 0.3s backwards; transition: opacity 0.3s ease; }
 html[data-brand="dorisol"] #veil.gone .veil-hello { opacity: 0; }
-/* the corner plate waits, empty and clear, until the logo has landed in it */
-html[data-brand="dorisol"] .brand { transition: background-color 0.35s ease, box-shadow 0.35s ease, border-color 0.35s ease, -webkit-backdrop-filter 0.35s ease, backdrop-filter 0.35s ease; }
-html[data-brand="dorisol"] body:not(.landed) .brand { background-color: transparent; box-shadow: none; border-color: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* the corner logo waits, hidden, until the flying one has landed on it */
 html[data-brand="dorisol"] body:not(.landed) #top [data-branded] { opacity: 0; }
 html[data-brand="dorisol"] #top [data-branded] { transition: opacity 0.3s ease; }
