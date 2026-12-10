@@ -1,9 +1,10 @@
 // GET /api/forecast?model=icon_eu  -> latest stored forecast (refreshed from Open-Meteo when older than ~1 h)
+import { measured } from '../server/metrics.js';
 import { hasDb } from '../server/db.js';
 import { refreshForecast } from '../server/pipeline.js';
 import { MODELS, DEFAULT_MODEL } from '../src/config.js';
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   const model = String(req.query.model || DEFAULT_MODEL);
   if (!MODELS[model]) return res.status(400).json({ error: `unknown model ${model}` });
   if (!hasDb()) return res.status(503).json({ error: 'database not configured (DATABASE_URL missing)' });
@@ -15,3 +16,5 @@ export default async function handler(req, res) {
     res.status(502).json({ error: String(e.message || e) });
   }
 }
+
+export default measured('forecast', handler);

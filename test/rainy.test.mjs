@@ -57,22 +57,28 @@ test('days follow Madeira time, summer time included', () => {
   assert.equal(dayKey(Date.UTC(2026, 6, 10, 23, 30)), '2026-07-11'); // 00:30 WEST
   assert.equal(dayKey(Date.UTC(2026, 11, 10, 23, 30)), '2026-12-10');
 });
-test('every place belongs to a group, has a town and a short line, and opens in Google Maps by name', () => {
+test('every place belongs to a group, has a town and a short description, and gives directions in Google Maps', () => {
   const ids = new Set(GROUPS.map((g) => g.id));
   const names = new Set();
+  for (const g of GROUPS) assert.ok(g.icon && g.title, g.id);
   for (const p of PLACES) {
     assert.ok(ids.has(p.group), p.name);
-    assert.ok(p.town && p.what && p.what.length <= 52, `${p.name}: ${p.what.length}`);
+    assert.ok(p.town && p.about && p.about.length >= 40 && p.about.length <= 220, `${p.name}: ${p.about && p.about.length}`);
     assert.ok(['north', 'south'].includes(p.side));
     assert.ok(!names.has(p.name)); names.add(p.name);
-    assert.ok(!/[—·]/.test(p.name + p.what), 'no long dashes or middle dots');
+    assert.ok(!/[—·]/.test(p.name + p.about + (p.place || '')), 'no long dashes or middle dots');
     const u = new URL(mapsUrl(p));
     assert.equal(u.host, 'www.google.com');
+    assert.equal(u.pathname, '/maps/dir/');
     assert.equal(u.searchParams.get('api'), '1');
-    assert.ok(u.searchParams.get('query').startsWith(p.name));
+    assert.ok(u.searchParams.get('destination').startsWith(p.place || p.name));
+    if (p.url) assert.equal(new URL(p.url).protocol, 'https:');
+    assert.ok(Array.isArray(p.photos) && p.photos.length <= 2);
   }
+  for (const id of ids) assert.ok(PLACES.some((p) => p.group === id), id);
   assert.ok(PLACES.filter((p) => p.group === 'poncha').length >= 4);
-  assert.ok(PLACES.some((p) => /kart/i.test(p.what)));
+  assert.ok(PLACES.filter((p) => p.group === 'spa').length >= 3);
+  assert.ok(PLACES.some((p) => /kart/i.test(p.name)));
   assert.ok(PLACES.some((p) => /Casino/.test(p.name)));
   assert.equal(ordered(null).reduce((n, g) => n + g.places.length, 0), PLACES.length);
 });
