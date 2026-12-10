@@ -37,11 +37,12 @@ const ALL = [
   ['timeline', 'chrome', node('timeline'), 0.5], ['icons', 'chrome', node('icons'), 0.2], ['sky', 'chrome', node('sky'), 0.5], ['welcome', 'chrome', node('welcome'), 0.2], ['layout', 'chrome', node('layout'), 0.6], ['text', 'chrome', node('text'), 0.2],
   ['markers', 'chrome', node('markers'), 0.2, 'alone'], ['startup', 'chrome', node('startup'), 0.1],
   ['smooth', 'chrome', node('smooth'), 0.6, 'alone'],
+  ['brand', 'chrome', node('brand'), 4], ['safari-brand', 'safari', safari('--query', 'brand=savoy'), 4],
 ];
 
 // --changed: the jobs a file can affect. Anything not listed here (most of src/, index.html) can affect
 // every job, so it selects them all.
-const SAFARI_ALL = ['safari-phone', 'safari-laptop', 'safari-gestures'];
+const SAFARI_ALL = ['safari-phone', 'safari-laptop', 'safari-gestures', 'safari-brand'];
 const AFFECTS = [
   [/^test\/ui\/(\w+)\.e2e\.cjs$/, (m) => [m[1]]],
   [/^test\/ui\/lib\/harness\.cjs$/, () => ALL.filter((j) => j[1] === 'chrome').map((j) => j[0])],
@@ -54,15 +55,16 @@ const AFFECTS = [
   [/^src\/temps\.js$/, () => ['keys', 'safari-phone', 'safari-laptop']],
   [/^test\/ui\/lib\/startchecks\.js$/, () => ['starts', 'safari-phone', 'safari-laptop']],
   [/^test\/ui\/lib\/hikechecks\.js$/, () => ['hikes', 'safari-phone', 'safari-laptop']],
-  [/^test\/ui\/lib\/iconchecks\.js$/, () => ['icons', 'safari-phone', 'safari-laptop']],
+  [/^test\/ui\/lib\/iconchecks\.js$/, () => ['icons', 'safari-phone', 'safari-laptop', 'safari-brand']],
   [/^test\/ui\/lib\/textchecks\.js$/, () => ['text', 'safari-phone', 'safari-laptop']],
-  [/^test\/ui\/lib\/welcomechecks\.js$/, () => ['welcome', 'safari-phone', 'safari-laptop']],
+  [/^test\/ui\/lib\/welcomechecks\.js$/, () => ['welcome', 'safari-phone', 'safari-laptop', 'safari-brand']],
   [/^assets\/welcome\//, () => ['welcome', 'safari-phone', 'safari-laptop']],
   [/^test\/ui\/lib\/skychecks\.js$/, () => ['sky', 'safari-phone', 'safari-laptop']],
   [/^(src\/(sky|starcat)\.js)$/, () => ['sky', 'smooth', 'devices', 'safari-phone', 'safari-laptop']],
   [/^test\/ui\/lib\/timelinechecks\.js$/, () => ['timeline', 'safari-phone', 'safari-laptop']],
   [/^test\/ui\/lib\/trackpadchecks\.js$/, () => ['trackpad', 'safari-phone', 'safari-laptop']],
   [/^test\/ui\/lib\/(app|gesture)checks\.js$/, () => SAFARI_ALL],
+  [/^(test\/ui\/lib\/brandchecks\.js|brands\/)/, () => ['brand', 'safari-brand', 'safari-phone', 'safari-laptop']],
   [/^(test\/ui\/webkit\/|scripts\/safari_test\.sh$)/, () => SAFARI_ALL],
   [/^(src\/(trails|contours)\.js|data\/trails\.json)$/, () => ['trails', 'text', 'layout', 'devices', 'safari-phone', 'safari-laptop']],
   [/^src\/camera\.js$/, () => ['gestures', 'trackpad', 'markers', 'devices', ...SAFARI_ALL]],

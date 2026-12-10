@@ -87,6 +87,7 @@ document.addEventListener('keydown', (e) => {
     else if (isOpen($('layers'))) setPopover('layers', 'layersBtn', false);
     else if (S.selCam) selectCam(null);
     else if (S.selTrail) selectTrail(null);
+    else if (S.selHome) selectHome(null);
     else if (isOpen($('feeds'))) $('feedsClose').click();
     return;
   }
@@ -211,6 +212,7 @@ function setTime(t, fromSlider) {
   spotTemps(i0, mix);
   const sp = sunPosition(S.t, ISLAND.lat, ISLAND.lon);
   S.view.setSun(sunVector(sp), sp.altitude, moonState(S.t, ISLAND.lat, ISLAND.lon));
+  if (document.body.classList.contains('dark') !== sp.altitude < -3) document.body.classList.toggle('dark', sp.altitude < -3); // the map shows night: what sits on it can turn light
   S.view.setStars(starMatrix(S.t, ISLAND.lat, ISLAND.lon));
   S.wind.setGain(0.2 + 0.4 * Math.min(Math.max((sp.altitude + 4) / 14, 0), 1));
   // fine cloud texture slides along with the low-level wind
@@ -374,8 +376,41 @@ $('lSpots').addEventListener('change', (e) => { if (!e.target.checked && $('lTem
 
 function pickSpot(sp) {
   flyTo(sp.lon, sp.lat, 14);
-  for (const L of S.labels) if (L.kind === 'spot') L.el.classList.toggle('picked', L.ref === sp);
+  for (const L of S.labels) if (L.kind === 'spot' || L.kind === 'home') L.el.classList.toggle('picked', L.ref === sp);
 }
+// ---------- a partner brand's hotel (brands/brands.js): its photo, Directions and a call to the group.
+// A pin with several hotels (place.hotels) shows one at a time, with their names to switch between.
+function selectHome(h, i = 0) {
+  if (h === S.selHome && (!h || i === S.selHomeAt)) return;
+  const swap = !!h && h === S.selHome; // another hotel of the same pin: no flight, the card cross-fades
+  S.selHome = h; S.selHomeAt = i;
+  for (const L of S.labels) if (L.kind === 'home' || L.kind === 'spot') L.el.classList.toggle('picked', !!h && L.ref === h);
+  document.body.classList.toggle('home-open', !!h);
+  const card = $('homeCard');
+  if (!h) { hide(card); return; }
+  if (S.selCam) selectCam(null);
+  if (S.selTrail) selectTrail(null);
+  if (isOpen(card)) { card.classList.remove('fresh'); void card.offsetWidth; card.classList.add('fresh'); }
+  const all = h.hotels || [h], o = all[i], call = window.MWM_BRAND?.call;
+  // the photo fades in once it has loaded, over a quiet tint, and the card keeps its shape meanwhile
+  card.innerHTML = `${o.photo ? `<figure class="ph"><img src="${esc(o.photo)}" alt="" decoding="async" referrerpolicy="no-referrer" onload="this.parentNode.classList.add('in')" onerror="this.parentNode.classList.add('gone')"></figure>` : ''}
+    ${all.length > 1 ? `<div class="pick" role="tablist">${all.map((x, k) => `<button role="tab" data-k="${k}" aria-selected="${k === i}">${esc(x.name)}</button>`).join('')}</div>` : ''}
+    <div class="head"><span class="title">${esc(o.name)}</span><button class="x" id="homeClose" aria-label="Close">×</button></div>
+    ${o.town ? `<div class="meta">${esc(o.town)}</div>` : ''}
+    <div class="acts"><a class="act main" data-track="hotelDirections" href="${esc(directionsUrl(o))}" target="_blank" rel="noopener" aria-label="Directions to ${esc(o.name)} in Google Maps">Directions</a>${call ? `<a class="act" data-track="hotelCall" href="tel:${esc(call.tel)}">${esc(call.label)}</a>` : ''}</div>
+    ${call ? `<div class="meta num">${esc(call.number)}</div>` : ''}`;
+  $('homeClose').onclick = () => selectHome(null);
+  card.querySelectorAll('.pick button').forEach((b) => { b.onclick = () => selectHome(h, +b.dataset.k); });
+  show(card);
+  if (swap) return;
+  // fly there and keep the hotel in the open map above the card: on a narrow screen the card covers
+  // the lower half, so aim a little nearer the camera than the hotel itself (back along the way the
+  // camera faces, which the flight keeps)
+  const w = lonLatToWorld(h.lon, h.lat), d = 14, f = S.view.camera.getWorldDirection(new THREE.Vector3());
+  const k = innerWidth <= 760 ? 0.9 * d : 0, n = Math.hypot(f.x, f.z) || 1;
+  S.rig.lookAt(w.x - (f.x / n) * k, w.z - (f.z / n) * k, d);
+}
+S.selectHome = selectHome;
 
 // ---------- labels (HTML overlay projected each frame)
 function addLabel(kind, ref, html, onclick, at) {
@@ -391,8 +426,8 @@ function addLabel(kind, ref, html, onclick, at) {
 }
 const v3 = new THREE.Vector3();
 // how far away (km) a marker's name shows, and who gives way when two would overlap
-const NEAR = { cam: 9, spot: 30, trail: 12 };
-const KIND_RANK = { spot: 100, trail: 60, cam: 0 };
+const NEAR = { cam: 9, spot: 30, trail: 12, home: 500 };
+const KIND_RANK = { home: 120, spot: 100, trail: 60, cam: 0 }; // home: a partner brand's own places
 // Markers glide with the map: positioned with GPU transforms at sub-pixel precision (no layout),
 // and they never pop. They fade at the screen edges, fade out behind mountains, and when two would
 // overlap the less important one steps back. All fades are eased here, per frame.
@@ -409,7 +444,7 @@ function occluded(L, cam) {
 }
 function updateLabels(dt = 16) {
   const cam = S.view.camera, W = window.innerWidth, H = window.innerHeight;
-  const show = { spot: $('lSpots').checked, cam: $('lCams').checked, trail: $('lTrails').checked };
+  const show = { home: true, spot: $('lSpots').checked, cam: $('lCams').checked, trail: $('lTrails').checked };
   const ease = 1 - Math.exp(-dt / 110); // ~0.3 s fades
   const occludeNow = (labelFrame++ % 3) === 0;
   const live = [];
@@ -572,6 +607,7 @@ function selectCam(c) {
   }
   clearTimeout(selectCam.clear);
   if (S.selTrail) selectTrail(null);
+  if (S.selHome) selectHome(null);
   $('lCams').checked = true; camGroup.visible = true;
   const ob = camEvidence(c), parts = [];
   if (ob) {
@@ -621,6 +657,7 @@ function tapTrail(at) {
   const t = pickTrail(at);
   if (t) { selectTrail(t); return true; }
   if (S.selTrail) { selectTrail(null); return true; }
+  if (S.selHome) { selectHome(null); return true; }
   return false;
 }
 // where the route starts, and a link that opens directions to it in Google Maps
@@ -639,6 +676,7 @@ function selectTrail(t) {
   const card = $('trailCard');
   if (!t) { hide(card); return; }
   if (S.selCam) selectCam(null);
+  if (S.selHome) selectHome(null);
   if (isOpen(card)) { card.classList.remove('fresh'); void card.offsetWidth; card.classList.add('fresh'); }
   const heights = t.highM - t.lowM < 30 ? `around ${t.highM} m` : `${t.lowM} to ${t.highM} m`;
   card.innerHTML = `<div class="head"><span class="title"><span class="code">${esc(t.code)}</span>${esc(t.name)}</span><button class="x" id="trailClose" aria-label="Close">×</button></div>
@@ -819,6 +857,8 @@ async function init() {
   const getJson = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); };
   S.spots = (await getJson('data/spots.json')).spots;
   S.spots.forEach((sp) => addLabel('spot', sp, `<span class="b"><span class="tv"></span></span><span class="n">${esc(sp.name)}</span>`, () => pickSpot(sp)));
+  // a partner brand (brands/brands.js, only with its ?brand= flag) adds its own places, its hotels
+  for (const h of window.MWM_BRAND?.places || []) addLabel('home', h, `<span class="b"></span><span class="n">${esc(h.name)}</span>`, () => selectHome(h));
   try { // official walking routes
     const tr = await getJson('data/trails.json');
     S.trails = createTrails(THREE, tr, S.view.surfaceY, S.terrain.heightAt);
@@ -944,17 +984,23 @@ function glide(el, from, to) {
 function liftVeil() {
   const veil = $('veil');
   // the rooster and the name glide up into the corner and hand over to the corner's own, and the
-  // photo dissolves into the map
+  // photo dissolves into the map; with a partner brand (brands/brands.js) its logo flies instead,
+  // landing on the corner's own
   const bird = veil.querySelector('.veil-birdbox'), word = veil.querySelector('.veil-word');
-  const flies = glide(bird, bird.getBoundingClientRect(), document.querySelector('#top .logo').getBoundingClientRect());
-  if (!glide(word, word.getBoundingClientRect(), document.querySelector('#top .name').getBoundingClientRect())) word.style.opacity = '0';
+  const from = bird.querySelector('.wm0') || bird, to = document.querySelector('#top .logo') || document.querySelector('#top [data-branded] .wm0');
+  const flies = !!to && glide(bird, from.getBoundingClientRect(), to.getBoundingClientRect());
+  if (word && !glide(word, word.getBoundingClientRect(), document.querySelector('#top .name').getBoundingClientRect())) word.style.opacity = '0';
   veil.classList.add('gone');
   document.body.classList.add('ready');
   liftedAt = performance.now();
   introEls().forEach((el) => el.addEventListener('animationend', () => { el.style.animation = 'none'; }, { once: true }));
   setTimeout(settleIntro, 3000); // ones that never showed (hidden on a small screen)
-  // hand over to the corner once it has landed (at once if the corner is hidden)
-  setTimeout(() => { veil.classList.add('landed'); document.body.classList.add('landed'); }, flies ? 1080 : 300);
+  // hand over to the corner once it has landed (at once if the corner is hidden): when the glide has
+  // truly ended, so a slow frame never hands over a pixel short of the corner; the timer is a fallback
+  const land = () => { bird.removeEventListener('transitionend', ended); clearTimeout(veil._land); veil.classList.add('landed'); document.body.classList.add('landed'); };
+  const ended = (e) => { if (e.target === bird && e.propertyName === 'transform') land(); };
+  clearTimeout(veil._land);
+  if (flies) { bird.addEventListener('transitionend', ended); veil._land = setTimeout(land, 1300); } else veil._land = setTimeout(land, 300);
   // then take the veil out of the page so its looping animations stop costing frames
   setTimeout(() => { veil.style.display = 'none'; }, 1700);
   usage.ready(performance.now());

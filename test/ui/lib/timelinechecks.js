@@ -8,7 +8,8 @@ window.__timelineChecks = async function () {
   $('now').click(); await wait(400); // the opacity fades have settled
   const sl = $('time'), min = +sl.min, max = +sl.max, d = S.data, end = d.times[d.times.length - 1];
   const want = Math.max(Date.now() - 2 * 3600000, d.times[0]);
-  check('the timeline starts two hours before now', Math.abs(min - want) <= 5 * 60000 + 2000, `${((Date.now() - min) / 60000).toFixed(0)} min back`);
+  // the start moves in 5 min steps and is refreshed every 30 s
+  check('the timeline starts two hours before now', Math.abs(min - want) <= 5 * 60000 + 32000, `${((Date.now() - min) / 60000).toFixed(0)} min back`);
   check('the timeline runs to the end of the forecast', max === end, `${((max - Date.now()) / 3600000).toFixed(1)} h ahead`);
 
   const tr = $('track').getBoundingClientRect(), bar = $('trackBg').getBoundingClientRect(), si = sl.getBoundingClientRect();

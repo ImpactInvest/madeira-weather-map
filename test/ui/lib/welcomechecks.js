@@ -3,12 +3,15 @@
 // then  await window.__welcomeChecks()  ->  [[name, ok, detail], ...]
 // What they prove: a different landscape photo of the island on each visit, nothing over it but the
 // rooster and the name together in the middle (no loading indicator), the name set in the wordmark
-// face, and on lifting, both glide smoothly onto the corner's rooster and name.
+// face, and on lifting, both glide smoothly onto the corner's rooster and name. With a partner brand
+// (?brand=, brands/brands.js) its logo plays the rooster and the name: it sits in the middle with the
+// brand's welcome line, and glides onto the logo in the corner.
 window.__welcomeChecks = async function () {
   const out = [], check = (name, ok, detail = '') => out.push([name, !!ok, String(detail)]);
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
   const S = window.__mwm, veil = document.getElementById('veil'), photo = document.getElementById('veilPhoto');
+  const B = window.MWM_BRAND;
   const PHOTOS = ['ponta', 'cliffs', 'peaks', 'cloudsea', 'lourenco'];
 
   // 1. the photo: one of the five, loaded, landscape
@@ -38,13 +41,18 @@ window.__welcomeChecks = async function () {
   // (software WebGL in a test sandbox is slow: draw nothing while timing the glide, as in the other checks)
   const render = S.view.renderer.render; S.view.renderer.render = (sc, cam) => cam.updateMatrixWorld();
   const bird = veil.querySelector('.veil-birdbox'), word = veil.querySelector('.veil-word');
-  word.style.transform = word.style.opacity = '';
+  if (word) word.style.transform = word.style.opacity = '';
   veil.style.display = ''; veil.classList.remove('gone', 'landed'); document.body.classList.remove('landed');
   bird.style.transform = '';
   await frame(); await frame(); await wait(400);
   // the welcome screen itself: the photo is left clear, the name already sits in its corner, above it
   const shown = [...veil.querySelectorAll('*')].filter((e) => e.getClientRects().length && +getComputedStyle(e).opacity > 0.05 && !e.closest('.veil-bg'))
-    .filter((e) => !e.closest('.veil-birdbox') && !e.closest('.veil-word') && e !== veil.querySelector('.veil-in'));
+    .filter((e) => !e.closest('.veil-birdbox') && !e.closest('.veil-word') && e !== veil.querySelector('.veil-in') && !(B && e.matches('.veil-hello')));
+  if (B) {
+    const words = veil.textContent.replace(/\s+/g, ''), allowed = (B.wordmark.join('') + B.hello).replace(/\s+/g, '');
+    check('over the photo only the brand logo and its welcome line (no panel, no loading indicator)', shown.length === 0 && words === allowed && !word && !veil.querySelector('.veil-dots'), shown.map((e) => e.className || e.tagName).join(', ') || veil.textContent.trim());
+    return brandGlide(out, check, wait, frame, S, veil, bird, title, render);
+  }
   check('over the photo only the rooster and the name (no panel, no loading indicator)', shown.length === 0 && veil.textContent.trim() === 'Madeira' && !veil.querySelector('.veil-dots'), shown.map((e) => e.className || e.tagName).join(', ') || veil.textContent.trim());
   const logoEl = title.querySelector('.logo'), nameEl = title.querySelector('.name');
   check('the corner rooster and name wait for the flying ones', getComputedStyle(logoEl).opacity === '0' && getComputedStyle(nameEl).opacity === '0', `${getComputedStyle(logoEl).opacity}, ${getComputedStyle(nameEl).opacity}`);
@@ -74,3 +82,28 @@ window.__welcomeChecks = async function () {
   check('the welcome screen leaves the page again', getComputedStyle(veil).display === 'none' && getComputedStyle(logoEl).opacity === '1' && getComputedStyle(nameEl).opacity === '1', `${getComputedStyle(veil).display}, corner rooster ${getComputedStyle(logoEl).opacity}, name ${getComputedStyle(nameEl).opacity}`);
   return out;
 };
+
+// with a brand: its logo in the middle glides onto the logo in the corner, steadily, in about a second
+async function brandGlide(out, check, wait, frame, S, veil, bird, title, render) {
+  const fly = bird.querySelector('.wm0') || bird, land = title.querySelector('.wm0');
+  check('the corner logo waits for the flying one', getComputedStyle(title).opacity === '0', getComputedStyle(title).opacity);
+  const start = bird.getBoundingClientRect(), logo = land.getBoundingClientRect();
+  check('the logo starts in the middle of the screen', Math.abs(start.left + start.width / 2 - innerWidth / 2) < 2 && Math.abs(start.top + start.height / 2 - innerHeight / 2) < innerHeight * 0.12, `${(start.left + start.width / 2).toFixed(1)} of ${innerWidth}, ${(start.top + start.height / 2).toFixed(0)} of ${innerHeight}`);
+  const track = [], t0 = performance.now();
+  let landedAt = 0;
+  S.liftVeil();
+  while (performance.now() - t0 < 1500) {
+    await frame();
+    if (veil.classList.contains('landed')) { if (!landedAt) { landedAt = performance.now() - t0;
+      const b = fly.getBoundingClientRect();
+      check('the logo lands exactly on the corner logo', Math.hypot(b.left - logo.left, b.top - logo.top) < 1 && Math.abs(b.width - logo.width) < 0.5, `off by ${(b.left - logo.left).toFixed(2)}, ${(b.top - logo.top).toFixed(2)}, ${b.width.toFixed(1)} vs ${logo.width.toFixed(1)} px`);
+    } } else { const b = fly.getBoundingClientRect(); track.push(Math.hypot(b.left - logo.left, b.top - logo.top)); }
+  }
+  const backs = track.filter((d, k) => k && d > track[k - 1] + 0.5).length;
+  check('the logo glides steadily toward the corner (never back)', track.length > 3 && backs === 0 && track[0] > 50, `${track.length} frames, from ${track[0]?.toFixed(0)} px, ${backs} steps back`);
+  check('it lands in about a second', landedAt > 900 && landedAt < 1400, `${landedAt.toFixed(0)} ms`);
+  await wait(700);
+  S.view.renderer.render = render;
+  check('the welcome screen leaves the page again', getComputedStyle(veil).display === 'none' && getComputedStyle(title).opacity === '1', `${getComputedStyle(veil).display}, corner logo ${getComputedStyle(title).opacity}`);
+  return out;
+}
