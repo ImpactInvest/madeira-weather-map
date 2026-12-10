@@ -86,7 +86,7 @@
       ],
     },
     hyatt: {
-      enabled: false, // switched on in the brand's own branch, with its brands/hyatt/ folder
+      enabled: true,
       name: 'Hyatt Ziva Madeira',
       title: 'Madeira Map, Hyatt Ziva',
       themeColor: '#24586d',
