@@ -52,9 +52,12 @@ const srv = http.createServer((q, r) => {
     await p.evaluate(() => document.getElementById('rainBtn').click());
     await p.waitForTimeout(1500);
     await p.screenshot({ path: path.join(shots, `rainy-${slug}-guide.png`), timeout: 120000 });
-    await p.evaluate(() => { document.getElementById('rainCard').scrollTop = 1e4; });
+    await p.evaluate(() => { document.querySelector('#rainCard .rc-list').scrollTop = 1e4; });
     await p.waitForTimeout(600);
     await p.screenshot({ path: path.join(shots, `rainy-${slug}-guide-end.png`), timeout: 120000 });
+    await p.evaluate(() => [...document.querySelectorAll('#rainCard button.place')].find((b) => /Laurea/.test(b.textContent)).click());
+    await p.waitForTimeout(1200);
+    await p.screenshot({ path: path.join(shots, `rainy-${slug}-place.png`), timeout: 120000 });
     if (errs.length) { console.log(`FAIL [${dev.name}] page errors: ${errs.join(' | ')}`); failed++; }
     await ctx.close();
   }
