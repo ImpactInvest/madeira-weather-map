@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { gradeOf, hikeWeather } from '../src/hikes.js';
+import { gradeOf, hikeWeather, lineDay } from '../src/hikes.js';
 import { GRID_NX, GRID_NY, FAR_POINTS, LEVELS } from '../src/config.js';
 
 const trails = JSON.parse(readFileSync(new URL('../data/trails.json', import.meta.url))).trails;
@@ -74,4 +74,9 @@ test('an evening on the timeline always looks one day ahead', () => {
   assert.equal(hikeWeather(f, pico, eve, T0).when, 'tomorrow');
   assert.equal(hikeWeather(f, pico, eve + 86400000, T0).when, 'on Friday');
   assert.equal(hikeWeather(f, pico, T0 + 17 * 3600000, T0).when, 'today');
+});
+test('an evening and the night after it share one line-day', () => {
+  assert.equal(lineDay(T0 + 20 * 3600000), lineDay(T0 + 24.2 * 3600000));
+  assert.equal(lineDay(T0 + 20 * 3600000), '2026-12-10');
+  assert.equal(lineDay(T0 + 17.9 * 3600000), '2026-12-09');
 });

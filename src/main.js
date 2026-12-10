@@ -13,7 +13,7 @@ import { createCameraRig } from './camera.js';
 import { createGovernor } from './governor.js';
 import { createTrails } from './trails.js';
 import { directionsUrl } from './trailheads.js';
-import { gradeOf, hikeWeather, dayOf, GRADE_NAME } from './hikes.js';
+import { gradeOf, hikeWeather, lineDay, GRADE_NAME } from './hikes.js';
 import { createRainy } from './rainyui.js';
 
 const $ = (id) => document.getElementById(id);
@@ -618,7 +618,7 @@ function gradeRow(t) {
 function trailWeather() {
   const t = S.selTrail, el = $('trailWx');
   if (!t || !el || !S.data) return;
-  const day = `${t.id} ${dayOf(S.t)} ${S.data.generated}`;
+  const day = `${t.id} ${lineDay(S.t)} ${S.data.generated}`; // an evening and the night after it share tomorrow's line
   if (day === S.trailDay) return; // worked out once per route, day and forecast, not every frame
   const first = S.trailDay == null; S.trailDay = day;
   const w = hikeWeather(S.data, { lon: t.lon, lat: t.lat, highM: t.highM }, S.t), key = w ? w.text : '';
