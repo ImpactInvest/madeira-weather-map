@@ -95,7 +95,7 @@ export function createUsage({ show, hide }) {
   function render(changing) {
     const yes = consent() === 'yes';
     card.innerHTML = `<p class="ask">${changing ? (yes ? 'Cookies accepted' : 'Cookies declined') : 'Cookies'}</p>
-      <p class="more">We use one cookie to see which parts of the map are used, so we can make it better. No ads, nothing shared, nothing about who you are. Kept 13 months.${changing && yes ? ' Declining now deletes what we have.' : ''}</p>
+      <p class="more">We use a cookie to see which parts of the map are used, so we can make it better. No ads, nothing shared, nothing about who you are. Kept 13 months.${changing && yes ? ' Declining now deletes what we have.' : ''}</p>
       <div class="row"><button id="consentNo" class="pill">Decline</button><button id="consentYes" class="pill solid">Accept</button></div>`;
     $('consentNo').onclick = () => answer(false);
     $('consentYes').onclick = () => answer(true);

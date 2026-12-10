@@ -8,6 +8,7 @@ import { measured } from '../server/metrics.js';
 
 const KINDS = new Set(['start', 'tap', 'active', 'perf', 'error']);
 const ID = /^[a-f0-9]{16,40}$/;
+const YEAR13 = 400 * 86400; // 13 months, as the cookie card says
 
 const cookie = (req, name) => ((req.headers.cookie || '').match(new RegExp(`(?:^|;\\s*)${name}=([^;]*)`)) || [])[1] || null;
 
@@ -62,6 +63,10 @@ async function handler(req, res) {
     if (!session || !ev.length) return res.status(204).end();
     const ua = String(req.headers['user-agent'] || '');
     const country = String(req.headers['x-vercel-ip-country'] || '').slice(0, 2) || null;
+    // the server sets the cookies again, for the 13 months the card promises: Safari keeps a cookie that a
+    // script set for only 7 days, but one set by the site's own server for as long as it asks
+    const secure = /^https/.test(String(req.headers['x-forwarded-proto'] || '')) ? '; Secure' : '';
+    res.setHeader('Set-Cookie', [`mwm_vid=${visitor}; Max-Age=${YEAR13}; Path=/; SameSite=Lax${secure}`, `mwm_consent=yes; Max-Age=${YEAR13}; Path=/; SameSite=Lax${secure}`]);
     await db().query(
       `insert into usage_events (at, visitor, session, kind, name, value, device, browser, country, detail)
        select to_timestamp(t / 1000.0), $1, $2, k, n, v, $3, $4, $5, d
