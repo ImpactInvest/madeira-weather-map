@@ -53,7 +53,7 @@ export function createRainy({ show, hide, isOpen, getData, getTime }) {
     rendered = sig;
     list.innerHTML = `<div class="head"><span class="title">Rainy day</span><button class="x" id="rainClose" data-close aria-label="Close">×</button></div>
       <p class="lede">${esc(lede(outlook, t))}</p>
-      ${ordered(outlook).map((g) => `<section class="kind kind-${g.id}"><h3><span class="ic">${ICONS[g.icon]}</span>${esc(g.title)}</h3><ul class="places">${g.places.map((p) => `<li><button class="place" data-i="${PLACES.indexOf(p)}" data-side="${p.side}"><span class="pn">${esc(p.name)}</span><span class="go">${CHEVRON}</span></button></li>`).join('')}</ul></section>`).join('')}`;
+      ${ordered(outlook).map((g) => `<section class="kind kind-${g.id}"><h3><span class="ic">${ICONS[g.icon]}</span>${esc(g.title)}</h3><ul class="places">${g.places.map((p) => `<li><button class="place" data-track="rainyPlace" data-i="${PLACES.indexOf(p)}" data-side="${p.side}"><span class="pn">${esc(p.name)}</span><span class="go">${CHEVRON}</span></button></li>`).join('')}</ul></section>`).join('')}`;
     if (swap) { list.classList.remove('fresh'); void list.offsetWidth; list.classList.add('fresh'); }
   }
   // Photo credits under the pictures, each one linked to its Commons page (author and licence, as the
@@ -72,7 +72,7 @@ export function createRainy({ show, hide, isOpen, getData, getTime }) {
         ${p.photos.length ? `<div class="photos">${p.photos.slice(0, 2).map((ph) => `<figure><img src="${esc(ph.src)}" alt="" loading="lazy" decoding="async" onerror="this.parentNode.classList.add('gone')"></figure>`).join('')}</div>
         <p class="credit">${credits(p.photos.slice(0, 2))}</p>` : ''}
         <p class="about">${esc(p.about)}</p>
-        <div class="acts"><a class="act main" href="${esc(mapsUrl(p))}" target="_blank" rel="noopener">Directions</a>${p.url ? `<a class="act" href="${esc(p.url)}" target="_blank" rel="noopener">Find out more</a>` : ''}</div>`;
+        <div class="acts"><a class="act main" data-track="rainyDirections" href="${esc(mapsUrl(p))}" target="_blank" rel="noopener">Directions</a>${p.url ? `<a class="act" data-track="rainyMore" href="${esc(p.url)}" target="_blank" rel="noopener">Find out more</a>` : ''}</div>`;
       detail.scrollTop = 0;
     }
     card.classList.toggle('picked', !!p);

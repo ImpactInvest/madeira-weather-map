@@ -16,6 +16,7 @@ import { createTrails } from './trails.js';
 import { directionsUrl } from './trailheads.js';
 import { gradeOf, hikeWeather, lineDay, GRADE_NAME } from './hikes.js';
 import { createRainy } from './rainyui.js';
+import { createUsage } from './usage.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -95,6 +96,10 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === '-' || e.key === '_') S.rig.zoom(3.2);
 });
 $('pipeClose').onclick = () => hide($('pipeModal'));
+// usage counting, only once the visitor allows it (src/usage.js); Privacy in Layers changes the answer
+const usage = createUsage({ show, hide });
+S.usage = usage;
+$('privacy').onclick = () => { setPopover('layers', 'layersBtn', false); usage.ask(); };
 $('pipeModal').onclick = (e) => { if (e.target === $('pipeModal')) hide($('pipeModal')); };
 
 // ---------- forecast model: picked automatically from how well each one matched the webcams
@@ -586,7 +591,7 @@ function startRow(st) {
   if (!st) return '';
   return `<div class="start"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
     <span class="where">Starts at <b>${esc(st.name)}</b>${st.via ? `, ${esc(st.via)}` : ''}</span>
-    <a class="go" href="${esc(directionsUrl(st))}" target="_blank" rel="noopener" aria-label="Directions to ${esc(st.name)} in Google Maps">Directions</a></div>`;
+    <a class="go" data-track="directions" href="${esc(directionsUrl(st))}" target="_blank" rel="noopener" aria-label="Directions to ${esc(st.name)} in Google Maps">Directions</a></div>`;
 }
 function selectTrail(t) {
   if (t === S.selTrail) return;
@@ -600,7 +605,7 @@ function selectTrail(t) {
   if (isOpen(card)) { card.classList.remove('fresh'); void card.offsetWidth; card.classList.add('fresh'); }
   const heights = t.highM - t.lowM < 30 ? `around ${t.highM} m` : `${t.lowM} to ${t.highM} m`;
   card.innerHTML = `<div class="head"><span class="title"><span class="code">${esc(t.code)}</span>${esc(t.name)}</span><button class="x" id="trailClose" aria-label="Close">×</button></div>
-    <div class="meta">${t.km} km${t.island === 'Porto Santo' ? ' on Porto Santo' : ''}, ${heights}, <a href="https://www.openstreetmap.org/relation/${t.osm}" target="_blank" rel="noopener">© OpenStreetMap</a></div>
+    <div class="meta">${t.km} km${t.island === 'Porto Santo' ? ' on Porto Santo' : ''}, ${heights}, <a data-track="routeMap" href="https://www.openstreetmap.org/relation/${t.osm}" target="_blank" rel="noopener">© OpenStreetMap</a></div>
     ${gradeRow(t)}${startRow(t.start)}`;
   S.trailDay = null; trailWeather();
   $('trailClose').onclick = () => selectTrail(null);
@@ -630,7 +635,7 @@ function trailWeather() {
   el.classList.add('out'); clearTimeout(el._t); el._t = setTimeout(put, 180); // a calm cross-fade, never a jump
 }
 function buildFeeds() {
-  $('feedGrid').innerHTML = S.cams.map((c) => `<div class="feed" data-id="${esc(c.id)}">${embedHtml(c, false)}<div class="capt">${esc(c.name)}</div></div>`).join('');
+  $('feedGrid').innerHTML = S.cams.map((c) => `<div class="feed" data-track="webcamFeed" data-id="${esc(c.id)}">${embedHtml(c, false)}<div class="capt">${esc(c.name)}</div></div>`).join('');
   $('feedGrid').querySelectorAll('.feed').forEach((el) => { el.onclick = () => selectCam(S.cams.find((c) => c.id === el.dataset.id)); });
 }
 // ---------- server pipeline state: what ran, what the cameras and airports saw
@@ -914,6 +919,7 @@ function liftVeil() {
   setTimeout(() => { veil.classList.add('landed'); document.body.classList.add('landed'); }, flies ? 1080 : 300);
   // then take the veil out of the page so its looping animations stop costing frames
   setTimeout(() => { veil.style.display = 'none'; }, 1700);
+  usage.ready(performance.now());
 }
 S.liftVeil = liftVeil; // the welcome checks replay the glide (test/ui/lib/welcomechecks.js)
 init().catch((e) => { console.error(e); liftVeil(); if ($('banner').hidden) { $('banner').hidden = false; $('banner').textContent = `Error: ${e.message}`; } });
