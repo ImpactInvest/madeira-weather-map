@@ -32,7 +32,7 @@
     // Hotel groups prepared as demos, each on its own branch (claude/project-thread-2zo93k-<id>) that adds
     // brands/<id>/ and turns its entry on. Kept here switched off, so the branches merge cleanly together.
     portobay: {
-      enabled: false, // switched on in the brand's own branch, with its brands/portobay/ folder
+      enabled: true,
       name: 'PortoBay Hotels & Resorts',
       title: 'Madeira Map, PortoBay',
       themeColor: '#1c1c1c',
