@@ -43,28 +43,30 @@ Their site sets everything in Museo Sans, a licensed font, so the demo uses Nuni
 
 ## Logo
 
-The logo is set in type, not copied: a bold "Barceló" with HOTEL GROUP in small spaced capitals beneath, as their header. On the corner plate it is in their colours; on the
-welcome screen it is white. Their own logo file replaces it when supplied.
+The logo is set in type, not copied: a bold "Barceló" with HOTEL GROUP in small spaced capitals beneath, as their header. In the corner it is in their colours by day, with a
+soft white halo round the letters and no plate, and white at night; on the welcome screen it is white. Their own logo file replaces it when supplied.
 
 ## In the map
 
-- **Top corner:** the logo on a light frosted plate with the forecast status line beneath it. The plate
-  stays clear while the welcome screen shows, and appears once the logo has glided into it.
+- **Top corner:** the logo alone, no plate, with the forecast status line beneath it. A soft white halo
+  keeps it legible over bright cloud by day; at night (from the sun's height) it turns white with a dark halo.
+  It appears once the logo has glided into it from the welcome screen.
 - **Panels, popovers and the timeline:** light frosted glass, their text colour, blue details.
 - **Welcome screen:** the island photo over a glow in their colours, the logo in white, the welcome
   line in tracked capitals.
-- **Hotels:** a deep blue dot in a light blue ring, edged in white, unlike the orange viewpoints; named in their sans. They win over other markers when space is short. A tap flies to the hotel.
+- **Hotels:** a deep blue dot in a light blue ring, edged in white, unlike the orange viewpoints; named in their sans. They win over other markers when space is short. A tap flies to the hotel and opens its card: the group's photo of it, Directions (Google Maps) and a call to the group's help line. Hotels too close to tell apart share one pin, and the card switches between them.
 - **The pipeline sheet** stays dark, in their darkest colour.
 - **Everything else** (gestures, layers, timeline, webcams, routes, rainy day guide, SOS) works as in the default map.
 
 ## Hotels on the map
 
-Positions from OpenStreetMap, about 50 m; confirm them with the group before a launch.
+Positions from OpenStreetMap, about 50 m; confirm them with the group before a launch. The photos are the
+group's own, linked from its site and never copied into the app: show them to guests only with the group's OK.
 
-| Hotel | Latitude | Longitude |
-|---|---|---|
-| Barceló Funchal Oldtown | 32.64748 | -16.90903 |
-| Allegro Madeira | 32.63767 | -16.93057 |
+| Hotel | Where | Latitude | Longitude |
+|---|---|---|---|
+| Barceló Funchal Oldtown | Funchal, old town | 32.64748 | -16.90903 |
+| Allegro Madeira | Funchal, Lido, adults only | 32.63767 | -16.93057 |
 
 ## Sources
 
