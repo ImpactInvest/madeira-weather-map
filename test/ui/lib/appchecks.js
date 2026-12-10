@@ -48,9 +48,10 @@ window.__appChecks = async ({ tap, touch }) => {
     check('no data-flow button and no altitude rings', !$('pipeBtn') && !$('lAlt') && !S.labels.some((L) => L.kind === 'alt') && !('uContour' in S.view.landMat.uniforms));
     if (touch) { // on a laptop a click on the map does nothing, so a slip of the mouse never hides them
       await sleep(800);
-      // bare map: not on a marker (a tap there opens the marker instead), which the map may have moved under the spot
-      const bare = [mapSpot, [innerWidth * 0.5, innerHeight * 0.55], [innerWidth * 0.8, innerHeight * 0.6], [innerWidth * 0.3, innerHeight * 0.45]]
-        .find(([x, y]) => document.elementFromPoint(x, y)?.id === 'gl' && !S.labels.some((L) => L.on && Math.hypot(L.x - x, L.y - y) < 30)) || mapSpot;
+      // bare map: not on a marker or a hiking route (a tap there opens it instead), which the map may have moved under the spot
+      const onRoute = (x, y) => !!S.trails?.pick?.(x, y, S.view.camera, innerWidth, innerHeight, () => false); // counts routes behind hills too: stricter than a real tap
+      const bare = [mapSpot, [innerWidth * 0.5, innerHeight * 0.55], [innerWidth * 0.8, innerHeight * 0.6], [innerWidth * 0.3, innerHeight * 0.45], [innerWidth * 0.5, innerHeight * 0.3], [innerWidth * 0.2, innerHeight * 0.3], [innerWidth * 0.8, innerHeight * 0.35]]
+        .find(([x, y]) => document.elementFromPoint(x, y)?.id === 'gl' && !S.labels.some((L) => L.on && Math.hypot(L.x - x, L.y - y) < 30) && !onRoute(x, y)) || mapSpot;
       const hit = document.elementFromPoint(...bare);
       await tap(...bare); check('tapping the map hides the panels', await until(calm), calm() ? '' : `tapped ${bare.map(Math.round)} on ${hit?.id || hit?.className}`);
       await sleep(800);
