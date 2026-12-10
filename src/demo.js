@@ -27,6 +27,10 @@ export function demoData(now = Date.now()) {
         return 35 + 50 * wave(i, 5, 19);
       });
     }
+    // a mild December day: 19.5 °C at the coast in mid afternoon, 14.5 °C before dawn. Only the 2 m
+    // value: a demo profile or dew point would change how the demo clouds are built
+    const day = (t) => Math.cos(((new Date(t).getUTCHours() - 15) / 24) * 2 * Math.PI);
+    set('temperature_2m', (i, t) => 17 + 2.5 * day(t));
     set('cloud_cover_low', (i) => Math.min(100, Math.max(0, 15 + 60 * wave(i, 2, 13) + (p.lat - 32.75) * 90)));
     set('cloud_cover_mid', (i) => Math.max(0, 55 * wave(i, 4, 26) - 30));
     set('cloud_cover_high', (i) => Math.max(0, 80 * wave(i, 5, 19) - 25));

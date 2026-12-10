@@ -99,6 +99,31 @@ const SCHEMA = [
      stages jsonb,
      analysis jsonb)`,
   `create index if not exists pipeline_runs_time on pipeline_runs (started_at desc)`,
+  // usage, only from visitors who allowed it (src/usage.js, api/collect.js). visitor is the random id
+  // in their mwm_vid cookie; no IP address, no user agent string, nothing about who they are.
+  `create table if not exists usage_events (
+     id bigserial primary key,
+     at timestamptz not null default now(),
+     visitor text not null,
+     session text not null,
+     kind text not null,             -- 'start' | 'tap' | 'active' | 'perf' | 'error'
+     name text,                      -- the control tapped, the error message, the measure
+     value real,                     -- seconds in use, milliseconds to load
+     device text,                    -- 'phone' | 'tablet' | 'desktop'
+     browser text,
+     country text,
+     detail jsonb)`,
+  `create index if not exists usage_events_time on usage_events (at desc)`,
+  `create index if not exists usage_events_visitor on usage_events (visitor)`,
+  // every request to the app's own API: what the dashboard watches for server errors and slowness
+  `create table if not exists api_requests (
+     id bigserial primary key,
+     at timestamptz not null default now(),
+     route text not null,
+     status int not null,
+     ms int not null,
+     error text)`,
+  `create index if not exists api_requests_time on api_requests (at desc)`,
 ];
 export async function ensureSchema() {
   if (!ready) {
@@ -114,4 +139,7 @@ export async function prune() {
   await db().query(`delete from pipeline_runs where started_at < now() - interval '30 days'`);
   await db().query(`delete from camera_view where last_seen < now() - interval '60 days'`);
   await db().query(`delete from api_calls where at < now() - interval '7 days'`);
+  // usage is kept 13 months, as long as the consent that allowed it lasts
+  await db().query(`delete from usage_events where at < now() - interval '13 months'`);
+  await db().query(`delete from api_requests where at < now() - interval '90 days'`);
 }
