@@ -63,9 +63,7 @@ Positions from OpenStreetMap, about 50 m; confirm them with the group before a l
 
 | Hotel | Latitude | Longitude |
 |---|---|---|
-| Mimosa Studio Hotel | 32.64057 | -16.93060 |
-| Buganvília Studio Hotel | 32.63979 | -16.93009 |
-| Estrelícia Hotel | 32.64018 | -16.93029 |
+| Estrelícia, Mimosa, Buganvília | 32.64018 | -16.93029 |
 | Florasol Residence Hotel | 32.63871 | -16.93352 |
 
 ## Sources
