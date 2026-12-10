@@ -118,16 +118,19 @@ html[data-brand="savoy"] .lab.home .b { width: 16px; height: 16px; background: v
 html[data-brand="savoy"] .lab.home .n { font: 500 15px/1 var(--serif); letter-spacing: 0.02em; text-shadow: 0 1px 3px rgba(10, 12, 28, 0.9), 0 0 12px rgba(10, 12, 28, 0.6); }
 html[data-brand="savoy"] .lab.home.sel .b, html[data-brand="savoy"] .lab.home.picked .b { box-shadow: inset 0 0 0 3.5px var(--bronze), 0 0 0 2px #fff, 0 0 0 6px rgba(151, 126, 84, 0.45), 0 2px 10px rgba(0, 0, 0, 0.45); }
 
-/* ---------- welcome: Madeira by night, as on their homepage, the logo in white */
-html[data-brand="savoy"] #veil { background: radial-gradient(130% 95% at 50% 110%, #c9a875 0%, #977e54 14%, #4a4560 38%, #272940 64%, #15162a 100%); }
-html[data-brand="savoy"] .veil-bird { display: none; }
-html[data-brand="savoy"] .veil-in { color: #fff; }
-html[data-brand="savoy"] .veil-in h1[data-branded] { margin: 0; text-shadow: none; }
-html[data-brand="savoy"] .veil-in .wm0 { font: 400 clamp(38px, 7.5vw, 62px)/1 var(--serif); letter-spacing: 0.34em; margin-right: -0.34em; color: #fff; }
-html[data-brand="savoy"] .veil-in .wm1 { font: 400 clamp(40px, 7.5vw, 62px)/0.8 var(--script); color: #d9c19a; margin: 2px 0 0 1.6em; }
-html[data-brand="savoy"] .veil-hello { margin-top: 30px; font: 400 13px/18px var(--sans); letter-spacing: 0.18em; text-transform: uppercase; color: rgba(255, 255, 255, 0.9); }
-html[data-brand="savoy"] #veilMsg { font: italic 400 17px/22px var(--serif); color: rgba(255, 255, 255, 0.8); }
-html[data-brand="savoy"] .veil-dots i { background: #d9c19a; }
-html[data-brand="savoy"] .leaves i { width: 5px; height: 5px; border-radius: 50%; background: var(--lc); box-shadow: 0 0 8px var(--lc); }
-html[data-brand="savoy"] .leaves i:nth-child(odd) { --lc: #e2cda6; }
-html[data-brand="savoy"] .leaves i:nth-child(even) { --lc: #fff; }
+/* ---------- welcome: the island photo over their navy, the logo in white in the middle with the
+   welcome line beneath; when the map is ready the logo glides into the corner plate, which then appears */
+html[data-brand="savoy"] .veil-bg { background: radial-gradient(130% 95% at 50% 110%, #c9a875 0%, #977e54 14%, #4a4560 38%, #272940 64%, #15162a 100%); }
+html[data-brand="savoy"] .veil-birdbox { width: auto; }
+html[data-brand="savoy"] .veil-mark { color: #fff; text-shadow: 0 2px 18px rgba(10, 12, 28, 0.55), 0 0 2px rgba(10, 12, 28, 0.35); animation: veil-in 1s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+html[data-brand="savoy"] .veil-mark .wm0 { font: 400 clamp(38px, 7.5vw, 62px)/1 var(--serif); letter-spacing: 0.34em; margin-right: -0.34em; color: #fff; }
+html[data-brand="savoy"] .veil-mark .wm1 { font: 400 clamp(40px, 7.5vw, 62px)/0.8 var(--script); color: #e6d2ae; margin: 2px 0 0 0.9em; letter-spacing: 0.02em; }
+html[data-brand="savoy"] .veil-hello { margin: -4px 0 0; font: 600 12px/16px var(--sans); letter-spacing: 0.2em; text-transform: uppercase; color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 1px 10px rgba(10, 12, 28, 0.7); animation: veil-in 0.9s ease 0.3s backwards; transition: opacity 0.3s ease; }
+html[data-brand="savoy"] #veil.gone .veil-hello { opacity: 0; }
+html[data-brand="savoy"] .veil-dots i { background: #e6d2ae; }
+/* the corner plate waits, empty and clear, until the logo has landed in it */
+html[data-brand="savoy"] .brand { transition: background-color 0.35s ease, box-shadow 0.35s ease, border-color 0.35s ease, -webkit-backdrop-filter 0.35s ease, backdrop-filter 0.35s ease; }
+html[data-brand="savoy"] body:not(.landed) .brand { background-color: transparent; box-shadow: none; border-color: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-brand="savoy"] body:not(.landed) #top [data-branded] { opacity: 0; }
+html[data-brand="savoy"] #top [data-branded] { transition: opacity 0.3s ease; }

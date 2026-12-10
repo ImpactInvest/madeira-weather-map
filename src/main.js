@@ -892,16 +892,33 @@ async function init() {
 let liftedAt = 0;
 // The panels' entrance animations are dropped one by one as each finishes (all at once would cost a
 // frame), so showing a panel again later never replays its entrance.
-const introEls = () => ['top', 'timeline', 'credits', 'compass'].map($);
+const introEls = () => [...document.querySelectorAll('#top .statusline, #top .actions'), ...['timeline', 'credits', 'compass'].map($)];
 const settleIntro = () => introEls().forEach((el) => { el.style.animation = 'none'; });
+// Move `el` by a GPU transform so that its part `from` lands exactly on `to`, scaling about from's corner.
+function glide(el, from, to) {
+  if (!(from.width > 0 && to.width > 0)) return false;
+  const box = el.getBoundingClientRect();
+  el.style.transformOrigin = `${from.left - box.left}px ${from.top - box.top}px`;
+  el.style.transform = `translate3d(${to.left - from.left}px, ${to.top - from.top}px, 0) scale(${to.width / from.width})`;
+  return true;
+}
 function liftVeil() {
-  // the veil's words drift away first, then the colour dissolves into the map and the panels follow
-  $('veil').classList.add('gone');
+  const veil = $('veil');
+  // the rooster glides up beside the name in the corner and hands over to the corner's own, the
+  // loading pulse fades, and the photo dissolves into the map
+  const bird = veil.querySelector('.veil-birdbox');
+  // with a partner brand (brands/brands.js) its logo flies instead, landing on the corner's own
+  const from = bird.querySelector('.wm0') || bird, to = document.querySelector('#top .logo') || document.querySelector('#top [data-branded] .wm0');
+  const flies = !!to && glide(bird, from.getBoundingClientRect(), to.getBoundingClientRect());
+  veil.classList.add('gone');
   document.body.classList.add('ready');
   liftedAt = performance.now();
   introEls().forEach((el) => el.addEventListener('animationend', () => { el.style.animation = 'none'; }, { once: true }));
   setTimeout(settleIntro, 3000); // ones that never showed (hidden on a small screen)
-  // once it has faded, take the veil out of the page so its looping leaves and dots stop costing frames
-  setTimeout(() => { $('veil').style.display = 'none'; }, 2000);
+  // hand over to the corner once it has landed (at once if the corner is hidden)
+  setTimeout(() => { veil.classList.add('landed'); document.body.classList.add('landed'); }, flies ? 1080 : 300);
+  // then take the veil out of the page so its looping animations stop costing frames
+  setTimeout(() => { veil.style.display = 'none'; }, 1700);
 }
-init().catch((e) => { console.error(e); $('veilMsg').dataset.fixed = '1'; $('veilMsg').textContent = 'Something went wrong'; liftVeil(); if ($('banner').hidden) { $('banner').hidden = false; $('banner').textContent = `Error: ${e.message}`; } });
+S.liftVeil = liftVeil; // the welcome checks replay the glide (test/ui/lib/welcomechecks.js)
+init().catch((e) => { console.error(e); liftVeil(); if ($('banner').hidden) { $('banner').hidden = false; $('banner').textContent = `Error: ${e.message}`; } });

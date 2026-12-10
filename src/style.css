@@ -238,46 +238,30 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .lab.cam[data-sky="clear"] .b { background: #4aa8ff; }
 .lab.cam.mismatch .b { outline: 2px solid var(--bad); outline-offset: 2px; }
 
-/* opening veil: an amber-and-laurel dawn, a rooster saying hello, leaves drifting down; it all
-   dissolves softly into the map */
-#veil { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; pointer-events: none; overflow: hidden;
-  background: radial-gradient(130% 95% at 50% 108%, #f6c06a 0%, #e48a43 24%, #a4542f 44%, #3e4a2a 70%, #172a1c 100%);
-  transition: opacity 1.4s cubic-bezier(0.4, 0, 0.2, 1) 0.35s, visibility 0s linear 1.8s; }
-#veil.gone { opacity: 0; visibility: hidden; }
-.veil-in { text-align: center; color: var(--cream); transform: translateY(-3vh); padding: 0 24px;
-  transition: opacity 0.8s ease, transform 1.2s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.9s ease; }
-#veil.gone .veil-in { opacity: 0; transform: translateY(calc(-3vh - 16px)) scale(0.98); filter: blur(4px); }
-.veil-in h1 { margin: 6px 0 0; font: 700 clamp(40px, 7vw, 68px)/1.1 var(--sans); letter-spacing: 0.004em; /* SF Pro's tracking at large sizes */ text-shadow: 0 2px 30px rgba(60, 30, 10, 0.35); }
-.veil-bird { display: block; margin: 0 auto; width: clamp(64px, 11vw, 84px); height: auto; transform-origin: 52% 95%;
-  filter: drop-shadow(0 6px 14px rgba(60, 25, 5, 0.3)); animation: veil-bob 2.8s cubic-bezier(0.45, 0, 0.55, 1) infinite, veil-in 1s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-.veil-hello { margin: 6px 0 0; font: 500 var(--t-headline); letter-spacing: var(--ls-headline); animation: veil-in 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.35s backwards; }
-#veilMsg { margin: 4px 0 20px; font: var(--t-subhead); letter-spacing: var(--ls-subhead); opacity: 0.8; min-height: 20px; transition: opacity 0.45s ease, transform 0.45s ease; animation: veil-in 0.9s ease 0.6s backwards; }
-#veilMsg.swap { opacity: 0; transform: translateY(-3px); }
-.veil-dots { display: flex; gap: 8px; justify-content: center; }
+/* opening veil: a photo of the island (a different one each visit), full screen, with only the
+   rooster and a gentle loading pulse in the middle and the name already in its corner. When the map
+   is ready the rooster glides up beside the name and the photo dissolves into the map (liftVeil) */
+#veil { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; pointer-events: none; overflow: hidden; }
+.veil-bg { position: absolute; inset: 0; background: radial-gradient(130% 95% at 50% 108%, #f6c06a 0%, #e48a43 24%, #a4542f 44%, #3e4a2a 70%, #172a1c 100%);
+  transition: opacity 1.1s cubic-bezier(0.4, 0, 0.2, 1) 0.15s; }
+#veilPhoto { position: absolute; inset: 0; background: center / cover no-repeat; opacity: 0; transform: scale(1.04); transition: opacity 0.6s ease, transform 2.4s cubic-bezier(0.2, 0.8, 0.2, 1); }
+#veilPhoto.on { opacity: 1; transform: none; }
+#veil.gone .veil-bg { opacity: 0; }
+.veil-in { position: relative; display: grid; justify-items: center; gap: 18px; transform: translateY(-2vh); }
+#veil.gone .veil-dots { opacity: 0; transform: translateY(6px); transition: opacity 0.3s ease, transform 0.4s ease; }
+/* the rooster glides home, moved by a GPU transform that liftVeil sets */
+.veil-birdbox { position: relative; width: clamp(72px, 12vw, 96px); transition: transform 1s cubic-bezier(0.55, 0, 0.15, 1) 0.08s, opacity 0.25s ease; will-change: transform; }
+#veil.landed .veil-birdbox { opacity: 0; }
+.veil-bird { display: block; width: 100%; height: auto; transform-origin: 52% 95%;
+  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.45)); animation: veil-bob 2.8s cubic-bezier(0.45, 0, 0.55, 1) infinite, veil-in 1s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.veil-dots { display: flex; gap: 8px; justify-content: center; filter: drop-shadow(0 1px 5px rgba(0, 0, 0, 0.65)); animation: veil-in 0.9s ease 0.4s backwards; }
 .veil-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--cream); opacity: 0.35; animation: veil-breathe 1.8s ease-in-out infinite; }
 .veil-dots i:nth-child(2) { animation-delay: 0.25s; } .veil-dots i:nth-child(3) { animation-delay: 0.5s; }
 @keyframes veil-bob { 0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); } 30% { transform: translate3d(0, -3px, 0) rotate(-2.5deg); } 60% { transform: translate3d(0, 0, 0) rotate(1.5deg); } }
 @keyframes veil-in { from { opacity: 0; transform: translate3d(0, 10px, 0); } }
+/* entrances name only where they start, so a fade-out that begins before they finish still wins */
+@keyframes veil-fade { from { opacity: 0; } }
 @keyframes veil-breathe { 0%, 100% { opacity: 0.3; transform: scale(0.85); } 50% { opacity: 0.95; transform: scale(1.1); } }
-/* drifting leaves: laurel green, amber and rust, falling slowly and swaying */
-.leaves { position: absolute; inset: 0; }
-.leaves i { position: absolute; top: -40px; width: 16px; height: 10px; border-radius: 0 100% 0 100%; opacity: 0;
-  background: var(--lc, #c96a2c); will-change: transform, opacity; animation: leaf var(--ld, 11s) linear var(--dl, 0s) infinite; }
-.leaves i:nth-child(1) { left: 8%; --lc: #d9822f; --ld: 12s; --dl: 0s; }
-.leaves i:nth-child(2) { left: 22%; --lc: #5d8a3c; --ld: 14s; --dl: 2.5s; transform: scale(0.8); }
-.leaves i:nth-child(3) { left: 38%; --lc: #b5462a; --ld: 11s; --dl: 5s; }
-.leaves i:nth-child(4) { left: 57%; --lc: #e9b04a; --ld: 13s; --dl: 1.2s; }
-.leaves i:nth-child(5) { left: 71%; --lc: #3f7a4c; --ld: 15s; --dl: 3.8s; }
-.leaves i:nth-child(6) { left: 84%; --lc: #c9612c; --ld: 12.5s; --dl: 6.2s; }
-.leaves i:nth-child(7) { left: 93%; --lc: #8a9a3a; --ld: 14.5s; --dl: 0.6s; }
-@keyframes leaf {
-  0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(0deg); }
-  10% { opacity: 0.55; }
-  35% { transform: translate3d(28px, 36vh, 0) rotate(120deg); }
-  65% { transform: translate3d(-18px, 70vh, 0) rotate(230deg); }
-  90% { opacity: 0.5; }
-  100% { opacity: 0; transform: translate3d(14px, 108vh, 0) rotate(340deg); }
-}
 /* the rooster in the corner, beside the name */
 .brand h1 { display: flex; align-items: center; gap: 7px; }
 .brand .logo { width: 26px; height: 26px; flex: none; margin: -2px 0 -2px -2px; filter: drop-shadow(0 1px 6px rgba(0, 0, 0, 0.35)); }
@@ -289,8 +273,14 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 #layers:not([hidden]), #feeds:not([hidden]), #camCard:not([hidden]) { animation: rise 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 #layers { transform-origin: top right; }
 /* the chrome waits for the veil, then settles in one piece after another */
-body:not(.ready) #top, body:not(.ready) #timeline, body:not(.ready) #credits { opacity: 0; }
-body.ready #top { animation: fade 1.2s ease 0.7s backwards; }
+body:not(.ready) #top .statusline, body:not(.ready) #top .actions, body:not(.ready) #timeline, body:not(.ready) #credits { opacity: 0; }
+body.ready #top .statusline, body.ready #top .actions { animation: fade 1s ease 0.9s backwards; }
+/* the name sits in its corner from the first moment, above the welcome photo; its rooster appears
+   the moment the welcome screen's rooster lands on it */
+body:not(.landed) #top { z-index: 51; }
+#top .brand h1 { animation: veil-fade 0.8s ease 0.2s backwards; }
+#top .logo { transition: opacity 0.25s ease; }
+body:not(.landed) #top .logo { opacity: 0; }
 body.ready #timeline { animation: rise-center 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.9s backwards; }
 body.ready #credits { animation: fade 1.2s ease 1.3s backwards; }
 /* closing eases out too */

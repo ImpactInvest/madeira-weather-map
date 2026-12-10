@@ -34,6 +34,9 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
    if (query==='brand=savoy') await p.screenshot({path:path.join(shots,`brand-savoy-${dev.hasTouch?'phone':'laptop'}-map.png`),timeout:120000});
    const res=await p.evaluate(()=>window.__brandChecks({tap:(x,y)=>window.__tap(x,y)}));
    for(const [n,ok,d] of res) report(tag,n,ok,d);
+   if (query==='brand=savoy') { // the welcome screen with the brand's logo in the rooster's place
+     await p.addScriptTag({path:path.join(__dirname,'lib','welcomechecks.js')});
+     for(const [n,ok,d] of await p.evaluate(()=>window.__welcomeChecks())) report(tag,'welcome: '+n,ok,d); }
    if (query==='brand=savoy') {
      await p.waitForTimeout(8000); await p.screenshot({path:path.join(shots,`brand-savoy-${dev.hasTouch?'phone':'laptop'}-hotel.png`),timeout:120000});
      // every panel open in the brand: still readable and nothing runs off (shots for a person to look at)

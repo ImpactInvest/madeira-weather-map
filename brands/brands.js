@@ -55,6 +55,17 @@
   // Swaps the default name for the brand's wordmark wherever a [data-brand-name] element sits.
   // Called inline right after the welcome screen and the top bar, so neither shows the default.
   b.apply = function (scope) {
+    // the welcome screen: the brand's logo takes the rooster's place in the middle (and glides into the
+    // corner like the rooster does), with the brand's welcome line beneath it
+    var box = (scope || document).querySelector('.veil-birdbox:not([data-branded-box])');
+    if (box) {
+      box.setAttribute('data-branded-box', '');
+      box.innerHTML = '<div class="veil-mark" data-brand-name></div>';
+      var hi = document.createElement('p');
+      hi.className = 'veil-hello';
+      hi.setAttribute('data-brand-hello', '');
+      box.parentNode.insertBefore(hi, box.nextSibling);
+    }
     var els = (scope || document).querySelectorAll('[data-brand-name]:not([data-branded])');
     for (var i = 0; i < els.length; i++) {
       var el = els[i];

@@ -27,10 +27,10 @@ window.__brandChecks = async ({ tap }) => {
   const meta = document.querySelector('meta[name="theme-color"]').getAttribute('content');
   check('flag on: the browser bar takes the brand colour', meta === B.themeColor, meta);
   for (const where of ['top', 'veil']) {
-    const h = $(where).querySelector('h1');
+    const h = $(where).querySelector('[data-brand-name]');
     const words = [...h.querySelectorAll('[class^="wm"]')].map((s) => s.firstChild.textContent);
     check(`flag on: the ${where === 'top' ? 'corner' : 'welcome screen'} shows the wordmark, not "Madeira"`,
-      words.join('|') === B.wordmark.join('|') && !h.querySelector('img') && h.getAttribute('aria-label') === B.name, words.join(' '));
+      words.join('|') === B.wordmark.join('|') && !h.querySelector('img') && h.getAttribute('aria-label') === B.name && !$(where).querySelector('.veil-bird'), words.join(' '));
   }
   // the wordmark keeps clear of the buttons on the right at this size
   const wm = $('top').querySelector('.brand').getBoundingClientRect(), act = document.querySelector('#top .actions').getBoundingClientRect();
