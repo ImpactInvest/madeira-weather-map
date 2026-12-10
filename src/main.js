@@ -87,6 +87,7 @@ document.addEventListener('keydown', (e) => {
     else if (isOpen($('layers'))) setPopover('layers', 'layersBtn', false);
     else if (S.selCam) selectCam(null);
     else if (S.selTrail) selectTrail(null);
+    else if (S.selHome) selectHome(null);
     else if (isOpen($('feeds'))) $('feedsClose').click();
     return;
   }
@@ -376,6 +377,33 @@ function pickSpot(sp) {
   flyTo(sp.lon, sp.lat, 14);
   for (const L of S.labels) if (L.kind === 'spot' || L.kind === 'home') L.el.classList.toggle('picked', L.ref === sp);
 }
+// ---------- a partner brand's hotel (brands/brands.js): its photo, Directions and a call to the group
+function selectHome(h) {
+  if (h === S.selHome) return;
+  S.selHome = h;
+  for (const L of S.labels) if (L.kind === 'home' || L.kind === 'spot') L.el.classList.toggle('picked', !!h && L.ref === h);
+  document.body.classList.toggle('home-open', !!h);
+  const card = $('homeCard');
+  if (!h) { hide(card); return; }
+  if (S.selCam) selectCam(null);
+  if (S.selTrail) selectTrail(null);
+  if (isOpen(card)) { card.classList.remove('fresh'); void card.offsetWidth; card.classList.add('fresh'); }
+  const call = window.MWM_BRAND?.call;
+  // the photo fades in once it has loaded, over a quiet tint, and the card keeps its shape meanwhile
+  card.innerHTML = `${h.photo ? `<figure class="ph"><img src="${esc(h.photo)}" alt="" decoding="async" referrerpolicy="no-referrer" onload="this.parentNode.classList.add('in')" onerror="this.parentNode.classList.add('gone')"></figure>` : ''}
+    <div class="head"><span class="title">${esc(h.name)}</span><button class="x" id="homeClose" aria-label="Close">×</button></div>
+    ${h.town ? `<div class="meta">${esc(h.town)}</div>` : ''}
+    <div class="acts"><a class="act main" data-track="hotelDirections" href="${esc(directionsUrl(h))}" target="_blank" rel="noopener" aria-label="Directions to ${esc(h.name)} in Google Maps">Directions</a>${call ? `<a class="act" data-track="hotelCall" href="tel:${esc(call.tel)}">${esc(call.label)}</a>` : ''}</div>
+    ${call ? `<div class="meta num">${esc(call.number)}</div>` : ''}`;
+  $('homeClose').onclick = () => selectHome(null);
+  show(card);
+  // fly there and keep the hotel in the open map above the card: on a narrow screen the card covers
+  // the lower half, so aim a little nearer the camera than the hotel itself
+  const w = lonLatToWorld(h.lon, h.lat), cam = S.view.camera.position, d = 14;
+  const narrow = innerWidth <= 760, k = narrow ? 0.2 * d : 0, dx = cam.x - w.x, dz = cam.z - w.z, n = Math.hypot(dx, dz) || 1;
+  S.rig.lookAt(w.x + (dx / n) * k, w.z + (dz / n) * k, d);
+}
+S.selectHome = selectHome;
 
 // ---------- labels (HTML overlay projected each frame)
 function addLabel(kind, ref, html, onclick, at) {
@@ -572,6 +600,7 @@ function selectCam(c) {
   }
   clearTimeout(selectCam.clear);
   if (S.selTrail) selectTrail(null);
+  if (S.selHome) selectHome(null);
   $('lCams').checked = true; camGroup.visible = true;
   const ob = camEvidence(c), parts = [];
   if (ob) {
@@ -621,6 +650,7 @@ function tapTrail(at) {
   const t = pickTrail(at);
   if (t) { selectTrail(t); return true; }
   if (S.selTrail) { selectTrail(null); return true; }
+  if (S.selHome) { selectHome(null); return true; }
   return false;
 }
 // where the route starts, and a link that opens directions to it in Google Maps
@@ -639,6 +669,7 @@ function selectTrail(t) {
   const card = $('trailCard');
   if (!t) { hide(card); return; }
   if (S.selCam) selectCam(null);
+  if (S.selHome) selectHome(null);
   if (isOpen(card)) { card.classList.remove('fresh'); void card.offsetWidth; card.classList.add('fresh'); }
   const heights = t.highM - t.lowM < 30 ? `around ${t.highM} m` : `${t.lowM} to ${t.highM} m`;
   card.innerHTML = `<div class="head"><span class="title"><span class="code">${esc(t.code)}</span>${esc(t.name)}</span><button class="x" id="trailClose" aria-label="Close">×</button></div>
@@ -820,7 +851,7 @@ async function init() {
   S.spots = (await getJson('data/spots.json')).spots;
   S.spots.forEach((sp) => addLabel('spot', sp, `<span class="b"><span class="tv"></span></span><span class="n">${esc(sp.name)}</span>`, () => pickSpot(sp)));
   // a partner brand (brands/brands.js, only with its ?brand= flag) adds its own places, its hotels
-  for (const h of window.MWM_BRAND?.places || []) addLabel('home', h, `<span class="b"></span><span class="n">${esc(h.name)}</span>`, () => pickSpot(h));
+  for (const h of window.MWM_BRAND?.places || []) addLabel('home', h, `<span class="b"></span><span class="n">${esc(h.name)}</span>`, () => selectHome(h));
   try { // official walking routes
     const tr = await getJson('data/trails.json');
     S.trails = createTrails(THREE, tr, S.view.surfaceY, S.terrain.heightAt);
