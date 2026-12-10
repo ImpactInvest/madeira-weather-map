@@ -22,7 +22,8 @@ first-time install.
 | Safari engine, phone and laptop | `node scripts/ui_test.mjs --safari` | sandbox or Linux (WebKitGTK) | about 3 min |
 | List the job names | `node scripts/ui_test.mjs --list` | anywhere | instant |
 | Chrome, partner brands (flag off and `?brand=savoy`) | `node scripts/ui_test.mjs brand` | anywhere | about 5 min |
-| Safari engine, a partner brand | `npm run test:safari -- --query brand=savoy` | sandbox or Linux (WebKitGTK) | about 6 min |
+| Chrome, another partner brand | `BRAND=<id> node test/ui/brand.e2e.cjs` | anywhere | about 5 min |
+| Safari engine, a partner brand | `npm run test:safari -- --query brand=<id>` (savoy, portobay, ...) | sandbox or Linux (WebKitGTK) | about 6 min |
 
 `scripts/ui_test.mjs` runs 4 jobs side by side, longest first, each on a free port, and prints each
 job's full log when it ends, then a summary (logs also in `/tmp/ui-test-logs/`). `smooth` and
