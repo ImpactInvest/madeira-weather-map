@@ -130,7 +130,7 @@
           photo: 'https://static.guestcentric.net/bin/3ad99b1dddb1ffa1/baia-azul-gallery094-outdoor-pool-4_cardoso-hotels.jpg' },
       ],
       // the group's line for guests who need a hand (grupocardoso.pt, Contact)
-      call: { label: 'Call Grupo Cardoso', tel: '+351291700400', number: '+351 291 700 400' },
+      call: { label: 'Call Cardoso', tel: '+351291700400', number: '+351 291 700 400' },
     },
     hyatt: {
       enabled: false, // switched on in the brand's own branch, with its brands/hyatt/ folder
