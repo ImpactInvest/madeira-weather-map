@@ -44,7 +44,7 @@ window.__tap = (x, y) => new Promise((done) => {
 
 LAYOUT_AUDIT = """
 const vis=(e)=>{for(let n=e;n&&n!==document.body;n=n.parentElement){const cs=getComputedStyle(n);if(cs.display==='none'||cs.visibility==='hidden'||+cs.opacity<0.05||n.hidden)return false;}return true;};
-const leaves=[...document.querySelectorAll('#top *, #timeline *, #info *, #layers *, #trailCard *, #camCard *, #sos *, #hint, #banner, #compass')].filter(e=>[...e.childNodes].some(c=>c.nodeType===3&&c.textContent.trim())&&vis(e));
+const leaves=[...document.querySelectorAll('#top *, #timeline *, #layers *, #trailCard *, #camCard *, #sos *, #hint, #banner, #compass')].filter(e=>[...e.childNodes].some(c=>c.nodeType===3&&c.textContent.trim())&&vis(e));
 const boxes=leaves.map(e=>{const rg=document.createRange();rg.selectNodeContents(e);return {e,r:rg.getBoundingClientRect(),t:e.textContent.trim().slice(0,24)};}).filter(b=>b.r.width>0);
 const bad=[];
 for(let i=0;i<boxes.length;i++){const a=boxes[i];
@@ -116,21 +116,19 @@ def run_profile(name, size, phone, sizes, port, shots):
             results.append((name, f'layout at {iw}x{ih}: no text overlaps or leaves the screen', not bad, '; '.join(bad)))
             shot(f'3-{w}x{h}')
         d.set_window_size(*size); time.sleep(2)
-        # hiking routes and altitude rings: the states a person would look at
+        # hiking routes: the states a person would look at
         for label, js in [
-            ('routes', "document.getElementById('lTrails').click(); window.__mwm.view.controls.target.set(-14,2,-1); window.__mwm.view.camera.position.set(-14,14,12); window.__mwm.view.controls.update();"),
+            ('routes', "const t=document.getElementById('lTrails'); if (!t.checked) t.click(); window.__mwm.view.controls.target.set(-14,2,-1); window.__mwm.view.camera.position.set(-14,14,12); window.__mwm.view.controls.update();"),
             ('route card', "const L=window.__mwm.labels.find(l=>l.kind==='trail'&&l.ref.code==='PR 1'); L.el.click();"),
-            ('rings', "document.getElementById('lAlt').click();"),
         ]:
             d.execute_script(js); time.sleep(5)
             bad = d.execute_script(LAYOUT_AUDIT)
             results.append((name, f'layout with {label}: no text overlaps or leaves the screen', not bad, '; '.join(bad)))
             shot(f"5-{label.replace(' ', '-')}")
         d.execute_script("document.getElementById('trailCard').hidden || document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}))")
-        for label, js in [('layers', "document.getElementById('layersBtn').click()"), ('info', "document.getElementById('layersBtn').click(); document.getElementById('infoBtn').click()"),
-                          ('rainy day guide', "document.getElementById('infoBtn').click(); document.getElementById('rainBtn').click()"),
-                          ('pipeline', "document.getElementById('rainBtn').click(); document.getElementById('pipeBtn').click()"),
-                          ('emergency numbers', "document.getElementById('pipeClose').click(); document.getElementById('sosBtn').click()")]:
+        for label, js in [('layers', "document.getElementById('layersBtn').click()"),
+                          ('rainy day guide', "document.getElementById('layersBtn').click(); document.getElementById('rainBtn').click()"),
+                          ('emergency numbers', "document.getElementById('rainBtn').click(); document.getElementById('sosBtn').click()")]:
             d.execute_script(js); time.sleep(2)
             bad = d.execute_script(LAYOUT_AUDIT)
             results.append((name, f'layout with {label} open: no text overlaps or leaves the screen', not bad, '; '.join(bad)))

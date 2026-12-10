@@ -34,7 +34,7 @@ const ALL = [
   ['trackpad', 'chrome', node('trackpad'), 1.6], ['devices', 'chrome', node('devices'), 1.3],
   ['safari-gestures', 'safari', safari('--gestures'), 1], ['polish', 'chrome', node('polish'), 0.9],
   ['starts', 'chrome', node('starts'), 3.5], ['rainy', 'chrome', node('rainy'), 2.8], ['sos', 'chrome', node('sos'), 3], ['hikes', 'chrome', node('hikes'), 0.6],
-  ['timeline', 'chrome', node('timeline'), 0.5], ['icons', 'chrome', node('icons'), 0.2], ['layout', 'chrome', node('layout'), 0.4],
+  ['timeline', 'chrome', node('timeline'), 0.5], ['icons', 'chrome', node('icons'), 0.2], ['welcome', 'chrome', node('welcome'), 0.2], ['layout', 'chrome', node('layout'), 0.4],
   ['markers', 'chrome', node('markers'), 0.2, 'alone'], ['startup', 'chrome', node('startup'), 0.1],
   ['smooth', 'chrome', node('smooth'), 0.6, 'alone'],
 ];
@@ -52,6 +52,8 @@ const AFFECTS = [
   [/^test\/ui\/lib\/startchecks\.js$/, () => ['starts', 'safari-phone', 'safari-laptop']],
   [/^test\/ui\/lib\/hikechecks\.js$/, () => ['hikes', 'safari-phone', 'safari-laptop']],
   [/^test\/ui\/lib\/iconchecks\.js$/, () => ['icons', 'safari-phone', 'safari-laptop']],
+  [/^test\/ui\/lib\/welcomechecks\.js$/, () => ['welcome', 'safari-phone', 'safari-laptop']],
+  [/^assets\/welcome\//, () => ['welcome', 'safari-phone', 'safari-laptop']],
   [/^test\/ui\/lib\/timelinechecks\.js$/, () => ['timeline', 'safari-phone', 'safari-laptop']],
   [/^test\/ui\/lib\/(app|gesture)checks\.js$/, () => SAFARI_ALL],
   [/^(test\/ui\/webkit\/|scripts\/safari_test\.sh$)/, () => SAFARI_ALL],

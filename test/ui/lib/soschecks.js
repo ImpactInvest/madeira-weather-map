@@ -66,9 +66,8 @@ window.__sosChecks = async function ({ tap } = {}) {
     const covered = [];
     $('sosClose').click(); await until(shut);
     for (const [openIt, sel, shutIt] of [
-      [() => $('infoBtn').click(), '#info .x', () => $('infoBtn').click()],
       [() => { if (!$('lFeeds').checked) $('lFeeds').click(); }, '#feedsClose', () => { if ($('lFeeds').checked) $('lFeeds').click(); }],
-      [() => $('pipeBtn').click(), '#pipeClose', () => $('pipeClose').click()],
+      [() => { $('pipeModal').hidden = false; }, '#pipeClose', () => $('pipeClose').click()], // no button: ?pipeline opens it
       [() => $('rainBtn').click(), '#rainClose', () => $('rainClose').click()],
     ]) {
       openIt(); await wait(700);
