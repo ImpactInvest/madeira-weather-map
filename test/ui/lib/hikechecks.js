@@ -62,13 +62,16 @@ window.__hikeChecks = async function ({ tap } = {}) {
     check('a route without a published grade says Likely', /^Likely (easy|medium|hard)$/.test(pill()?.textContent), pill()?.textContent);
     // 5. moving the timeline to another day rewrites the line with a fade, not a jump
     const slider = $('time'), t0 = +slider.value, dayMs = 86400000;
-    const next = Math.min(t0 + dayMs, S.data.times[S.data.times.length - 1]);
+    // a day later, or a day earlier when the forecast ends before the next day's walking hours
+    const { hikeWeather } = await import('/src/hikes.js'), tr = S.selTrail;
+    const covered = (t) => t >= S.data.times[0] && t <= S.data.times[S.data.times.length - 1] && hikeWeather(S.data, { lon: tr.lon, lat: tr.lat, highM: tr.highM }, t);
+    const next = covered(t0 + dayMs) ? t0 + dayMs : t0 - dayMs;
     const before = wx().textContent;
     slider.value = String(next); slider.dispatchEvent(new Event('input', { bubbles: true }));
     await frame();
     const faded = wx().classList.contains('out') || wx().textContent === before; // still the old line, fading out
     await until(() => !wx().classList.contains('out'), 1500); await wait(250);
-    check('another day on the timeline rewrites the line', /tomorrow|on \w+day/.test(wx().textContent) && wx().textContent !== before, `${before} -> ${wx().textContent}`);
+    check('another day on the timeline rewrites the line', /today|tomorrow|on \w+day/.test(wx().textContent) && wx().textContent !== before, `${before} -> ${wx().textContent}`);
     check('the line cross-fades rather than jumping', faded && getComputedStyle(wx()).transitionDuration !== '0s', getComputedStyle(wx()).transitionDuration);
     // 6. scrubbing within a day does no work: the line is worked out once per route and day
     //    whatever the clock says: 20 one-minute steps that stay on one line-day (never across 18:00), and
