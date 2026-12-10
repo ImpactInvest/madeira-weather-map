@@ -132,7 +132,7 @@
       ],
     },
     muthu: {
-      enabled: false, // switched on in the brand's own branch, with its brands/muthu/ folder
+      enabled: true,
       name: 'MGM Muthu Hotels',
       title: 'Madeira Map, Muthu Hotels',
       themeColor: '#9b2136',
