@@ -114,18 +114,19 @@ def laptop(port, shots):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--shots', default='')
-    ap.add_argument('--port', type=int, default=8797)
+    ap.add_argument('--port', type=int, default=0, help='0: any free port, so runners can work side by side')
     ap.add_argument('--only', choices=['phone', 'laptop'])
     a = ap.parse_args()
     if a.shots:
         os.makedirs(a.shots, exist_ok=True)
     srv = serve(a.port)
+    port = srv.server_address[1]
     failed = 0
     try:
         for name, fn in (('phone', phone), ('laptop', laptop)):
             if a.only and a.only != name:
                 continue
-            for prof, n, ok, det in fn(a.port, a.shots):
+            for prof, n, ok, det in fn(port, a.shots):
                 print(f"{'PASS' if ok else 'FAIL'} [{prof}] {n}" + (f'  ({det})' if det else ''), flush=True)
                 failed += not ok
     finally:

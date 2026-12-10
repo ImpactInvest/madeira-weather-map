@@ -7,7 +7,7 @@ const http=require('http'),fs=require('fs'),path=require('path');
 const root=process.argv[2]||path.join(__dirname,'..','..');
 const types={js:'text/javascript',css:'text/css',html:'text/html',json:'application/json',png:'image/png',svg:'image/svg+xml'};
 const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]);if(u==='/')u='/index.html';const f=path.join(root,u);
- try{const b=fs.readFileSync(f);r.writeHead(200,{'content-type':types[f.split('.').pop()]||'application/octet-stream'});r.end(b)}catch{r.writeHead(404);r.end('{}')}}).listen(8789,async()=>{
+ try{const b=fs.readFileSync(f);r.writeHead(200,{'content-type':types[f.split('.').pop()]||'application/octet-stream'});r.end(b)}catch{r.writeHead(404);r.end('{}')}}).listen(0,async()=>{const host=`http://localhost:${srv.address().port}`;
  const b=await engine.launch();const res=[];
  for (const [name,init] of [
    ['shaders never report ready',()=>{const P=WebGL2RenderingContext.prototype,ge=P.getExtension,gp=P.getProgramParameter;
@@ -18,7 +18,7 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
    const p=await (await b.newContext({viewport:{width:900,height:600}})).newPage();
    await p.addInitScript(init);
    await p.addInitScript(()=>{const iv=setInterval(()=>{const S=window.__mwm;if(S?.view?.renderer){S.view.renderer.render=(s,c)=>c.updateMatrixWorld();clearInterval(iv);}},1);});
-   await p.goto('http://localhost:8789/?demo=1');
+   await p.goto(host+'/?demo=1');
    const ok=await p.waitForFunction(()=>document.body.classList.contains('ready'),null,{timeout:30000}).then(()=>true,()=>false);
    res.push(ok);console.log((ok?'PASS ':'FAIL ')+`${name}: the map still starts`);
    await p.context().close();

@@ -1,14 +1,15 @@
 // Map-marker smoothness check (phone-sized Chromium): samples every marker each frame during a pan and spin.
 //   node test/ui/markers.e2e.cjs
 const engine = require('playwright')[process.env.BROWSER || 'chromium']; // BROWSER=webkit runs it in Safari's engine
+const {openApp}=require('./lib/harness.cjs');
 const http=require('http'),fs=require('fs'),path=require('path');
 const root=process.argv[2]||path.join(__dirname,'..','..');
 const types={js:'text/javascript',css:'text/css',html:'text/html',json:'application/json',png:'image/png',svg:'image/svg+xml'};
 const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]);if(u==='/')u='/index.html';const f=path.join(root,u);
- try{const b=fs.readFileSync(f);r.writeHead(200,{'content-type':types[f.split('.').pop()]||'application/octet-stream'});r.end(b)}catch{r.writeHead(404);r.end('{}')}}).listen(8775,async()=>{
+ try{const b=fs.readFileSync(f);r.writeHead(200,{'content-type':types[f.split('.').pop()]||'application/octet-stream'});r.end(b)}catch{r.writeHead(404);r.end('{}')}}).listen(0,async()=>{const host=`http://localhost:${srv.address().port}`;
  const b=await engine.launch();const ctx=await b.newContext({viewport:{width:390,height:760},deviceScaleFactor:1,isMobile:true,hasTouch:true});const p=await ctx.newPage();
  p.on('pageerror',e=>console.log('ERR',e.message));
- await p.goto('http://localhost:8775/?demo=1'); await p.waitForTimeout(9000);
+ await openApp(p,host+'/?demo=1');
  const out=await p.evaluate(async()=>{
    const S=window.__mwm,{camera,controls,renderer}=S.view; renderer.render=(sc,c)=>c.updateMatrixWorld(); document.getElementById('lCams').click(); // markers of both kinds
    S.rig.cancel(); controls.target.set(-20,0.5,0); camera.position.set(-20,14,16); controls.update();
