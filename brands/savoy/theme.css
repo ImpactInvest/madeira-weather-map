@@ -45,11 +45,19 @@ html[data-brand="savoy"] .x:hover { background: var(--faint); color: var(--navy)
 html[data-brand="savoy"] .cap, html[data-brand="savoy"] #layers .text { color: var(--copper); }
 html[data-brand="savoy"] .cap { font: 600 11px/14px var(--sans); letter-spacing: 0.12em; text-transform: uppercase; }
 
-/* ---------- the corner: the logo on a white plate, like their header, legible over any sky */
-html[data-brand="savoy"] .brand { background: var(--glass); -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%);
-  border: 0.5px solid rgba(39, 41, 64, 0.1); border-radius: var(--r); padding: 10px 14px 8px; margin: -4px 0 0 -6px; box-shadow: 0 6px 22px rgba(20, 22, 40, 0.16); }
-html[data-brand="savoy"] .brand h1, html[data-brand="savoy"] .brand p { text-shadow: none; }
-html[data-brand="savoy"] .brand p { color: var(--grey); margin-top: 6px; font: 500 12px/16px var(--sans); letter-spacing: 0.02em; }
+/* ---------- the corner: the logo alone, no plate. A soft white halo hugs the letters, so the navy
+   reads over a bright cloud and the halo itself over the dark sea or a night sky */
+html[data-brand="savoy"] .brand { --halo: 0 0 1px rgba(255, 255, 255, 0.95), 0 0 5px rgba(255, 255, 255, 0.9), 0 0 14px rgba(255, 255, 255, 0.55);
+  padding: 10px 14px 8px; margin: -4px 0 0 -6px; }
+html[data-brand="savoy"] .brand h1 { text-shadow: none; }
+html[data-brand="savoy"] .brand h1 .wm0, html[data-brand="savoy"] .brand h1 .wm1 { text-shadow: var(--halo); }
+html[data-brand="savoy"] .brand p { color: var(--grey); margin-top: 6px; font: 500 12px/16px var(--sans); letter-spacing: 0.02em; text-shadow: var(--halo); }
+/* at night the map is dark: the logo turns white, as on the welcome screen, with a soft dark halo */
+html[data-brand="savoy"] body.dark .brand { --halo: 0 1px 2px rgba(10, 12, 28, 0.6), 0 0 12px rgba(10, 12, 28, 0.55); }
+html[data-brand="savoy"] body.dark .brand h1 .wm0 { color: #fff; }
+html[data-brand="savoy"] body.dark .brand h1 .wm1 { color: #e6d2ae; }
+html[data-brand="savoy"] body.dark .brand p { color: rgba(255, 255, 255, 0.85); }
+html[data-brand="savoy"] .brand h1 .wm0, html[data-brand="savoy"] .brand h1 .wm1, html[data-brand="savoy"] .brand p { transition: color 0.6s ease, text-shadow 0.6s ease; }
 
 /* the logo: SAVOY in widely spaced serif capitals, "signature" beneath it in script, in bronze */
 html[data-brand="savoy"] [data-branded] { display: flex; flex-direction: column; align-items: center; gap: 0; }
@@ -57,13 +65,13 @@ html[data-brand="savoy"] [data-branded] .wm0 { text-align: center; font: 400 21p
 html[data-brand="savoy"] [data-branded] .wm1 { display: block; font: 400 22px/0.8 var(--script); letter-spacing: 0.02em; color: var(--bronze); margin: 1px 0 0 0.9em; text-transform: lowercase; }
 html[data-brand="savoy"] .brand h1 { gap: 0; align-items: flex-start; }
 
-/* the plate is taller than "Madeira", so what opens beneath it moves down too */
+/* the logo is taller than "Madeira", so what opens beneath it moves down too */
 html[data-brand="savoy"] #feeds { top: 106px; max-height: calc(100dvh - 230px); }
 @media (max-width: 760px) {
   html[data-brand="savoy"] #feeds { max-height: 40vh; }
   html[data-brand="savoy"] #banner { top: 104px; }
 }
-/* on a phone the rainy day card spans the width: it opens under the plate */
+/* on a phone the rainy day card spans the width: it opens under the logo */
 @media (max-width: 760px) { html[data-brand="savoy"] #rainCard { top: 104px; max-height: calc(100dvh - var(--tl-top, 106px) - 120px); } }
 
 /* ---------- panels: white glass, navy text, bronze details */
@@ -75,13 +83,22 @@ html[data-brand="savoy"] .mlist .meter i { background: var(--bronze); }
 html[data-brand="savoy"] .link { text-decoration-color: rgba(39, 41, 64, 0.3); }
 html[data-brand="savoy"] #updRing .track { stroke: rgba(39, 41, 64, 0.15); }
 html[data-brand="savoy"] #updRing .arc { stroke: var(--bronze); }
-html[data-brand="savoy"] #camCard .title, html[data-brand="savoy"] #trailCard .title, html[data-brand="savoy"] #rainCard .title, html[data-brand="savoy"] #sos .title { font: 400 19px/24px var(--serif); letter-spacing: 0; }
+html[data-brand="savoy"] #camCard .title, html[data-brand="savoy"] #trailCard .title, html[data-brand="savoy"] #homeCard .title, html[data-brand="savoy"] #rainCard .title, html[data-brand="savoy"] #sos .title { font: 400 19px/24px var(--serif); letter-spacing: 0; }
 html[data-brand="savoy"] .glass:hover, html[data-brand="savoy"] #layers:hover, html[data-brand="savoy"] .glass:focus-within { scrollbar-color: rgba(39, 41, 64, 0.25) transparent; }
 @media (hover: none) { html[data-brand="savoy"] .glass, html[data-brand="savoy"] #layers { scrollbar-color: rgba(39, 41, 64, 0.2) transparent; } }
 html[data-brand="savoy"] #hint { box-shadow: 0 6px 22px rgba(20, 22, 40, 0.16); }
 /* errors and notices: their pale ground with a bronze or red edge */
 html[data-brand="savoy"] #banner { background: rgba(255, 255, 255, 0.9); color: var(--navy); border-color: rgba(151, 126, 84, 0.6); border-radius: var(--r); }
 html[data-brand="savoy"] #banner.warn { background: rgba(255, 255, 255, 0.9); color: var(--navy); border-color: rgba(151, 126, 84, 0.6); }
+
+/* a hotel's card: their serif name, their tracked capitals on the buttons, Directions in bronze */
+html[data-brand="savoy"] #homeCard .act { font: 700 12px/16px var(--sans); letter-spacing: 0.09em; text-transform: uppercase; border-radius: 2px; background: rgba(39, 41, 64, 0.06); color: var(--navy); }
+html[data-brand="savoy"] #homeCard .act:hover { background: rgba(151, 126, 84, 0.14); }
+html[data-brand="savoy"] #homeCard .act.main { background: var(--bronze); color: #fff; }
+html[data-brand="savoy"] #homeCard .act.main:hover { background: var(--copper); }
+html[data-brand="savoy"] #homeCard .num { color: var(--grey); }
+html[data-brand="savoy"] #homeCard .pick button { border-radius: 2px; background: rgba(39, 41, 64, 0.06); color: var(--navy); font: 600 13px/16px var(--sans); letter-spacing: 0.02em; }
+html[data-brand="savoy"] #homeCard .pick button[aria-selected="true"] { background: var(--navy); color: #fff; }
 
 /* rainy day guide: section heads in their bronze small capitals */
 html[data-brand="savoy"] #rainCard h3 { color: var(--copper); }
@@ -128,8 +145,6 @@ html[data-brand="savoy"] .veil-mark .wm1 { font: 400 clamp(40px, 7.5vw, 62px)/0.
 html[data-brand="savoy"] .veil-hello { margin: -4px 0 0; font: 600 12px/16px var(--sans); letter-spacing: 0.2em; text-transform: uppercase; color: rgba(255, 255, 255, 0.92);
   text-shadow: 0 1px 10px rgba(10, 12, 28, 0.7); animation: veil-in 0.9s ease 0.3s backwards; transition: opacity 0.3s ease; }
 html[data-brand="savoy"] #veil.gone .veil-hello { opacity: 0; }
-/* the corner plate waits, empty and clear, until the logo has landed in it */
-html[data-brand="savoy"] .brand { transition: background-color 0.35s ease, box-shadow 0.35s ease, border-color 0.35s ease, -webkit-backdrop-filter 0.35s ease, backdrop-filter 0.35s ease; }
-html[data-brand="savoy"] body:not(.landed) .brand { background-color: transparent; box-shadow: none; border-color: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* the corner logo waits, hidden, until the flying one has landed on it */
 html[data-brand="savoy"] body:not(.landed) #top [data-branded] { opacity: 0; }
 html[data-brand="savoy"] #top [data-branded] { transition: opacity 0.3s ease; }
