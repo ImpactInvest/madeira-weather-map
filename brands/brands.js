@@ -35,10 +35,12 @@
           { id: 'next', name: 'NEXT', town: 'Funchal', lat: 32.64259, lon: -16.91955,
             photo: 'https://hotelnext.pt/wp-content/uploads/2021/11/savoynext_CloudRooftop_TS_IMG_9619-1.jpg' },
         ] },
-        { id: 'saccharum', name: 'Saccharum', town: 'Calheta', lat: 32.71726, lon: -17.16791,
-          photo: 'https://www.savoysignature.com/media/11206/savoy-signature-saccharum-infinite-swimming-pool.jpg?width=900' },
-        { id: 'calheta-beach', name: 'Calheta Beach', town: 'Calheta, on the beach', lat: 32.71927, lon: -17.17378,
-          photo: 'https://www.savoysignature.com/media/1322/calheta_homepage_banner.jpg?width=900' },
+        { id: 'calheta', name: 'Savoy in Calheta', lat: 32.71927, lon: -17.17378, hotels: [
+          { id: 'saccharum', name: 'Saccharum', town: 'Calheta', lat: 32.71726, lon: -17.16791,
+            photo: 'https://www.savoysignature.com/media/11206/savoy-signature-saccharum-infinite-swimming-pool.jpg?width=900' },
+          { id: 'calheta-beach', name: 'Calheta Beach', town: 'Calheta, on the beach', lat: 32.71927, lon: -17.17378,
+            photo: 'https://www.savoysignature.com/media/1322/calheta_homepage_banner.jpg?width=900' },
+        ] },
       ],
       // the group's line for guests who need a hand (savoysignature.com/en/faqs)
       call: { label: 'Call Savoy', tel: '+351291213000', number: '+351 291 213 000' },
