@@ -1,13 +1,22 @@
 // Rainy day guide, the panel: an umbrella beside the other buttons opens a list of good places
-// under a roof, each one a tap from Google Maps. When the day shown on the timeline is wet in the
-// hills, a small note under the compass offers it, once a day, and fades away when it is not wanted.
-import { dayOutlook, ordered, mapsUrl, dayKey, planDay } from './rainy.js';
+// under a roof, by kind. A tap on a name slides in its card: a few words, photos where there are
+// free ones, Directions and Find out more. When the day shown on the timeline is wet in the hills, a
+// small note under the compass offers the guide, once a day, and fades away when it is not wanted.
+import { dayOutlook, ordered, mapsUrl, dayKey, planDay, PLACES } from './rainy.js';
 import { TIMEZONE } from './config.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fmtWeekday = new Intl.DateTimeFormat('en-GB', { timeZone: TIMEZONE, weekday: 'long' });
-const ARROW = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M5.5 3.5h7v7M12.2 3.8 3.8 12.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const svg = (d, size = 18) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+// one small line icon per kind of place
+const ICONS = {
+  museum: svg('<path d="M3 9.5 12 4l9 5.5"/><path d="M4.5 20h15"/><path d="M6.5 10.5v7M10 10.5v7M14 10.5v7M17.5 10.5v7"/>'),
+  glass: svg('<path d="M6 4h12l-1.4 14.2a2 2 0 0 1-2 1.8H9.4a2 2 0 0 1-2-1.8Z"/><path d="M6.6 10h10.8"/>'),
+  spa: svg('<path d="M12 20c-4.4 0-8-2.6-8-6.5 2.8 0 5.4.9 8 3.4 2.6-2.5 5.2-3.4 8-3.4 0 3.9-3.6 6.5-8 6.5Z"/><path d="M12 16.9c-2.2-2.6-2.4-6.6 0-11.9 2.4 5.3 2.2 9.3 0 11.9Z"/>'),
+  play: svg('<path d="M5 21V4"/><path d="M5 4h13l-2.5 4.5L18 13H5"/>'),
+};
+const CHEVRON = svg('<path d="m9.5 6 6 6-6 6"/>', 16);
 
 // { show, hide, isOpen } are the app's own easing helpers; getData() and getTime() read the forecast
 // and the time on the timeline
@@ -33,23 +42,56 @@ export function createRainy({ show, hide, isOpen, getData, getTime }) {
     if (o.wet) return `A wet day ${d}, all over the island. These are all under a roof.`;
     return `Good walking weather ${d}. Keep these for a grey day.`;
   };
+  // the card holds the list; one place's details open as a small sheet over it
+  card.innerHTML = '<div class="rc-list"></div><div class="rc-detail" role="dialog" aria-hidden="true"></div>';
+  const list = card.querySelector('.rc-list'), detail = card.querySelector('.rc-detail');
+  let picked = null;
   function render() {
     const t = planDay(getTime()), sig = `${outlook?.key}|${outlook?.wet}|${outlook?.southDry}|${dayWord(t)}`;
     if (sig === rendered) return;
-    const swap = rendered && isOpen(card);
+    const swap = rendered && isOpen(card) && !picked;
     rendered = sig;
-    card.innerHTML = `<div class="head"><span class="title">Rainy day</span><button class="x" id="rainClose" aria-label="Close">×</button></div>
+    list.innerHTML = `<div class="head"><span class="title">Rainy day</span><button class="x" id="rainClose" data-close aria-label="Close">×</button></div>
       <p class="lede">${esc(lede(outlook, t))}</p>
-      ${ordered(outlook).map((g) => `<h3 class="cap">${esc(g.title)}</h3><ul class="places">${g.places.map((p) => `<li><a class="place" href="${esc(mapsUrl(p))}" target="_blank" rel="noopener" data-side="${p.side}"><span class="pn">${esc(p.name)}</span><span class="pw">${esc(p.what)}</span><span class="go" aria-hidden="true">${ARROW}</span></a></li>`).join('')}</ul>`).join('')}
-`;
-    $('rainClose').onclick = () => setOpen(false);
-    if (swap) { card.classList.remove('fresh'); void card.offsetWidth; card.classList.add('fresh'); }
+      ${ordered(outlook).map((g) => `<section class="kind kind-${g.id}"><h3><span class="ic">${ICONS[g.icon]}</span>${esc(g.title)}</h3><ul class="places">${g.places.map((p) => `<li><button class="place" data-track="rainyPlace" data-i="${PLACES.indexOf(p)}" data-side="${p.side}"><span class="pn">${esc(p.name)}</span><span class="go">${CHEVRON}</span></button></li>`).join('')}</ul></section>`).join('')}`;
+    if (swap) { list.classList.remove('fresh'); void list.offsetWidth; list.classList.add('fresh'); }
   }
+  // Photo credits under the pictures, each one linked to its Commons page (author and licence, as the
+  // licences ask). Two photos by the same author share one credit.
+  function credits(photos) {
+    const seen = new Map();
+    for (const ph of photos) if (!seen.has(ph.credit)) seen.set(ph.credit, ph.page);
+    return `${photos.length > 1 ? 'Photos' : 'Photo'}: ${[...seen].map(([c, page]) => page ? `<a href="${esc(page)}" target="_blank" rel="noopener">${esc(c)}</a>` : esc(c)).join('; ')}`;
+  }
+  function pick(p) {
+    picked = p;
+    if (p) {
+      detail.setAttribute('aria-label', p.name);
+      detail.innerHTML = `<div class="head"><h2>${esc(p.name)}</h2><button class="x" data-back aria-label="Back to the list">×</button></div>
+        <p class="town">${esc(p.place || p.town)}</p>
+        ${p.photos.length ? `<div class="photos">${p.photos.slice(0, 2).map((ph) => `<figure><img src="${esc(ph.src)}" alt="" loading="lazy" decoding="async" onerror="this.parentNode.classList.add('gone')"></figure>`).join('')}</div>
+        <p class="credit">${credits(p.photos.slice(0, 2))}</p>` : ''}
+        <p class="about">${esc(p.about)}</p>
+        <div class="acts"><a class="act main" data-track="rainyDirections" href="${esc(mapsUrl(p))}" target="_blank" rel="noopener">Directions</a>${p.url ? `<a class="act" data-track="rainyMore" href="${esc(p.url)}" target="_blank" rel="noopener">Find out more</a>` : ''}</div>`;
+      detail.scrollTop = 0;
+    }
+    card.classList.toggle('picked', !!p);
+    detail.setAttribute('aria-hidden', String(!p));
+    list.setAttribute('aria-hidden', String(!!p));
+    list.inert = !!p; detail.inert = !p;
+  }
+  card.addEventListener('click', (e) => {
+    const row = e.target.closest('.place');
+    if (row) { pick(PLACES[+row.dataset.i]); return; }
+    if (e.target.closest('[data-back]') || (picked && e.target === card)) { pick(null); return; }
+    if (e.target.closest('[data-close]')) setOpen(false);
+  });
   function setOpen(open) {
     if (open) {
       render();
-      card.scrollTop = 0;
+      pick(null);
       show(card);
+      list.scrollTop = 0; // after show: a hidden list keeps where it was scrolled to
       if (outlook?.wet) remember(outlook.key);
     } else hide(card);
     btn.setAttribute('aria-expanded', String(open));
@@ -95,6 +137,8 @@ export function createRainy({ show, hide, isOpen, getData, getTime }) {
     refresh,
     isOpen: () => isOpen(card),
     close: () => { if (isOpen(card)) setOpen(false); },
+    // Escape steps back from a place to the list first, then closes
+    escape: () => { if (picked) pick(null); else setOpen(false); },
     contains: (el) => card.contains(el) || btn.contains(el) || tip.contains(el),
     get outlook() { return outlook; },
   };

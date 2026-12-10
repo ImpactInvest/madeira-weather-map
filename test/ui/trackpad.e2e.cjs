@@ -2,8 +2,8 @@
 //   node test/ui/trackpad.e2e.cjs      (needs Playwright with Chromium)
 //   BROWSER=webkit node test/ui/trackpad.e2e.cjs   runs it in WebKit, Safari's engine, if installed
 // press-and-drag moves the map (Google Maps style), pinch (ctrl+wheel) zooms about the cursor and
-// follows the fingers exactly, two-finger scroll zooms or (sideways) spins, Safari's twist spins,
-// right-drag turns. Safari's gesture events cannot be produced by Chromium, so they are synthesized.
+// follows the fingers exactly, a two-finger slide tilts (up and down) or spins (sideways) as on a touch
+// screen, a mouse wheel zooms, Safari's twist spins, right-drag turns. Also runs lib/trackpadchecks.js. Safari's gesture events cannot be produced by Chromium, so they are synthesized.
 const pw = require('playwright'); const engine = pw[process.env.BROWSER || 'chromium'];
 const {openApp}=require('./lib/harness.cjs');
 const http=require('http'),fs=require('fs'),path=require('path');
@@ -55,23 +55,30 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
  check('pinching back returns to the same view',Math.abs(s2.dist-s0.dist)<0.02*s0.dist&&gd(s0,s2)<0.05,`dist ${s0.dist.toFixed(2)}→${s2.dist.toFixed(2)}`);
  await settle(); let s2b=await state(800,350);
  check('no glide after the pinch stops',Math.abs(s2b.dist-s2.dist)<0.01,`dist ${s2.dist.toFixed(3)}→${s2b.dist.toFixed(3)}`);
- // 3. two-finger scroll sideways spins about the map centre, up/down zooms
+ // 3. two fingers on the trackpad act as on a touch screen: sideways spins, up and down tilt, no zoom.
+ // A trackpad slide is a quick stream of small steps; a mouse wheel moves in notches (4.000244 px each on a Mac).
+ const slide=async(ux,uy,px=160)=>{const sh=[0.5,1.5,3,5,7,8,9,9,9,9,9,8,7,6,5,4,3,2,1,0.5],k=px/sh.reduce((a,b)=>a+b,0);await p.mouse.move(640,400);for(const v of sh){await p.mouse.wheel(ux*v*k,uy*v*k);await p.waitForTimeout(8);}await p.waitForTimeout(150);};
  await reset(); s0=await state(640,400); const near0=await screenOf(0,8);
  for(let i=0;i<20;i++) await wheel(640,400,8,0.6);
  s1=await state(640,400); const near1=await screenOf(0,8);
- check('sideways scroll spins the map',Math.abs(wrap(s1.az-s0.az))>20,`Δaz=${wrap(s1.az-s0.az).toFixed(1)}°`);
+ check('sideways slide spins the map',Math.abs(wrap(s1.az-s0.az))>20,`Δaz=${wrap(s1.az-s0.az).toFixed(1)}°`);
  check('…and the near map follows the fingers (moves left when fingers go left)',near1[0]<near0[0]-50,`near point x ${near0[0].toFixed(0)}→${near1[0].toFixed(0)}`);
- check('a nearly sideways swipe does not zoom',Math.abs(s1.dist-s0.dist)<0.01,`dist ${s0.dist.toFixed(2)}→${s1.dist.toFixed(2)}`);
+ check('a nearly sideways slide does not zoom or tilt',Math.abs(s1.dist-s0.dist)<0.01&&Math.abs(s1.pol-s0.pol)<0.05,`dist ${s0.dist.toFixed(2)}→${s1.dist.toFixed(2)} Δtilt=${(s1.pol-s0.pol).toFixed(2)}`);
  await reset(); s0=await state(640,400);
- for(let i=0;i<12;i++) await wheel(640,400,1,-20);
- await settle(); s1=await state(640,400);
- check('scroll up zooms in',s1.dist<s0.dist*0.8,`dist ${s0.dist.toFixed(1)}→${s1.dist.toFixed(1)}`);
- check('a nearly vertical swipe (5% sideways) keeps the heading',Math.abs(wrap(s1.az-s0.az))<0.5,`Δaz=${wrap(s1.az-s0.az).toFixed(2)}`);
- // 3b. a diagonal swipe spins and zooms at once
+ await slide(0,1); s1=await state(640,400);
+ check('two fingers up tilt toward the horizon, without zooming',s1.pol>s0.pol+15&&Math.abs(s1.dist-s0.dist)<0.01,`tilt ${s0.pol.toFixed(1)}→${s1.pol.toFixed(1)}° dist ${s0.dist.toFixed(2)}→${s1.dist.toFixed(2)}`);
+ check('…keeping the heading and the centre',Math.abs(wrap(s1.az-s0.az))<0.05&&Math.hypot(s1.tx-s0.tx,s1.tz-s0.tz)<0.01,`Δaz=${wrap(s1.az-s0.az).toFixed(2)}`);
+ await slide(0,-1); s2=await state(640,400);
+ check('two fingers down look back down',Math.abs(s2.pol-s0.pol)<1,`tilt ${s1.pol.toFixed(1)}→${s2.pol.toFixed(1)}° (started ${s0.pol.toFixed(1)}°)`);
  await reset(); s0=await state(640,400);
- for(let i=0;i<14;i++) await wheel(640,400,8,-12);
+ for(let i=0;i<6;i++){await wheel(640,400,0,-4.000244140625*3);await p.waitForTimeout(110);}
  await settle(); s1=await state(640,400);
- check('a diagonal swipe spins and zooms at once',Math.abs(wrap(s1.az-s0.az))>15&&s1.dist<s0.dist*0.85,`Δaz=${wrap(s1.az-s0.az).toFixed(1)}° dist ${s0.dist.toFixed(1)}→${s1.dist.toFixed(1)}`);
+ check('a mouse wheel still zooms in',s1.dist<s0.dist*0.95&&Math.abs(s1.pol-s0.pol)<0.05,`dist ${s0.dist.toFixed(1)}→${s1.dist.toFixed(1)} Δtilt=${(s1.pol-s0.pol).toFixed(2)}`);
+ // 3b. a diagonal slide spins and tilts at once
+ await reset(); s0=await state(640,400);
+ await slide(0.8,-0.6,200);
+ await settle(); s1=await state(640,400);
+ check('a diagonal slide spins and tilts at once',Math.abs(wrap(s1.az-s0.az))>10&&s1.pol<s0.pol-5&&Math.abs(s1.dist-s0.dist)<0.01,`Δaz=${wrap(s1.az-s0.az).toFixed(1)}° Δtilt=${(s1.pol-s0.pol).toFixed(1)}° dist ${s0.dist.toFixed(1)}→${s1.dist.toFixed(1)}`);
  // 3c. turning and tilting with a right-drag while scrolling to zoom: all in one motion
  await reset(); s0=await state(640,400);
  await p.mouse.move(600,400); await p.mouse.down({button:'right'});
@@ -125,9 +132,9 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
    await p.waitForTimeout(60); s1=await state(...mk);
    check('pinch with the cursor on a marker zooms',Math.abs(s0.dist/s1.dist-Math.exp(0.5))<0.03,`ratio ${(s0.dist/s1.dist).toFixed(3)}`);
    await home(); await p.waitForTimeout(1200); mk=await findMarker(); s0=await state(...mk);
-   for(let i=0;i<10;i++) await wheel(mk[0],mk[1],0,-20);
+   for(let i=0;i<4;i++){await wheel(mk[0],mk[1],0,-100);await p.waitForTimeout(100);}
    await settle(); s1=await state(...mk);
-   check('scroll with the cursor on a marker zooms',s1.dist<s0.dist*0.85,`dist ${s0.dist.toFixed(1)}→${s1.dist.toFixed(1)}`);
+   check('a mouse wheel with the cursor on a marker zooms',s1.dist<s0.dist*0.85,`dist ${s0.dist.toFixed(1)}→${s1.dist.toFixed(1)}`);
    // whole pixels: WebKit reports mouse positions rounded to the pixel, and far out one pixel is ~0.1 km
    await home(); await p.waitForTimeout(1200); mk=(await findMarker()).map(Math.round); s0=await state(...mk);
    await drag(mk[0],mk[1],mk[0]+200,mk[1]+60,15); await p.waitForTimeout(300); s1=await state(mk[0]+200,mk[1]+60);
@@ -146,5 +153,8 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
    const closed=await p.evaluate((id)=>document.getElementById(id).hidden,pop);
    check(`clicking the map closes the ${pop} popover`,open&&closed,`open=${open} closed=${closed}`);
  }
+ // 10. the in-page trackpad and wheel checks the Safari runner also runs
+ await p.addScriptTag({path:path.join(__dirname,'lib','trackpadchecks.js')});
+ for(const [n,ok,d] of await p.evaluate(()=>window.__trackpadChecks())) check(n,ok,d);
  console.log(res.every(Boolean)?'ALL PASS':`${res.filter(x=>!x).length} FAILED`);process.exitCode=res.every(Boolean)?0:1;
  await b.close();srv.close();});
