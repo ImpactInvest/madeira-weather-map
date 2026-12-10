@@ -70,7 +70,7 @@
       ],
     },
     cardoso: {
-      enabled: false, // switched on in the brand's own branch, with its brands/cardoso/ folder
+      enabled: true,
       name: 'Grupo Cardoso',
       title: 'Madeira Map, Grupo Cardoso',
       themeColor: '#041c2c',
