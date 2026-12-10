@@ -16,11 +16,7 @@
 <div id="veil" aria-hidden="true">
   <div class="veil-bg"><div id="veilPhoto"></div></div>
   <div class="veil-in">
-    <div class="veil-plate"></div>
     <div class="veil-birdbox"><img class="veil-bird" src="assets/rooster.png" alt="" width="84" height="84"></div>
-    <h1><span class="veil-name">Madeira</span></h1>
-    <p class="veil-hello">Olá, welcome</p>
-    <p id="veilMsg">Reading the sky…</p>
     <div class="veil-dots"><i></i><i></i><i></i></div>
   </div>
 </div>
@@ -38,19 +34,6 @@
     el.dataset.photo = P[i][0];
     im.onload = function () { el.style.backgroundImage = 'url(' + src + ')'; el.style.backgroundPosition = P[i][1]; el.classList.add('on'); };
     im.src = src;
-  })();
-</script>
-<script>
-  // a few kind words while the map wakes up, each fading softly into the next
-  (function () {
-    var lines = ['Reading the sky…', 'Waking the laurel forest…', 'Gathering the clouds…', 'Finding a good spot for sunset…', 'Nearly there, take a breath…'];
-    var i = 0, el = document.getElementById('veilMsg');
-    var t = setInterval(function () {
-      var v = document.getElementById('veil');
-      if (!v || v.classList.contains('gone') || el.dataset.fixed) return clearInterval(t);
-      el.classList.add('swap');
-      setTimeout(function () { if (!el.dataset.fixed) el.textContent = lines[i = (i + 1) % lines.length]; el.classList.remove('swap'); }, 450);
-    }, 2600);
   })();
 </script>
 <div id="labels"></div>

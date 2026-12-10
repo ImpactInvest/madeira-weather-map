@@ -261,36 +261,23 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .lab.cam[data-sky="clear"] .b { background: #4aa8ff; }
 .lab.cam.mismatch .b { outline: 2px solid var(--bad); outline-offset: 2px; }
 
-/* opening veil: a photo of the island (a different one each visit) with a rooster saying hello on a
-   frosted plate. When the map is ready, the rooster and the name glide up to their place in the corner
-   while the photo dissolves into the map (src/main.js: liftVeil) */
+/* opening veil: a photo of the island (a different one each visit), full screen, with only the
+   rooster and a gentle loading pulse in the middle and the name already in its corner. When the map
+   is ready the rooster glides up beside the name and the photo dissolves into the map (liftVeil) */
 #veil { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; pointer-events: none; overflow: hidden; }
 .veil-bg { position: absolute; inset: 0; background: radial-gradient(130% 95% at 50% 108%, #f6c06a 0%, #e48a43 24%, #a4542f 44%, #3e4a2a 70%, #172a1c 100%);
   transition: opacity 1.1s cubic-bezier(0.4, 0, 0.2, 1) 0.15s; }
 #veilPhoto { position: absolute; inset: 0; background: center / cover no-repeat; opacity: 0; transform: scale(1.04); transition: opacity 0.6s ease, transform 2.4s cubic-bezier(0.2, 0.8, 0.2, 1); }
 #veilPhoto.on { opacity: 1; transform: none; }
 #veil.gone .veil-bg { opacity: 0; }
-.veil-in { position: relative; text-align: center; color: var(--cream); transform: translateY(-3vh); padding: 26px 40px 24px; }
-/* frosted glass, as on iOS: the photo shows through it and the words always stand out */
-.veil-plate { position: absolute; inset: 0; border-radius: 30px; background: rgba(28, 24, 20, 0.26);
-  -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5);
-  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.18), 0 10px 40px rgba(0, 0, 0, 0.18);
-  animation: veil-fade 0.8s ease; transition: opacity 0.3s ease, transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
-.veil-hello, #veilMsg, .veil-dots { position: relative; }
-#veil.gone .veil-plate { opacity: 0; transform: scale(0.97); }
-#veil.gone .veil-hello, #veil.gone #veilMsg, #veil.gone .veil-dots { opacity: 0; transform: translateY(6px); transition: opacity 0.3s ease, transform 0.4s ease; }
-.veil-in h1 { position: relative; margin: 6px 0 0; font: 700 clamp(40px, 7vw, 68px)/1.1 var(--sans); letter-spacing: 0.004em; /* SF Pro's tracking at large sizes */ text-shadow: 0 2px 24px rgba(0, 0, 0, 0.3); }
-/* the two that glide home, moved by GPU transforms that liftVeil sets */
-.veil-birdbox { position: relative; width: clamp(64px, 11vw, 84px); margin: 0 auto; }
-.veil-name { display: inline-block; }
-.veil-birdbox, .veil-name { transition: transform 1s cubic-bezier(0.55, 0, 0.15, 1) 0.08s, opacity 0.25s ease; will-change: transform; }
-#veil.landed .veil-birdbox, #veil.landed .veil-name { opacity: 0; }
+.veil-in { position: relative; display: grid; justify-items: center; gap: 18px; transform: translateY(-2vh); }
+#veil.gone .veil-dots { opacity: 0; transform: translateY(6px); transition: opacity 0.3s ease, transform 0.4s ease; }
+/* the rooster glides home, moved by a GPU transform that liftVeil sets */
+.veil-birdbox { position: relative; width: clamp(72px, 12vw, 96px); transition: transform 1s cubic-bezier(0.55, 0, 0.15, 1) 0.08s, opacity 0.25s ease; will-change: transform; }
+#veil.landed .veil-birdbox { opacity: 0; }
 .veil-bird { display: block; width: 100%; height: auto; transform-origin: 52% 95%;
-  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.3)); animation: veil-bob 2.8s cubic-bezier(0.45, 0, 0.55, 1) infinite, veil-in 1s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-.veil-hello { margin: 6px 0 0; font: 500 var(--t-headline); letter-spacing: var(--ls-headline); animation: veil-in 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.35s backwards; }
-#veilMsg { margin: 4px 0 20px; font: var(--t-subhead); letter-spacing: var(--ls-subhead); opacity: 0.85; min-height: 20px; transition: opacity 0.45s ease, transform 0.45s ease; animation: veil-in 0.9s ease 0.6s backwards; }
-#veilMsg.swap { opacity: 0; transform: translateY(-3px); }
-.veil-dots { display: flex; gap: 8px; justify-content: center; }
+  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.45)); animation: veil-bob 2.8s cubic-bezier(0.45, 0, 0.55, 1) infinite, veil-in 1s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.veil-dots { display: flex; gap: 8px; justify-content: center; filter: drop-shadow(0 1px 5px rgba(0, 0, 0, 0.65)); animation: veil-in 0.9s ease 0.4s backwards; }
 .veil-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--cream); opacity: 0.35; animation: veil-breathe 1.8s ease-in-out infinite; }
 .veil-dots i:nth-child(2) { animation-delay: 0.25s; } .veil-dots i:nth-child(3) { animation-delay: 0.5s; }
 @keyframes veil-bob { 0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); } 30% { transform: translate3d(0, -3px, 0) rotate(-2.5deg); } 60% { transform: translate3d(0, 0, 0) rotate(1.5deg); } }
@@ -312,9 +299,12 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 /* the chrome waits for the veil, then settles in one piece after another */
 body:not(.ready) #top .statusline, body:not(.ready) #top .actions, body:not(.ready) #timeline, body:not(.ready) #credits { opacity: 0; }
 body.ready #top .statusline, body.ready #top .actions { animation: fade 1s ease 0.9s backwards; }
-/* the name in the corner appears the moment the welcome screen's rooster and name land on it */
-#top .brand h1 { transition: opacity 0.25s ease; }
-body:not(.landed) #top .brand h1 { opacity: 0; }
+/* the name sits in its corner from the first moment, above the welcome photo; its rooster appears
+   the moment the welcome screen's rooster lands on it */
+body:not(.landed) #top { z-index: 51; }
+#top .brand h1 { animation: veil-fade 0.8s ease 0.2s backwards; }
+#top .logo { transition: opacity 0.25s ease; }
+body:not(.landed) #top .logo { opacity: 0; }
 body.ready #timeline { animation: rise-center 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.9s backwards; }
 body.ready #credits { animation: fade 1.2s ease 1.3s backwards; }
 /* closing eases out too */

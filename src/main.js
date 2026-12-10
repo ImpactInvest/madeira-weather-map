@@ -951,8 +951,6 @@ let liftedAt = 0;
 // frame), so showing a panel again later never replays its entrance.
 const introEls = () => [...document.querySelectorAll('#top .statusline, #top .actions'), ...['timeline', 'credits', 'compass'].map($)];
 const settleIntro = () => introEls().forEach((el) => { el.style.animation = 'none'; });
-// where a piece of text sits on screen (its glyphs, not its line box)
-const textRect = (node) => { const r = document.createRange(); r.selectNodeContents(node); return r.getBoundingClientRect(); };
 // Move `el` by a GPU transform so that its part `from` lands exactly on `to`, scaling about from's corner.
 function glide(el, from, to) {
   if (!(from.width > 0 && to.width > 0)) return false;
@@ -963,22 +961,19 @@ function glide(el, from, to) {
 }
 function liftVeil() {
   const veil = $('veil');
-  // the rooster and the name glide up to their place in the corner, the words and the frosted plate
-  // fade, and the photo dissolves into the map; the corner's own rooster and name take over on landing
-  const bird = veil.querySelector('.veil-birdbox'), name = veil.querySelector('.veil-name');
-  const title = document.querySelector('#top .brand h1');
-  const titleText = [...title.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
-  const birdFlies = glide(bird, bird.getBoundingClientRect(), title.querySelector('.logo').getBoundingClientRect());
-  const nameFlies = titleText ? glide(name, textRect(name), textRect(titleText)) : false;
+  // the rooster glides up beside the name in the corner and hands over to the corner's own, the
+  // loading pulse fades, and the photo dissolves into the map
+  const bird = veil.querySelector('.veil-birdbox');
+  const flies = glide(bird, bird.getBoundingClientRect(), document.querySelector('#top .logo').getBoundingClientRect());
   veil.classList.add('gone');
   document.body.classList.add('ready');
   liftedAt = performance.now();
   introEls().forEach((el) => el.addEventListener('animationend', () => { el.style.animation = 'none'; }, { once: true }));
   setTimeout(settleIntro, 3000); // ones that never showed (hidden on a small screen)
-  // hand over to the corner once they have landed (at once if the corner is hidden)
-  setTimeout(() => { veil.classList.add('landed'); document.body.classList.add('landed'); }, birdFlies && nameFlies ? 1080 : 300);
+  // hand over to the corner once it has landed (at once if the corner is hidden)
+  setTimeout(() => { veil.classList.add('landed'); document.body.classList.add('landed'); }, flies ? 1080 : 300);
   // then take the veil out of the page so its looping animations stop costing frames
   setTimeout(() => { veil.style.display = 'none'; }, 1700);
 }
 S.liftVeil = liftVeil; // the welcome checks replay the glide (test/ui/lib/welcomechecks.js)
-init().catch((e) => { console.error(e); $('veilMsg').dataset.fixed = '1'; $('veilMsg').textContent = 'Something went wrong'; liftVeil(); if ($('banner').hidden) { $('banner').hidden = false; $('banner').textContent = `Error: ${e.message}`; } });
+init().catch((e) => { console.error(e); liftVeil(); if ($('banner').hidden) { $('banner').hidden = false; $('banner').textContent = `Error: ${e.message}`; } });
