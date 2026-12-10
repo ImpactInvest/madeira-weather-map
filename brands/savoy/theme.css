@@ -88,8 +88,13 @@ html[data-brand="savoy"] #rainCard h3 { color: var(--copper); }
 html[data-brand="savoy"] #rainTip { box-shadow: 0 6px 22px rgba(20, 22, 40, 0.16); }
 html[data-brand="savoy"] #rainBtn .rain-dot { box-shadow: 0 0 0 1.5px #fff; }
 
+/* the SOS button: the same quiet red, readable on white glass */
+html[data-brand="savoy"] .sos { color: #b3402a; background: color-mix(in srgb, var(--bad) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bad) 55%, transparent); border-radius: var(--r); }
+html[data-brand="savoy"] .sos:hover, html[data-brand="savoy"] .sos[aria-expanded="true"] { background: color-mix(in srgb, var(--bad) 22%, transparent); }
+
 /* ---------- timeline */
 html[data-brand="savoy"] #timeline { border-radius: var(--r); }
+html[data-brand="savoy"] #track { --rise: #b8913f; } /* sunrise: a deeper gold that reads on white */
 html[data-brand="savoy"] #clock { font: 400 26px/30px var(--serif); letter-spacing: 0; color: var(--navy); }
 html[data-brand="savoy"] #trackBg { background: rgba(39, 41, 64, 0.12); }
 html[data-brand="savoy"] #trackBg .seg-d { background: rgba(39, 41, 64, 0.3); }
