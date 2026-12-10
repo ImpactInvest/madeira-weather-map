@@ -82,8 +82,8 @@ export function createRainy({ show, hide, isOpen, getData, getTime }) {
     if (open) {
       render();
       pick(null);
-      list.scrollTop = 0;
       show(card);
+      list.scrollTop = 0; // after show: a hidden list keeps where it was scrolled to
       if (outlook?.wet) remember(outlook.key);
     } else hide(card);
     btn.setAttribute('aria-expanded', String(open));
