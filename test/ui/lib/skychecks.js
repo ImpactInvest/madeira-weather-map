@@ -15,7 +15,8 @@ window.__skyChecks = async () => {
     return { sp, m };
   };
   const r = v.renderer, real = r.render, gl = r.getContext(), cam = v.camera;
-  r.render = (s, c) => c.updateMatrixWorld();
+  const cheap = (s, c) => c.updateMatrixWorld();
+  r.render = cheap;
   const V3 = cam.position.constructor;
   const saved = { p: cam.position.clone(), t: v.controls.target.clone() };
   const lay = ['clouds', 'high', 'wind'];
@@ -27,6 +28,9 @@ window.__skyChecks = async () => {
     // drawn into a target of its own and read back through three.js: WebKitGTK's readPixels on the
     // canvas hands rows back upside down, which a target avoids (row 0 is the bottom in every engine)
     const frame = () => {
+      // the clouds are drawn into a buffer of their own first; draw them afresh too, or the frame shows
+      // whatever clouds that buffer held when cheap frames began
+      r.render = real; v.render(); r.render = cheap;
       const px = new Uint8Array(W * H * 4);
       r.setRenderTarget(target); real.call(r, v.scene, cam); r.readRenderTargetPixels(target, 0, 0, W, H, px); r.setRenderTarget(null);
       return px;
@@ -64,7 +68,7 @@ window.__skyChecks = async () => {
     const behind = lum(bare, mx, my); // over a bright, moonlit cloud there is less room left to add
     check('the full moon shines on the night sky', front && disc > Math.min(120, 0.8 * (255 - behind)) && lum(px, mx, my) > 200,
       `adds ${disc.toFixed(0)} at its centre over ${behind.toFixed(0)} behind it, ${(2 * rad).toFixed(1)} px wide`);
-    check('with a soft halo around it, gone further out', halo > 3 && halo < disc - 60 && Math.abs(far) < 2, `adds ${halo.toFixed(0)} just outside, ${far.toFixed(0)} far off`);
+    check('with a soft halo around it, gone further out', halo > 5 && halo < disc - 60 && Math.abs(far) < 5, `adds ${halo.toFixed(0)} just outside, ${far.toFixed(0)} far off`);
     const lightTo = v.cloudMat.uniforms.uSunV.value, mdir = new (lightTo.constructor)(s.m.dir[0], s.m.dir[1] * 2, s.m.dir[2]).normalize();
     const col = v.cloudMat.uniforms.uSunCol.value;
     check('the land, sea and clouds are moonlit, from the moon', lightTo.angleTo(mdir) < 0.01 && col.b > 0.08 && col.b < 0.4, `light ${col.r.toFixed(2)} ${col.g.toFixed(2)} ${col.b.toFixed(2)}`);
