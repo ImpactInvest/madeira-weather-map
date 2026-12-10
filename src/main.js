@@ -898,10 +898,11 @@ function glide(el, from, to) {
 }
 function liftVeil() {
   const veil = $('veil');
-  // the rooster glides up beside the name in the corner and hands over to the corner's own, the
-  // loading pulse fades, and the photo dissolves into the map
-  const bird = veil.querySelector('.veil-birdbox');
+  // the rooster and the name glide up into the corner and hand over to the corner's own, and the
+  // photo dissolves into the map
+  const bird = veil.querySelector('.veil-birdbox'), word = veil.querySelector('.veil-word');
   const flies = glide(bird, bird.getBoundingClientRect(), document.querySelector('#top .logo').getBoundingClientRect());
+  if (!glide(word, word.getBoundingClientRect(), document.querySelector('#top .name').getBoundingClientRect())) word.style.opacity = '0';
   veil.classList.add('gone');
   document.body.classList.add('ready');
   liftedAt = performance.now();
