@@ -51,6 +51,8 @@ const mix = (d, cols, name, k) => {
 // cover that day's walking hours.
 //   trail: { lon, lat, highM }   now: the present, for "today" and "tomorrow"
 // From 18:00, when the day's walking hours are over (or out of the forecast), the line is about the next day.
+// The day a line for time t is about (from 18:00, the next one): the key the app caches it by.
+export const lineDay = (t) => dayKey.format(+hourOf.format(t) >= 18 ? t + 86400000 : t);
 export function hikeWeather(d, trail, t, now = Date.now()) {
   if (!d?.times?.length) return null;
   const next = t + 86400000;

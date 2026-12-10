@@ -22,7 +22,13 @@ const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]
    const open=(id)=>p.evaluate((id)=>{const e=document.getElementById(id);return !e.hidden&&!e.classList.contains('leaving')&&getComputedStyle(e).display!=='none';},id);
    const press=async(sel)=>{const el=p.locator(sel);if(opts.hasTouch)await el.tap();else await el.click();await p.waitForTimeout(500);};
    const calm=()=>p.evaluate(()=>document.body.classList.contains('calm'));
-   const tapMap=async()=>{const v=p.viewportSize();const x=v.width*0.15,y=v.height*0.6; /* open map, clear of every panel */if(opts.hasTouch)await p.touchscreen.tap(x,y);else await p.mouse.click(x,y);await p.waitForTimeout(600);};
+   // open map: clear of every panel and marker and of the hiking routes, which a tap opens (routes are on
+   // from the start, so a fixed spot can land on one when the opening flight ends a little differently)
+   const tapMap=async()=>{const [x,y]=await p.evaluate(()=>{const S=window.__mwm,gl=document.getElementById('gl');
+     for(const fy of [0.6,0.5,0.4,0.3,0.7])for(const fx of [0.15,0.3,0.5,0.7,0.85]){const x=innerWidth*fx,y=innerHeight*fy;
+       if(document.elementFromPoint(x,y)!==gl)continue; if([[-26,0],[26,0],[0,-26],[0,26]].some(([dx,dy])=>document.elementFromPoint(x+dx,y+dy)!==gl))continue;
+       if(S.trails?.pick(x,y,S.view.camera,innerWidth,innerHeight,()=>false,30))continue; return [x,y];}
+     return [innerWidth*0.15,innerHeight*0.6];});if(opts.hasTouch)await p.touchscreen.tap(x,y);else await p.mouse.click(x,y);await p.waitForTimeout(600);};
    await p.goto(host+'/?demo=1');
    const ready=await p.waitForFunction(()=>document.body.classList.contains('ready'),null,{timeout:60000}).then(()=>true,()=>false);
    check(ready,`${tag}: the welcome screen lifts`); await p.waitForTimeout(1500);
