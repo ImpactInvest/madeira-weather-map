@@ -20,16 +20,32 @@
       // the corner and welcome-screen logo, set in type: SAVOY over "signature"
       wordmark: ['Savoy', 'signature'],
       hello: 'Where our stories host you',
-      // the group's hotels, shown on the map as the brand's own markers.
-      // Coordinates are approximate (about 200 m): confirm them with the partner before a launch.
+      // the group's hotels, shown on the map as the brand's own markers. A tap opens the hotel's card:
+      // its photo, Directions and a call to the group. Coordinates are OpenStreetMap's (about 50 m):
+      // confirm them with the partner before a launch. The photos are the partner's own, linked from
+      // its site and never copied here: show them to guests only with the partner's OK.
+      // A place with several hotels (they stand too close to tell apart on the map) shares one pin, and
+      // its card switches between them.
       places: [
-        { id: 'savoy-palace', name: 'Savoy Palace', lat: 32.6436, lon: -16.9186 },
-        { id: 'royal-savoy', name: 'Royal Savoy', lat: 32.6421, lon: -16.9244 },
-        { id: 'saccharum', name: 'Saccharum', lat: 32.7206, lon: -17.1788 },
-        { id: 'calheta-beach', name: 'Calheta Beach', lat: 32.7189, lon: -17.1757 },
+        { id: 'savoy-funchal', name: 'Savoy in Funchal', lat: 32.64366, lon: -16.92056, hotels: [
+          { id: 'savoy-palace', name: 'Savoy Palace', town: 'Funchal, home to The Reserve', lat: 32.64366, lon: -16.92056,
+            photo: 'https://www.savoysignature.com/media/4264/6-swimming-pool-8.jpg?width=900' },
+          { id: 'royal-savoy', name: 'Royal Savoy', town: 'Funchal, by the sea', lat: 32.64207, lon: -16.92048,
+            photo: 'https://www.savoysignature.com/media/5522/img_8150_2-01.jpg?width=900' },
+          { id: 'next', name: 'NEXT', town: 'Funchal', lat: 32.64259, lon: -16.91955,
+            photo: 'https://hotelnext.pt/wp-content/uploads/2021/11/savoynext_CloudRooftop_TS_IMG_9619-1.jpg' },
+        ] },
+        { id: 'savoy-calheta', name: 'Savoy in Calheta', lat: 32.71927, lon: -17.17378, hotels: [
+          { id: 'saccharum', name: 'Saccharum', town: 'Calheta', lat: 32.71726, lon: -17.16791,
+            photo: 'https://www.savoysignature.com/media/11206/savoy-signature-saccharum-infinite-swimming-pool.jpg?width=900' },
+          { id: 'calheta-beach', name: 'Calheta Beach', town: 'Calheta, on the beach', lat: 32.71927, lon: -17.17378,
+            photo: 'https://www.savoysignature.com/media/1322/calheta_homepage_banner.jpg?width=900' },
+        ] },
       ],
+      // the group's line for guests who need a hand (savoysignature.com/en/faqs)
+      call: { label: 'Call Savoy', tel: '+351291213000', number: '+351 291 213 000' },
     },
-    // Hotel groups prepared as demos, each on its own branch (claude/project-thread-2zo93k-<id>) that adds
+    // Hotel groups prepared as demos, each on its own branch (brand/<id>) that adds
     // brands/<id>/ and turns its entry on. Kept here switched off, so the branches merge cleanly together.
     portobay: {
       enabled: false, // switched on in the brand's own branch, with its brands/portobay/ folder
@@ -41,15 +57,31 @@
       // the corner and welcome-screen logo, set in type: "PortoBay" handwritten over HOTELS & RESORTS
       wordmark: ['PortoBay', 'Hotels & Resorts'],
       hello: 'Madeira, our home',
-      // Positions from OpenStreetMap (about 50 m): confirm them with the partner before a launch.
-      // Les Suites and La Villa at The Cliff Bay share The Cliff Bay's pin; The Residence shares Porto Mare's.
+      // Positions from OpenStreetMap (about 50 m): confirm them with the partner before a launch. The photos are
+      // the partner's own, linked from its site and never copied here: show them to guests only with its OK.
+      // Hotels too close to tell apart on the map share one pin, and the card switches between them.
       places: [
-        { id: 'the-cliff-bay', name: 'The Cliff Bay', lat: 32.63847, lon: -16.92610 },
-        { id: 'porto-mare', name: 'Porto Mare', lat: 32.63767, lon: -16.93262 },
-        { id: 'eden-mar', name: 'Eden Mar', lat: 32.63757, lon: -16.93162 },
-        { id: 'portobay-santa-maria', name: 'PortoBay Santa Maria', lat: 32.64724, lon: -16.90007 },
-        { id: 'portobay-serra-golf', name: 'PortoBay Serra Golf', lat: 32.72220, lon: -16.81533 },
+        { id: 'portobay-cliff-bay', name: 'The Cliff Bay', lat: 32.63847, lon: -16.92610, hotels: [
+          { id: 'the-cliff-bay', name: 'The Cliff Bay', town: 'Funchal, on the cliffs', lat: 32.63847, lon: -16.92610,
+            photo: 'https://cms.portobay.com/media/0p5el2zq/tcb_overview_1.jpg' },
+          { id: 'les-suites', name: 'Les Suites at The Cliff Bay', town: 'Funchal, on the cliffs', lat: 32.63927, lon: -16.92573,
+            photo: 'https://cms.portobay.com/media/xafpizgq/lstcb_gardens_private_1_site.jpg' },
+        ] },
+        { id: 'portobay-porto-mare', name: 'Village Porto Mare', lat: 32.63767, lon: -16.93212, hotels: [
+          { id: 'porto-mare', name: 'Porto Mare', town: 'Funchal, Lido', lat: 32.63767, lon: -16.93262,
+            photo: 'https://cms.portobay.com/media/fexntsqw/vpm_overview_5_site.webp' },
+          { id: 'eden-mar', name: 'Eden Mar', town: 'Funchal, Lido', lat: 32.63757, lon: -16.93162,
+            photo: 'https://cms.portobay.com/media/40tjjdmf/vpm_em_overview_1_site.jpg' },
+          { id: 'the-residence', name: 'The Residence', town: 'Funchal, Lido', lat: 32.63767, lon: -16.93262,
+            photo: 'https://cms.portobay.com/media/lsjnljmu/vpm_overview_1_site.webp' },
+        ] },
+        { id: 'portobay-santa-maria', name: 'PortoBay Santa Maria', town: 'Funchal, old town', lat: 32.64724, lon: -16.90007,
+          photo: 'https://cms.portobay.com/media/imqc3ffx/pbsm_overview_7_site.jpg' },
+        { id: 'portobay-serra-golf', name: 'PortoBay Serra Golf', town: 'Santo da Serra', lat: 32.72220, lon: -16.81533,
+          photo: 'https://cms.portobay.com/media/wgmn2jqs/pbsg_fachada_3_site.jpg' },
       ],
+      // the group's line for guests who need a hand (portobay.com, Contact)
+      call: { label: 'Call PortoBay', tel: '+351291708760', number: '+351 291 708 760' },
     },
     dorisol: {
       enabled: false, // switched on in the brand's own branch, with its brands/dorisol/ folder
@@ -61,12 +93,23 @@
       // the corner and welcome-screen logo, set in type: DORISOL over HOTELS
       wordmark: ['Dorisol', 'Hotels'],
       hello: 'All you need for your stay',
-      // Positions from OpenStreetMap (about 50 m): confirm them with the partner before a launch.
+      // Positions from OpenStreetMap (about 50 m): confirm them with the partner before a launch. The photos are
+      // the partner's own, linked from its site and never copied here: show them to guests only with its OK.
       places: [
         // Mimosa, Buganvília and Estrelícia stand side by side (one address), so they share one pin
-        { id: 'estrelicia', name: 'Estrelícia, Mimosa, Buganvília', lat: 32.64018, lon: -16.93029 },
-        { id: 'florasol', name: 'Florasol Residence Hotel', lat: 32.63871, lon: -16.93352 },
+        { id: 'dorisol-casa-branca', name: 'Estrelícia, Mimosa, Buganvília', lat: 32.64018, lon: -16.93029, hotels: [
+          { id: 'dorisol-estrelicia', name: 'Dorisol Estrelícia', town: 'Funchal, Lido', lat: 32.64018, lon: -16.93029,
+            photo: 'https://static-resources-elementor.mirai.com/wp-content/uploads/sites/2356/DSC_2552-estrelicia-1.webp' },
+          { id: 'dorisol-mimosa', name: 'Dorisol Mimosa', town: 'Funchal, Lido', lat: 32.64057, lon: -16.93060,
+            photo: 'https://static-resources-elementor.mirai.com/wp-content/uploads/sites/2356/DSC_5267-piscina-terrace-1.webp' },
+          { id: 'dorisol-buganvilia', name: 'Dorisol Buganvília', town: 'Funchal, Lido', lat: 32.63979, lon: -16.93009,
+            photo: 'https://static-resources-elementor.mirai.com/wp-content/uploads/sites/2356/DSC_9306-copiar.webp' },
+        ] },
+        { id: 'dorisol-florasol', name: 'Florasol Residence Hotel', town: 'Funchal, Lido', lat: 32.63871, lon: -16.93352,
+          photo: 'https://static-resources-elementor.mirai.com/wp-content/uploads/sites/2356/DSC_2647-edif.webp' },
       ],
+      // the group's line for guests who need a hand (dorisol.com, Contact)
+      call: { label: 'Call Dorisol', tel: '+351291706600', number: '+351 291 706 600' },
     },
     cardoso: {
       enabled: true,
@@ -78,11 +121,16 @@
       // the corner and welcome-screen logo, set in type: GRUPO over CARDOSO, and their line
       wordmark: ['Grupo', 'Cardoso', 'Hospitality Experts since 1970'],
       hello: 'Welcome to the Lido',
-      // Positions from OpenStreetMap (about 50 m): confirm them with the partner before a launch.
+      // Positions from OpenStreetMap (about 50 m): confirm them with the partner before a launch. The photos are
+      // the partner's own, linked from its site and never copied here: show them to guests only with its OK.
       places: [
-        { id: 'alto-lido', name: 'Hotel Alto Lido', lat: 32.63834, lon: -16.93614 },
-        { id: 'baia-azul', name: 'Hotel Baía Azul', lat: 32.63636, lon: -16.93976 },
+        { id: 'cardoso-alto-lido', name: 'Hotel Alto Lido', town: 'Funchal, Lido', lat: 32.63834, lon: -16.93614,
+          photo: 'https://static.guestcentric.net/bin/a5410e35c6a49027/hotel-alto-lido-galleryoutdoor-pool-9.jpg' },
+        { id: 'cardoso-baia-azul', name: 'Hotel Baía Azul', town: 'Funchal, by the sea', lat: 32.63636, lon: -16.93976,
+          photo: 'https://static.guestcentric.net/bin/3ad99b1dddb1ffa1/baia-azul-gallery094-outdoor-pool-4_cardoso-hotels.jpg' },
       ],
+      // the group's line for guests who need a hand (grupocardoso.pt, Contact)
+      call: { label: 'Call Grupo Cardoso', tel: '+351291700400', number: '+351 291 700 400' },
     },
     hyatt: {
       enabled: false, // switched on in the brand's own branch, with its brands/hyatt/ folder
@@ -94,10 +142,14 @@
       // the corner and welcome-screen logo, set in type: HYATT ZIVA over a handwritten "Madeira"
       wordmark: ['Hyatt Ziva', 'Madeira'],
       hello: 'The Hyatt Ziva life',
-      // the only Hyatt on Madeira. Position from OpenStreetMap (about 50 m): confirm it before a launch.
+      // Position from OpenStreetMap (about 50 m): confirm it with the partner before a launch. The photo is the
+      // partner's own, linked from its site and never copied here: show it to guests only with its OK.
       places: [
-        { id: 'hyatt-ziva-madeira', name: 'Hyatt Ziva Madeira', lat: 32.74254, lon: -16.70921 },
+        { id: 'hyatt-ziva-madeira', name: 'Hyatt Ziva Madeira', town: 'Caniçal, by the sea', lat: 32.74254, lon: -16.70921,
+          photo: 'https://assets.hyatt.com/content/dam/hyatt/hyattdam/images/2024/11/18/1635/DREMP-P0086-Main-Pool-Overhead.jpg/DREMP-P0086-Main-Pool-Overhead.16x9.jpg?imwidth=1280' },
       ],
+      // the resort's own line for guests who need a hand (hyatt.com)
+      call: { label: 'Call the resort', tel: '+351291969600', number: '+351 291 969 600' },
     },
     belmond: {
       enabled: false, // switched on in the brand's own branch, with its brands/belmond/ folder
@@ -109,10 +161,14 @@
       // the corner and welcome-screen logo, set in type: BELMOND over Reid's Palace
       wordmark: ['Belmond', "Reid's Palace"],
       hello: 'The Grand Dame of Madeira',
-      // Position from OpenStreetMap (about 50 m): confirm it before a launch.
+      // Position from OpenStreetMap (about 50 m): confirm it with the partner before a launch. The photo is the
+      // partner's own, linked from its site and never copied here: show it to guests only with its OK.
       places: [
-        { id: 'reids-palace', name: "Reid's Palace", lat: 32.64060, lon: -16.92391 },
+        { id: 'belmond-reids-palace', name: "Reid's Palace", town: 'Funchal, above the bay', lat: 32.64060, lon: -16.92391,
+          photo: 'https://img.belmond.com/f_auto/t_1280x720/photos/rds/rds-reids-palace-belmond-hotel-hero01.jpg' },
       ],
+      // the hotel's own line for guests who need a hand (belmond.com, Contact: Property)
+      call: { label: "Call Reid's", tel: '+351291717171', number: '+351 291 71 71 71' },
     },
     barcelo: {
       enabled: false, // switched on in the brand's own branch, with its brands/barcelo/ folder
@@ -124,11 +180,16 @@
       // the corner and welcome-screen logo, set in type: a bold "Barceló" over HOTEL GROUP
       wordmark: ['Barceló', 'Hotel Group'],
       hello: 'Madeira, made easy',
-      // Positions from OpenStreetMap (about 50 m): confirm them with the partner before a launch.
+      // Positions from OpenStreetMap (about 50 m): confirm them with the partner before a launch. The photos are
+      // the partner's own, linked from its site and never copied here: show them to guests only with its OK.
       places: [
-        { id: 'funchal-oldtown', name: 'Barceló Funchal Oldtown', lat: 32.64748, lon: -16.90903 },
-        { id: 'allegro-madeira', name: 'Allegro Madeira', lat: 32.63767, lon: -16.93057 },
+        { id: 'barcelo-funchal-oldtown', name: 'Barceló Funchal Oldtown', town: 'Funchal, old town', lat: 32.64748, lon: -16.90903,
+          photo: 'https://static.barcelo.com/content/dam/bhg/master/es/hoteles/portugal/madeira/barcelo-funchal-oldtown/main-photos/hotel/BFUNCH_EXT_01.jpg.bhgimg.jpg' },
+        { id: 'barcelo-allegro-madeira', name: 'Allegro Madeira', town: 'Funchal, Lido, adults only', lat: 32.63767, lon: -16.93057,
+          photo: 'https://static.barcelo.com/content/dam/bhg/master/es/hoteles/portugal/madeira/allegro-madeira/main-photos/hotel/AMADE_EXT_03.jpg.bhgimg.jpg' },
       ],
+      // the group's Madeira line, at Funchal Oldtown, for guests who need a hand (barcelo.com)
+      call: { label: 'Call Barceló', tel: '+351291110360', number: '+351 291 110 360' },
     },
     muthu: {
       enabled: false, // switched on in the brand's own branch, with its brands/muthu/ folder
@@ -140,10 +201,14 @@
       // the corner and welcome-screen logo, set in type: MGM over MUTHU HOTELS
       wordmark: ['MGM', 'Muthu Hotels'],
       hello: 'Welcome to Muthu Raga',
-      // Position from OpenStreetMap (about 50 m): confirm it before a launch.
+      // Position from OpenStreetMap (about 50 m): confirm it with the partner before a launch. The photo is the
+      // partner's own, linked from its site and never copied here: show it to guests only with its OK.
       places: [
-        { id: 'muthu-raga', name: 'Muthu Raga Madeira', lat: 32.63865, lon: -16.93269 },
+        { id: 'muthu-raga-madeira', name: 'Muthu Raga Madeira', town: 'Funchal, Lido', lat: 32.63865, lon: -16.93269,
+          photo: 'https://www.muthuhotelsmgm.com/uploads/image-slider/e36c32e92ec6de1b8c2acb13ffb06c471729504323.jpg' },
       ],
+      // the hotel's own line for guests who need a hand (muthuhotelsmgm.com)
+      call: { label: 'Call Muthu Raga', tel: '+351291776338', number: '+351 291 776 338' },
     },
   };
 
