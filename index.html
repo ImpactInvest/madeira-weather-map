@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Madeira Map</title>
 <meta name="description" content="Open-source 3D map of Madeira showing where the clouds and rain are now and over the next hours, with sunset viewpoints and live webcams.">
+<meta name="text-scale" content="scale">
 <meta name="theme-color" content="#142016">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/rooster-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/rooster-64.png">
@@ -71,7 +72,7 @@
   <label class="sw"><span>Webcam feeds</span><input type="checkbox" id="lFeeds"><i></i></label>
   <hr>
   <div id="update">
-    <button id="reload" class="text">Update now</button>
+    <button id="reload" class="text">Refresh now</button>
     <span class="st">
       <svg id="updRing" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="8" class="track"/><circle cx="10" cy="10" r="8" class="arc" pathLength="100"/></svg>
       <span id="updWhen" role="status"></span>

@@ -678,14 +678,10 @@ async function loadState() {
   $('pipeSkill').textContent = bits.length ? `Forecast against reality, last 7 days: ${bits.join(', ')}. ${st.counts.forecasts} forecasts and ${st.counts.observations} observations stored.` : '';
   const usable = fresh ? Object.values(a.cams).filter((o) => o.in_cloud != null).length : 0;
   pipe.report('camlayer', 'ok', `${S.cams.length} cameras, ${usable} confirming right now`);
-  showUpdated();
 }
-// ---------- update now: one tap fetches new camera frames and airport reports, for everyone
-// (the server stores the result; every visitor sees it on their next load)
-function showUpdated(text) {
-  const at = S.state?.last?.started_at;
-  $('updWhen').textContent = text || (at ? `Updated ${fmtHM.format(Date.parse(at))}` : '');
-}
+// ---------- refresh now: one tap fetches new camera frames and airport reports, for everyone
+// (the server stores the result; every visitor sees it on their next load). Beside the button only
+// the ring while it runs, and a word if it failed: no time stamp.
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function updateNow() {
   const box = $('update'), arc = $('updRing').querySelector('.arc');
@@ -712,7 +708,7 @@ async function updateNow() {
   arc.style.transition = 'stroke-dashoffset 0.35s ease-out'; arc.style.strokeDashoffset = '0';
   await wait(450);
   box.classList.remove('busy');
-  showUpdated(failed ? 'Could not update' : '');
+  $('updWhen').textContent = failed ? 'Could not refresh' : '';
 }
 function refreshAfterState() {
   buildCones(); buildSightings();
