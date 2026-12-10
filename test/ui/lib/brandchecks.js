@@ -5,7 +5,9 @@ window.__brandChecks = async ({ tap }) => {
   const $ = (id) => document.getElementById(id), out = [], S = window.__mwm;
   const check = (name, ok, detail = '') => out.push([name, !!ok, detail]);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const until = async (f, ms = 4000) => { const t = performance.now(); while (performance.now() - t < ms) { if (f()) return true; await sleep(30); } return !!f(); };
+  // the last look comes after a 300 ms pause: in the sandbox one frame of software WebGL can outlast the
+  // whole wait, and the pause lets a short timer that is already due (a 0.24 s fade) run first
+  const until = async (f, ms = 4000) => { const t = performance.now(); while (performance.now() - t < ms) { if (f()) return true; await sleep(30); } await sleep(300); return !!f(); };
   const asked = new URLSearchParams(location.search).get('brand');
   const B = window.MWM_BRAND, root = document.documentElement;
   const accent = getComputedStyle(root).getPropertyValue('--accent').trim().toLowerCase();
