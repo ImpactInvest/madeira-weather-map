@@ -342,10 +342,12 @@ function spotTemps(i0, mix) {
     if (txt === L.temp) continue;
     L.temp = txt;
     L.el.querySelector('.tv').textContent = txt;
-    // the pill's width from the characters (no layout read): digits and the minus are about 6.5 px, the degree 4
-    const w = Math.round(12 + 6.5 * (txt.length - 1) + 4);
-    L.el.style.setProperty('--tw', `${w}px`);
-    L.bw = w / 2 + 3; L.bh = 17 / 2 + 2; // the size the declutter keeps clear around it
+    // the pill's width from the characters (no layout read): digits and the minus are about 0.62 em,
+    // the degree 0.45 em, at the label's text size (read once: it follows the reader's text size)
+    const n = txt.length - 1;
+    L.el.style.setProperty('--tn', String(n));
+    L.em ??= parseFloat(getComputedStyle(L.el.querySelector('.b')).fontSize) || 11;
+    L.bw = (n * 0.62 * L.em + 0.45 * L.em + 10) / 2 + 3; L.bh = (1.55 * L.em) / 2 + 2; // the size the declutter keeps clear around it
     L.el.classList.toggle('temp', !!txt);
     L.pill = !!txt;
   }
@@ -713,14 +715,10 @@ async function loadState() {
   $('pipeSkill').textContent = bits.length ? `Forecast against reality, last 7 days: ${bits.join(', ')}. ${st.counts.forecasts} forecasts and ${st.counts.observations} observations stored.` : '';
   const usable = fresh ? Object.values(a.cams).filter((o) => o.in_cloud != null).length : 0;
   pipe.report('camlayer', 'ok', `${S.cams.length} cameras, ${usable} confirming right now`);
-  showUpdated();
 }
-// ---------- update now: one tap fetches new camera frames and airport reports, for everyone
-// (the server stores the result; every visitor sees it on their next load)
-function showUpdated(text) {
-  const at = S.state?.last?.started_at;
-  $('updWhen').textContent = text || (at ? `Updated ${fmtHM.format(Date.parse(at))}` : '');
-}
+// ---------- refresh now: one tap fetches new camera frames and airport reports, for everyone
+// (the server stores the result; every visitor sees it on their next load). Beside the button only
+// the ring while it runs, and a word if it failed: no time stamp.
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function updateNow() {
   const box = $('update'), arc = $('updRing').querySelector('.arc');
@@ -747,7 +745,7 @@ async function updateNow() {
   arc.style.transition = 'stroke-dashoffset 0.35s ease-out'; arc.style.strokeDashoffset = '0';
   await wait(450);
   box.classList.remove('busy');
-  showUpdated(failed ? 'Could not update' : '');
+  $('updWhen').textContent = failed ? 'Could not refresh' : '';
 }
 function refreshAfterState() {
   buildCones(); buildSightings();
@@ -938,10 +936,11 @@ function glide(el, from, to) {
 }
 function liftVeil() {
   const veil = $('veil');
-  // the rooster glides up beside the name in the corner and hands over to the corner's own, the
-  // loading pulse fades, and the photo dissolves into the map
-  const bird = veil.querySelector('.veil-birdbox');
+  // the rooster and the name glide up into the corner and hand over to the corner's own, and the
+  // photo dissolves into the map
+  const bird = veil.querySelector('.veil-birdbox'), word = veil.querySelector('.veil-word');
   const flies = glide(bird, bird.getBoundingClientRect(), document.querySelector('#top .logo').getBoundingClientRect());
+  if (!glide(word, word.getBoundingClientRect(), document.querySelector('#top .name').getBoundingClientRect())) word.style.opacity = '0';
   veil.classList.add('gone');
   document.body.classList.add('ready');
   liftedAt = performance.now();
