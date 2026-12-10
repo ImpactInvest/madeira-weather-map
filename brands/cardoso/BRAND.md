@@ -43,28 +43,30 @@ Their site is set in Helvetica, which every Apple device has; elsewhere the syst
 
 ## Logo
 
-The logo is set in type, not copied: GRUPO over CARDOSO in light navy capitals, with their line "Hospitality Experts since 1970" under a short coral rule. On the corner plate it is in their colours; on the
-welcome screen it is white. Their own logo file replaces it when supplied.
+The logo is set in type, not copied: GRUPO over CARDOSO in light navy capitals, with their line "Hospitality Experts since 1970" under a short coral rule. In the corner it is in their colours by day, with a
+soft white halo round the letters and no plate, and white at night; on the welcome screen it is white. Their own logo file replaces it when supplied.
 
 ## In the map
 
-- **Top corner:** the logo on a light frosted plate with the forecast status line beneath it. The plate
-  stays clear while the welcome screen shows, and appears once the logo has glided into it.
+- **Top corner:** the logo alone, no plate, with the forecast status line beneath it. A soft white halo
+  keeps it legible over bright cloud by day; at night (from the sun's height) it turns white with a dark halo.
+  It appears once the logo has glided into it from the welcome screen.
 - **Panels, popovers and the timeline:** light frosted glass, their text colour, coral details.
 - **Welcome screen:** the island photo over a glow in their colours, the logo in white, the welcome
   line in tracked capitals.
-- **Hotels:** a navy dot in a coral ring, edged in white, unlike the orange viewpoints; named in Helvetica. They win over other markers when space is short. A tap flies to the hotel.
+- **Hotels:** a navy dot in a coral ring, edged in white, unlike the orange viewpoints; named in Helvetica. They win over other markers when space is short. A tap flies to the hotel and opens its card: the group's photo of it, Directions (Google Maps) and a call to the group's help line. Hotels too close to tell apart share one pin, and the card switches between them.
 - **The pipeline sheet** stays dark, in their darkest colour.
 - **Everything else** (gestures, layers, timeline, webcams, routes, rainy day guide, SOS) works as in the default map.
 
 ## Hotels on the map
 
-Positions from OpenStreetMap, about 50 m; confirm them with the group before a launch.
+Positions from OpenStreetMap, about 50 m; confirm them with the group before a launch. The photos are the
+group's own, linked from its site and never copied into the app: show them to guests only with the group's OK.
 
-| Hotel | Latitude | Longitude |
-|---|---|---|
-| Hotel Alto Lido | 32.63834 | -16.93614 |
-| Hotel Baía Azul | 32.63636 | -16.93976 |
+| Hotel | Where | Latitude | Longitude |
+|---|---|---|---|
+| Hotel Alto Lido | Funchal, Lido | 32.63834 | -16.93614 |
+| Hotel Baía Azul | Funchal, by the sea | 32.63636 | -16.93976 |
 
 ## Sources
 
