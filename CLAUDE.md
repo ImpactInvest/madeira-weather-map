@@ -16,9 +16,11 @@ The front end has to feel like an Apple app: smooth, calm, and never janky. "It 
   follow the fingers exactly, as in Google/Apple Maps: one-finger drag, pinch, twist to spin,
   two-finger slide to tilt (a spread or twist during the slide zooms and spins too: all motions connect),
   double tap to zoom, single tap on the map to hide the panels. On a laptop:
-  press and drag moves the map, trackpad pinch zooms 1:1 about the cursor, twist (Safari) or a sideways
-  two-finger swipe spins (a diagonal swipe spins and zooms at once), right-drag turns and tilts and scrolling
-  during it zooms (`test/ui/trackpad.e2e.cjs`).
+  press and drag moves the map. Two fingers on a trackpad act as on a touch screen: pinch zooms 1:1 about
+  the cursor, sliding up tilts toward the horizon and down looks back down, twist (Safari) or a sideways
+  slide spins (a diagonal slide spins and tilts at once). A mouse wheel zooms; each burst of scrolling is
+  told apart as trackpad or wheel from its steps. Right-drag turns and tilts and scrolling during it zooms
+  (`test/ui/trackpad.e2e.cjs`, `test/ui/lib/trackpadchecks.js`).
 - **Performance.** Heavy work (cloud volumes, noise textures) runs in workers, never on the main
   thread after load. Clouds are drawn into a smaller buffer; `src/governor.js` picks its size from the
   measured frame rate and never changes it during a gesture. Nothing loops invisibly.

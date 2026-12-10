@@ -55,6 +55,7 @@ const AFFECTS = [
   [/^test\/ui\/lib\/welcomechecks\.js$/, () => ['welcome', 'safari-phone', 'safari-laptop']],
   [/^assets\/welcome\//, () => ['welcome', 'safari-phone', 'safari-laptop']],
   [/^test\/ui\/lib\/timelinechecks\.js$/, () => ['timeline', 'safari-phone', 'safari-laptop']],
+  [/^test\/ui\/lib\/trackpadchecks\.js$/, () => ['trackpad', 'safari-phone', 'safari-laptop']],
   [/^test\/ui\/lib\/(app|gesture)checks\.js$/, () => SAFARI_ALL],
   [/^(test\/ui\/webkit\/|scripts\/safari_test\.sh$)/, () => SAFARI_ALL],
   [/^(src\/(trails|contours)\.js|data\/trails\.json)$/, () => ['trails', 'layout', 'devices', 'safari-phone', 'safari-laptop']],

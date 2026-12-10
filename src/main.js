@@ -838,7 +838,7 @@ async function init() {
   try { hinted = localStorage.getItem('mwm-hint') === '1'; } catch { /* private mode */ }
   if (!hinted) {
     const touch = matchMedia('(pointer: coarse)').matches;
-    $('hint').textContent = touch ? 'Drag to move, pinch to zoom, tap the map to hide the panels' : 'Drag to move, pinch or scroll to zoom, right-drag or twist to turn';
+    $('hint').textContent = touch ? 'Drag to move, pinch to zoom, tap the map to hide the panels' : 'Drag to move, pinch or scroll to zoom, slide two fingers or right-drag to turn';
     setTimeout(() => $('hint').classList.add('on'), 4200);
     const off = () => { $('hint').classList.remove('on'); try { localStorage.setItem('mwm-hint', '1'); } catch { /* ignore */ } };
     gl.addEventListener('pointerdown', off, { once: true }); gl.addEventListener('wheel', off, { once: true, passive: true });
