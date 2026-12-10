@@ -27,7 +27,7 @@
       // A place with several hotels (they stand too close to tell apart on the map) shares one pin, and
       // its card switches between them.
       places: [
-        { id: 'funchal', name: 'Savoy in Funchal', lat: 32.64366, lon: -16.92056, hotels: [
+        { id: 'savoy-funchal', name: 'Savoy in Funchal', lat: 32.64366, lon: -16.92056, hotels: [
           { id: 'savoy-palace', name: 'Savoy Palace', town: 'Funchal, home to The Reserve', lat: 32.64366, lon: -16.92056,
             photo: 'https://www.savoysignature.com/media/4264/6-swimming-pool-8.jpg?width=900' },
           { id: 'royal-savoy', name: 'Royal Savoy', town: 'Funchal, by the sea', lat: 32.64207, lon: -16.92048,
@@ -35,7 +35,7 @@
           { id: 'next', name: 'NEXT', town: 'Funchal', lat: 32.64259, lon: -16.91955,
             photo: 'https://hotelnext.pt/wp-content/uploads/2021/11/savoynext_CloudRooftop_TS_IMG_9619-1.jpg' },
         ] },
-        { id: 'calheta', name: 'Savoy in Calheta', lat: 32.71927, lon: -17.17378, hotels: [
+        { id: 'savoy-calheta', name: 'Savoy in Calheta', lat: 32.71927, lon: -17.17378, hotels: [
           { id: 'saccharum', name: 'Saccharum', town: 'Calheta', lat: 32.71726, lon: -17.16791,
             photo: 'https://www.savoysignature.com/media/11206/savoy-signature-saccharum-infinite-swimming-pool.jpg?width=900' },
           { id: 'calheta-beach', name: 'Calheta Beach', town: 'Calheta, on the beach', lat: 32.71927, lon: -17.17378,
