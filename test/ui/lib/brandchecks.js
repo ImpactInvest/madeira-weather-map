@@ -37,9 +37,19 @@ window.__brandChecks = async ({ tap }) => {
   // the wordmark keeps clear of the buttons on the right at this size
   const wm = $('top').querySelector('.brand').getBoundingClientRect(), act = document.querySelector('#top .actions').getBoundingClientRect();
   check('the wordmark fits beside the buttons', wm.right + 8 <= act.left && wm.left >= 0, `${Math.round(wm.right)} px vs ${Math.round(act.left)} px`);
-  // the logo sits on a solid enough plate to read over bright cloud and sunset alike
-  const plate = getComputedStyle($('top').querySelector('.brand')).backgroundColor.match(/[\d.]+/g)?.map(Number) || [];
-  check('the logo sits on a plate that reads over any sky', plate.length >= 3 && (plate[3] ?? 1) >= 0.8, getComputedStyle($('top').querySelector('.brand')).backgroundColor);
+  // the logo reads over bright cloud, sunset and night sea alike: on a solid enough plate, or (with no
+  // plate) with a halo round its letters
+  const corner = $('top').querySelector('.brand'), plate = getComputedStyle(corner).backgroundColor.match(/[\d.]+/g)?.map(Number) || [];
+  const solid = plate.length >= 3 && (plate[3] ?? 1) >= 0.8, halo = getComputedStyle(corner.querySelector('.wm0')).textShadow;
+  check('the logo reads over any sky (a plate or a halo)', solid || (halo && halo !== 'none'), `plate ${getComputedStyle(corner).backgroundColor}, letters ${halo}`);
+  if (!solid) { // with no plate, a night map turns the logo light (body.dark, set from the sun)
+    const lum = () => { const c = getComputedStyle(corner.querySelector('.wm0')).color.match(/[\d.]+/g).map(Number); return (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255; };
+    const had = document.body.classList.contains('dark'), wmEl = corner.querySelector('.wm0'), tr = wmEl.style.transition;
+    wmEl.style.transition = 'none';
+    document.body.classList.remove('dark'); const day = lum(); document.body.classList.add('dark'); const night = lum();
+    document.body.classList.toggle('dark', had); wmEl.style.transition = tr;
+    check('at night the logo turns light, by day it is dark', night > 0.8 && day < 0.4, `day ${day.toFixed(2)}, night ${night.toFixed(2)}`);
+  }
   // what opens under the corner starts below the plate: the rainy day card (full width on a phone)
   const line = $('top').querySelector('.brand').getBoundingClientRect(); // the corner, plate and all
   $('rainBtn').click(); await until(() => !$('rainCard').hidden, 5000); await sleep(500);
@@ -75,6 +85,33 @@ window.__brandChecks = async ({ tap }) => {
       check(`tapping ${L.ref.name} flies the map to it`, moved, `${S.view.controls.target.distanceTo(before).toFixed(2)} km`);
       const named = await until(() => getComputedStyle(L.el.querySelector('.n')).opacity > 0.9, 3000);
       check(`${L.ref.name} shows its name`, named);
+      // and opens its card: the hotel's photo, its name, Directions to it and the group's number
+      const card = $('homeCard'), all = L.ref.hotels || [L.ref], o = all[0];
+      const opened = await until(() => !card.hidden && card.querySelector('.title')?.textContent === o.name, 4000);
+      check(`tapping ${L.ref.name} opens its card`, opened, card.hidden ? 'hidden' : card.querySelector('.title')?.textContent);
+      if (opened) {
+        const dir = card.querySelector('a.act.main'), call = card.querySelector('a[href^="tel:"]');
+        check('the card leads to Google Maps directions to the hotel', dir && dir.href.startsWith('https://www.google.com/maps/dir/') && dir.href.includes(`${o.lat},${o.lon}`) && dir.target === '_blank', dir?.href);
+        if (B.call) check('the card calls the group', call && call.getAttribute('href') === `tel:${B.call.tel}` && call.textContent === B.call.label && card.textContent.includes(B.call.number), call?.outerHTML);
+        if (o.photo) check('the card shows the hotel\'s photo', card.querySelector('.ph img')?.getAttribute('src') === o.photo);
+        const cr = card.getBoundingClientRect(), tl = $('timeline').getBoundingClientRect();
+        check('the card sits on screen, above the timeline', cr.left >= 0 && cr.right <= innerWidth && cr.top >= 0 && cr.bottom <= tl.top + 1, `${Math.round(cr.left)},${Math.round(cr.top)} to ${Math.round(cr.right)},${Math.round(cr.bottom)}, timeline at ${Math.round(tl.top)}`);
+        await until(() => !S.rig.busy, 20000);
+        check('the hotel stays in view above its card', L.a > 0.5 && L.y > 0 && L.y < cr.top - 10 && L.x > 0 && L.x < innerWidth, `pin at ${Math.round(L.x)},${Math.round(L.y)} (a ${(L.a ?? 0).toFixed(2)}), card from ${Math.round(cr.top)}`);
+        if (all.length > 1) { // a shared pin switches between its hotels, without flying anywhere
+          const at = S.view.controls.target.clone();
+          card.querySelector('.pick button[data-k="1"]').click();
+          const sw = await until(() => card.querySelector('.title')?.textContent === all[1].name, 3000);
+          check(`the card switches to ${all[1].name}`, sw && card.querySelector('a.act.main').href.includes(`${all[1].lat},${all[1].lon}`) && card.querySelector('.pick [aria-selected="true"]')?.textContent === all[1].name, card.querySelector('.title')?.textContent);
+          await sleep(400);
+          check('switching hotels keeps the map still', S.view.controls.target.distanceTo(at) < 1e-3, `${S.view.controls.target.distanceTo(at).toFixed(4)} km`);
+        }
+        card.querySelector('#homeClose').click();
+        check('the card closes with its ×', await until(() => card.hidden, 10000) && !L.el.classList.contains('picked'));
+        L.el.click(); await until(() => !card.hidden, 3000);
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        check('and with Escape', await until(() => card.hidden, 10000));
+      }
     }
   } finally { r.render = real; }
   return out;
