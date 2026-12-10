@@ -52,7 +52,7 @@
       ],
     },
     dorisol: {
-      enabled: false, // switched on in the brand's own branch, with its brands/dorisol/ folder
+      enabled: true,
       name: 'Dorisol Hotels',
       title: 'Madeira Map, Dorisol Hotels',
       themeColor: '#0f7087',
