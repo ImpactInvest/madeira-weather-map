@@ -34,7 +34,7 @@ const ALL = [
   ['trackpad', 'chrome', node('trackpad'), 1.6], ['devices', 'chrome', node('devices'), 1.3],
   ['safari-gestures', 'safari', safari('--gestures'), 1], ['polish', 'chrome', node('polish'), 0.9],
   ['starts', 'chrome', node('starts'), 3.5], ['rainy', 'chrome', node('rainy'), 2.8], ['sos', 'chrome', node('sos'), 3], ['consent', 'chrome', node('consent'), 3], ['hikes', 'chrome', node('hikes'), 0.6],
-  ['timeline', 'chrome', node('timeline'), 0.5], ['icons', 'chrome', node('icons'), 0.2], ['welcome', 'chrome', node('welcome'), 0.2], ['layout', 'chrome', node('layout'), 0.6], ['text', 'chrome', node('text'), 0.2],
+  ['timeline', 'chrome', node('timeline'), 0.5], ['icons', 'chrome', node('icons'), 0.2], ['sky', 'chrome', node('sky'), 0.5], ['welcome', 'chrome', node('welcome'), 0.2], ['layout', 'chrome', node('layout'), 0.6], ['text', 'chrome', node('text'), 0.2],
   ['markers', 'chrome', node('markers'), 0.2, 'alone'], ['startup', 'chrome', node('startup'), 0.1],
   ['smooth', 'chrome', node('smooth'), 0.6, 'alone'],
 ];
@@ -56,6 +56,8 @@ const AFFECTS = [
   [/^test\/ui\/lib\/textchecks\.js$/, () => ['text', 'safari-phone', 'safari-laptop']],
   [/^test\/ui\/lib\/welcomechecks\.js$/, () => ['welcome', 'safari-phone', 'safari-laptop']],
   [/^assets\/welcome\//, () => ['welcome', 'safari-phone', 'safari-laptop']],
+  [/^test\/ui\/lib\/skychecks\.js$/, () => ['sky', 'safari-phone', 'safari-laptop']],
+  [/^(src\/(sky|starcat)\.js)$/, () => ['sky', 'smooth', 'devices', 'safari-phone', 'safari-laptop']],
   [/^test\/ui\/lib\/timelinechecks\.js$/, () => ['timeline', 'safari-phone', 'safari-laptop']],
   [/^test\/ui\/lib\/trackpadchecks\.js$/, () => ['trackpad', 'safari-phone', 'safari-laptop']],
   [/^test\/ui\/lib\/(app|gesture)checks\.js$/, () => SAFARI_ALL],
