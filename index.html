@@ -94,6 +94,7 @@
       <span id="updWhen" role="status"></span>
     </span>
   </div>
+  <button id="privacy" class="text">Privacy</button>
 </section>
 
 <section id="feeds" class="glass" hidden>
@@ -134,15 +135,15 @@
      The hospital is Hospital Dr. Nélio Mendonça, Funchal, the public hospital for emergencies (visitmadeira.com). -->
 <section id="sos" class="glass" hidden role="dialog" aria-label="Emergency numbers">
   <div class="head"><span class="title">Emergency</span><button id="sosClose" class="x" aria-label="Close">×</button></div>
-  <a class="call main" href="tel:112">
+  <a class="call main" data-track="call112" href="tel:112">
     <span class="num">112</span>
     <span class="what"><b>Ambulance, fire, police</b><span>Mountain and sea rescue too. Free from any phone.</span></span>
   </a>
-  <a class="call" href="tel:+351800250250">
+  <a class="call" data-track="callPoison" href="tel:+351800250250">
     <span class="what"><b>Poison information</b><span>800 250 250, free, day and night</span></span>
     <svg class="go" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z" fill="currentColor"/></svg>
   </a>
-  <a class="call" href="https://www.google.com/maps/search/?api=1&amp;query=Hospital+Dr.+N%C3%A9lio+Mendon%C3%A7a+Funchal" target="_blank" rel="noopener">
+  <a class="call" data-track="hospital" href="https://www.google.com/maps/search/?api=1&amp;query=Hospital+Dr.+N%C3%A9lio+Mendon%C3%A7a+Funchal" target="_blank" rel="noopener">
     <span class="what"><b>Hospital</b><span>Main A&amp;E, Funchal. For an ambulance, call 112</span></span>
     <svg class="go" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 2.5 20 21l-8-4-8 4z" fill="currentColor" transform="rotate(45 12 12)"/></svg>
   </a>
@@ -157,6 +158,9 @@
     <div id="pipeGraph"></div>
   </div>
 </div>
+
+<!-- the cookie question: asked once, after the map has appeared; see src/usage.js -->
+<section id="consent" class="glass" hidden role="dialog" aria-label="Cookies"></section>
 
 <div id="credits">Forecast <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, airport reports NOAA AWC, terrain Mapzen, trails © OpenStreetMap contributors, webcams NetMadeira and Madeira-Web</div>
 

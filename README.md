@@ -12,6 +12,7 @@ A free, open-source 3D map of **Madeira** showing where the clouds, rain and win
 - **Volumetric clouds at the right height.** Cloud base comes from the lifting condensation level, cloud top from the trade-wind inversion, and both are corrected with what airports and mountain webcams actually report.
 - **Clouds that move with the wind.** Between forecast hours each cloud layer travels with the wind at its own height, while cap and upslope clouds stay attached to the terrain that creates them.
 - **Timeline**: drag or play from 6 hours ago to 48 hours ahead; sun and light follow.
+- **The real night sky**: about 2,000 stars from the Yale Bright Star Catalogue and the moon, each where it really stands over Madeira at the time shown, the moon in its true phase. A risen moon lights the land, the sea and the clouds.
 - **22 sunset viewpoints** on the map (layer "Sunset spots"): tap one to fly there. **Sunset** on the timeline jumps to just before the next sunset, and the 90 minutes before each sunset glow on the track.
 - **Wind** as animated streaks that bend around the island. **Rain** as shafts under cloud, and a blue wash on the land, the sea and the raining clouds wherever rain is expected, deeper where it is heavier.
 - **Temperatures** (layer "Temperatures"): each sunset spot shows the temperature at its own height for the time on the timeline, taken from the forecast's own temperature profile, so the trade-wind inversion's warm peaks show.
@@ -26,8 +27,8 @@ A free, open-source 3D map of **Madeira** showing where the clouds, rain and win
 | | Phone / tablet | Mouse / trackpad | Keyboard |
 | --- | --- | --- | --- |
 | Move the map | one finger drag | press and drag | |
-| Spin and tilt | two fingers: twist to spin, slide up/down to tilt | twist (Safari), two-finger swipe sideways, or right-drag / ⌘-drag | |
-| Zoom | pinch, or double tap | pinch, scroll, or double click | `+` `-` |
+| Spin and tilt | two fingers: twist to spin, slide up/down to tilt | trackpad: two fingers, as on a phone (slide up/down to tilt, sideways or twist to spin); mouse: right-drag / ⌘-drag | |
+| Zoom | pinch, or double tap | pinch, mouse wheel, or double click | `+` `-` |
 | Time | drag the timeline | drag the timeline | `←` `→` (15 min, with Shift 1 h), `Space` to play |
 | Close a panel | × | × | `Esc` |
 
@@ -62,6 +63,17 @@ One server pipeline (`server/pipeline.js`) runs when someone taps **Refresh now*
 Database tables: `forecast_runs` (7 days), `observations` (90 days), `verification` (kept), `pipeline_runs` (30 days), `api_calls` (the rate-limit ledger, 7 days). The schema is created automatically on first use.
 
 Method, formulas and sources: [docs/METHOD.md](docs/METHOD.md).
+
+## Privacy and usage counting
+
+Nothing about a visitor is stored or sent until they tap Accept on the cookie card (`src/usage.js`).
+After Accept, a first-party cookie (`mwm_vid`, a random id, 13 months) lets the app count visits, taps on
+each control, time with the app on screen, load time and browser errors, sent to `/api/collect` and kept
+in the app's own Postgres (`usage_events`) for 13 months. No IP address or user agent string is stored,
+only the kind of device, the browser family and the country. Decline stores only the answer. Layers,
+Privacy changes the answer; declining after accepting deletes everything stored under that cookie.
+Every request to the app's API is logged with its status and time (`api_requests`, 90 days) so server
+errors show up on the owner's dashboard, which reads these tables through the Neon connector.
 
 ## Cost
 

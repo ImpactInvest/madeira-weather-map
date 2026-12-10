@@ -38,15 +38,51 @@ export function createCameraRig(THREE, view, terrain) {
     // looking at the sky, or a point absurdly far away: zoom about the orbit centre instead
     if (!hit || anchor.distanceTo(camera.position) > 400) anchor.copy(controls.target);
   }
-  // --- laptop trackpad
+  // --- laptop trackpad: the fingers act as if they touched the map, as on a phone
   //   pinch                 zoom about the point between the fingers, following them exactly
   //                         (Chrome, Edge, Firefox send it as ctrl + wheel; Safari as gesture events)
   //   twist (Safari)        spin the map about that point
-  //   two-finger scroll     up / down zooms (as a mouse wheel does), sideways spins the map, and a
-  //                         diagonal swipe does both at once; scrolling while right-dragging adds zoom
-  //                         to the turn and tilt, so every motion can run together
-  // A small sideways part of a mostly vertical swipe (or the reverse) is ignored, so straight swipes do not wobble.
-  let pinchLog = 0, spinPend = 0, safari = null;
+  //   two-finger slide      up tilts toward the horizon, down looks back down on the map (as a
+  //                         two-finger slide does on a phone); sideways spins the map (Chrome has
+  //                         no twist), and a diagonal slide does both at once
+  // --- mouse wheel: scrolling zooms about the cursor, as before. Scrolling while right-dragging zooms
+  //   too (from either device), so turn, tilt and zoom can run together.
+  // Browsers do not say which device a scroll came from, so each burst of scrolling is classified
+  // from what it looks like (the approach Mapbox uses): a wheel moves in whole notches (lines in
+  // Firefox, multiples of 4.000244 px on a Mac, 100 or 120 px on Windows) along one axis, a
+  // trackpad sends a quick stream of small steps, often sideways and up or down at once. A burst that cannot be told at once waits
+  // up to 40 ms for its next step, then plays back.
+  // A small sideways part of a mostly vertical slide (or the reverse) is ignored, so straight slides do not wobble.
+  let pinchLog = 0, spinPend = 0, tiltPend = 0, safari = null;
+  const MAC_NOTCH = 4.000244140625, BURST_GAP = 400;
+  let wheelKind = null, wheelT = -1e9, held = null, heldTimer = 0;
+  const notch = (v) => v !== 0 && (v % MAC_NOTCH === 0 || (Math.abs(v) >= 50 && (v % 100 === 0 || v % 120 === 0)));
+  function kindOf(e) {
+    if (e.mode !== 0) return 'wheel';            // Firefox: whole lines for a wheel, pixels for a trackpad
+    if (e.dx && e.dy) return 'pad';              // a wheel moves along one axis only
+    const v = e.dx || e.dy;
+    if (!v) return null;
+    if (notch(v)) return 'wheel';
+    if (Math.abs(v) < 4) return 'pad';           // finer than any wheel notch
+    return null;
+  }
+  function applyWheel(kind, e) {
+    turnTo = null;
+    const { dx, dy } = e, ax = Math.abs(dx), ay = Math.abs(dy);
+    const zoomIt = kind === 'wheel' || e.buttons; // a held button: right-drag turning, scroll adds zoom
+    if (ax >= 0.18 * ay) spinPend -= clamp(dx, -120, 120) * 0.0042; // the near map follows the fingers
+    if (ay >= 0.18 * ax && ay) {
+      if (zoomIt) { pickAnchor(e); zoomVel = clamp(zoomVel + clamp(dy, -240, 240) * 0.0105, -9, 9); }
+      else tiltPend += clamp(dy, -120, 120) * 0.0045; // fingers up: look further toward the horizon
+    }
+  }
+  function flushHeld(kind) {
+    clearTimeout(heldTimer);
+    const h = held; held = null;
+    if (!h) return;
+    wheelKind = kind;
+    if (!fly && !safari) applyWheel(kind, h);
+  }
   // On window, so a cursor resting on a map marker still zooms and spins the map.
   window.addEventListener('wheel', (ev) => {
     if (!onMap(ev)) return;
@@ -54,16 +90,24 @@ export function createCameraRig(THREE, view, terrain) {
     if (fly || safari) return; // Safari also sends a few ctrl+wheel events during its own pinch
     turnTo = null;
     const unit = ev.deltaMode === 1 ? 32 : ev.deltaMode === 2 ? 400 : 1;
-    const dx = ev.deltaX * unit, dy = ev.deltaY * unit;
+    const e = { dx: ev.deltaX * unit, dy: ev.deltaY * unit, mode: ev.deltaMode, clientX: ev.clientX, clientY: ev.clientY, buttons: ev.buttons };
     if (ev.ctrlKey) { // a pinch: the browser reports the change in finger spread as -100·ln(scale)
       if (!pinchLog) pickAnchor(ev);
       zoomVel = 0;
-      pinchLog += clamp(dy, -60, 60) / 100;
+      pinchLog += clamp(e.dy, -60, 60) / 100;
       return;
     }
-    const ax = Math.abs(dx), ay = Math.abs(dy);
-    if (ax >= 0.18 * ay) spinPend -= clamp(dx, -120, 120) * 0.0042; // the near map follows the fingers
-    if (ay >= 0.18 * ax && ay) { pickAnchor(ev); zoomVel = clamp(zoomVel + clamp(dy, -240, 240) * 0.0105, -9, 9); }
+    const now = ev.timeStamp, gap = now - wheelT; wheelT = now;
+    if (held) { // the step after an unclear first one: a quick, small follow-up is a trackpad
+      const v = held.dx || held.dy;
+      flushHeld(kindOf(e) || (Math.abs(gap * v) < 200 ? 'pad' : 'wheel'));
+    } else if (gap > BURST_GAP) wheelKind = null; // a new burst: look again
+    if (!wheelKind) {
+      const k = kindOf(e);
+      if (!k) { held = e; heldTimer = setTimeout(() => flushHeld('wheel'), 40); return; }
+      wheelKind = k;
+    }
+    applyWheel(wheelKind, e);
   }, { passive: false, capture: true });
   // Safari on a Mac: pinch and twist arrive together as gesture events (scale, rotation in degrees).
   // On iPhone / iPad the same events come from the touch screen, which the touch code handles.
@@ -427,6 +471,7 @@ export function createCameraRig(THREE, view, terrain) {
       pinchLog = 0;
     }
     if (spinPend && !fly) { rotateAbout(controls.target, spinPend); spinPend = 0; } // macOS adds its own coasting
+    if (tiltPend && !fly) { tiltBy(tiltPend); tiltPend = 0; }
     if (!fly && Math.abs(zoomVel) > 0.002) {
       const dist = camera.position.distanceTo(controls.target);
       let s = Math.exp(zoomVel * dt);

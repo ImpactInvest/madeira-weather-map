@@ -5,6 +5,8 @@ import { HALF_X, HALF_Z, VEX, H_TOP, GRID_NX, GRID_NY, ISLAND, lonLatToWorld } f
 import { VOL } from './cloudfield.js';
 import { noiseData } from './noise.js';
 import { coastDistance } from './coast.js';
+import { STARS } from './starcat.js';
+import { starFlux, starColor } from './sky.js';
 
 export { THREE };
 
@@ -77,14 +79,8 @@ const GLSL_COMMON = `
   }
   vec3 skyCol(vec3 d){
     vec3 c = skyBase(d);
-    float y = max(d.y, 0.0), s = max(dot(d, uSunV), 0.0);
+    float s = max(dot(d, uSunV), 0.0);
     c += uGlow * smoothstep(0.99972, 0.99988, s) * 22.0;
-    if (uNight > 0.02 && d.y > 0.0) { // sparse stars
-      vec2 gp = vec2(atan(d.z, d.x) * 143.0, asin(clamp(d.y, -1.0, 1.0)) * 286.0);
-      vec2 id = floor(gp), f = fract(gp);
-      float h = h21(id), h2 = h21(id + 17.3);
-      if (h > 0.985) c += vec3(0.85, 0.9, 1.0) * smoothstep(0.2, 0.0, length(f - (0.2 + 0.6 * vec2(h2, fract(h * 91.7))))) * (0.3 + 1.2 * h2) * uNight * smoothstep(0.0, 0.2, y) * 0.9;
-    }
     return c;
   }
   vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
@@ -431,6 +427,89 @@ export function createScene(canvas, terrain, noise = noiseData()) {
   sky.renderOrder = -10; sky.frustumCulled = false;
   scene.add(sky);
 
+  // --- the real night sky: catalogue stars and the moon, drawn just inside the sky dome around the
+  // camera. Nothing writes depth here, so the land, the sea and the clouds drawn after cover them.
+  const SKY_R = 85;
+  const nStar = STARS.length / 4, sPos = new Float32Array(nStar * 3), sCol = new Float32Array(nStar * 4);
+  for (let i = 0; i < nStar; i++) {
+    const ra = STARS[i * 4] / 1e4, de = STARS[i * 4 + 1] / 1e4, f = starFlux(STARS[i * 4 + 2] / 100), col = starColor(STARS[i * 4 + 3] * 100);
+    sPos.set([Math.cos(de) * Math.cos(ra), Math.cos(de) * Math.sin(ra), Math.sin(de)], i * 3);
+    sCol.set([...col, f], i * 4);
+  }
+  const starGeo = new THREE.BufferGeometry();
+  starGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+  starGeo.setAttribute('aCol', new THREE.BufferAttribute(sCol, 4));
+  const starU = { uStarM: { value: new THREE.Matrix3() }, uStarVis: { value: 0 }, uPR: { value: 1 } };
+  const starMat = new THREE.ShaderMaterial({
+    uniforms: starU, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending,
+    vertexShader: `uniform mat3 uStarM; uniform float uStarVis, uPR; attribute vec4 aCol; varying vec4 vC;
+      void main(){
+        vec3 d = uStarM * position;
+        gl_Position = projectionMatrix * viewMatrix * vec4(cameraPosition + d * ${SKY_R.toFixed(1)}, 1.0);
+        float f = aCol.a;
+        // brighter stars are larger and fuller; all thin out toward the horizon, where the air is thick
+        float a = clamp(sqrt(f) * 4.6, 0.0, 1.0) * uStarVis * smoothstep(-0.01, 0.08, d.y);
+        gl_PointSize = (3.2 + 5.0 * sqrt(f)) * uPR;
+        vC = vec4(aCol.rgb, a);
+        if (a < 0.004) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); // nothing to draw: off screen
+      }`,
+    fragmentShader: `varying vec4 vC;
+      void main(){ vec2 q = gl_PointCoord * 2.0 - 1.0; float r2 = dot(q, q);
+        float k = exp(-r2 * 3.2) * (1.0 - smoothstep(0.6, 1.0, r2));
+        gl_FragColor = vec4(vC.rgb * vC.a * k, 1.0); }`,
+  });
+  const stars = new THREE.Points(starGeo, starMat);
+  stars.renderOrder = -9; stars.frustumCulled = false; stars.visible = false;
+  scene.add(stars);
+
+  // The moon: a lit sphere seen from the earth, shaded from the sun's true direction so its phase and
+  // the tilt of its bright edge are those of the day, with the darker seas in their places and a soft
+  // halo at night. Drawn a little larger than life (1.8x), as the eye takes it.
+  const MOON_SCALE = 1.8, HALO = 9;
+  const moonU = {
+    uMoonC: { value: new THREE.Vector3() }, uMoonR: { value: new THREE.Vector3() }, uMoonUp: { value: new THREE.Vector3() },
+    uMoonS: { value: new THREE.Vector3() }, uMoonRad: { value: 1 }, uMoonTint: { value: new THREE.Color() },
+    uMoonVis: { value: 0 }, uHaloVis: { value: 0 }, uIllum: { value: 0 },
+  };
+  const moonMat = new THREE.ShaderMaterial({
+    uniforms: moonU, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending,
+    vertexShader: `uniform vec3 uMoonC, uMoonR, uMoonUp; uniform float uMoonRad; varying vec2 vQ;
+      void main(){ vQ = position.xy * ${HALO.toFixed(1)};
+        vec3 w = cameraPosition + uMoonC + (uMoonR * vQ.x + uMoonUp * vQ.y) * uMoonRad;
+        gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
+    fragmentShader: `uniform vec3 uMoonS, uMoonTint; uniform float uMoonVis, uHaloVis, uIllum; varying vec2 vQ;
+      // a mare: soft dark patch centred at selenographic (lat, lon) degrees, radius r degrees
+      float mare(vec3 n, float la, float lo, float r){
+        la = radians(la); lo = radians(lo);
+        vec3 c = vec3(cos(la) * sin(lo), sin(la), cos(la) * cos(lo));
+        float a = acos(clamp(dot(n, c), -1.0, 1.0)) / radians(r);
+        return exp(-a * a * 0.8);
+      }
+      void main(){
+        float r = length(vQ), aa = fwidth(r) * 1.2;
+        vec3 col = vec3(0.0);
+        if (r < 1.0 + aa) {
+          vec3 n = vec3(vQ, sqrt(max(1.0 - r * r, 0.0))); // x west on the sky, y north, z toward us
+          float m = mare(n, 33.0, -16.0, 17.0) + mare(n, 18.0, -57.0, 24.0) + mare(n, 28.0, 17.0, 9.5)
+            + mare(n, 8.5, 31.0, 11.0) + mare(n, 17.0, 59.0, 7.0) + mare(n, -8.0, 51.0, 9.0)
+            + mare(n, -15.0, 35.0, 5.5) + mare(n, -21.0, -17.0, 9.0) + mare(n, -24.0, -39.0, 5.5)
+            + mare(n, 56.0, 0.0, 8.0) + mare(n, 13.0, 4.0, 5.0) + mare(n, -10.0, -23.0, 6.0);
+          float alb = 1.0 - 0.27 * smoothstep(0.05, 0.9, m);
+          float ndl = dot(n, uMoonS);
+          float lit = smoothstep(-0.04, 0.08, ndl) * (0.85 + 0.15 * sqrt(max(ndl, 0.0))) * 1.15;
+          float earth = 0.025 * (1.0 - uIllum) * uHaloVis; // earthshine on the dark part of a young moon
+          col = uMoonTint * alb * (lit * uMoonVis + earth) * (1.0 - smoothstep(1.0 - aa, 1.0 + aa, r));
+        }
+        // the halo: moonlight scattered in the air around it, brighter the fuller it is
+        float h = exp(-(r - 1.0) * 1.1) * 0.10 + exp(-(r - 1.0) * 0.32) * 0.05;
+        col += uMoonTint * vec3(0.78, 0.86, 1.0) * h * uHaloVis * pow(uIllum, 1.3) * step(1.0, r) * (1.0 - smoothstep(${(HALO * 0.6).toFixed(1)}, ${HALO.toFixed(1)}, r));
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+  });
+  const moonMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), moonMat);
+  moonMesh.renderOrder = -8; moonMesh.frustumCulled = false; moonMesh.visible = false;
+  scene.add(moonMesh);
+
   // --- cloud volume
   const cloudMat = new THREE.ShaderMaterial({
     side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false, premultipliedAlpha: true,
@@ -614,6 +693,7 @@ export function createScene(canvas, terrain, noise = noiseData()) {
     renderer.setSize(w, h, false);
     sizeClouds();
     camera.aspect = w / h; camera.updateProjectionMatrix();
+    starU.uPR.value = renderer.getPixelRatio();
   }
   // cloud: buffer pixels per CSS pixel; pr: share of the full screen resolution.
   // Resizing the canvas itself costs a frame, so it only happens when the screen resolution changes.
@@ -634,30 +714,71 @@ export function createScene(canvas, terrain, noise = noiseData()) {
 
   const smooth = (a, b, x) => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
   const mix3 = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-  // Set all sun-dependent lighting from a sun unit vector + altitude in degrees.
-  function setSun(vec, alt) {
+  // Set all sun-dependent lighting from a sun unit vector + altitude in degrees, and, when given, the
+  // moon (sky.js moonState): once the sun is well down, a risen moon becomes the light. Its light
+  // takes over only where the sun's is already gone, so the switch never shows.
+  function setSun(vec, alt, moon) {
     const day = smooth(-7, 7, alt), warm = smooth(0, 24, alt), up = smooth(-5, 1.5, alt);
     const gold = (1 - warm) * smooth(-6, 3, alt); // golden hour / sunset strength
-    const sunCol = mix3([1.0, 0.36, 0.11], [1.0, 0.90, 0.76], warm).map((v) => v * up * (2.3 + 1.4 * warm));
-    const dir = new THREE.Vector3(vec[0], vec[1] * VEX, vec[2]).normalize(); // scene is vertically exaggerated
+    let sunCol = mix3([1.0, 0.36, 0.11], [1.0, 0.90, 0.76], warm).map((v) => v * up * (2.3 + 1.4 * warm));
+    let moonLit = 0, lv = vec;
+    if (moon) {
+      const mUp = smooth(-0.5, 8, moon.altitude), low = smooth(0, 14, moon.altitude);
+      moonLit = (1 - smooth(-10, -5, alt)) * mUp * Math.pow(moon.illum, 1.5); // a half moon is far dimmer than a full one
+      if (moonLit > 0) {
+        lv = moon.dir;
+        sunCol = mix3([0.15, 0.11, 0.08], [0.11, 0.13, 0.18], low).map((v) => v * moonLit);
+      }
+      setMoon(moon, alt, day);
+    }
+    const dir = new THREE.Vector3(lv[0], lv[1] * VEX, lv[2]).normalize(); // scene is vertically exaggerated
     sunDirU.value.set(dir.x, Math.max(dir.y, 0.03), dir.z).normalize();
     U.uSunV.value.copy(dir);
     U.uSunCol.value.setRGB(...sunCol);
     // sky ambient seen by clouds and ground
     const ambTopDay = mix3([0.46, 0.34, 0.36], [0.50, 0.62, 0.86], warm);
-    U.uAmbTop.value.setRGB(...mix3([0.060, 0.082, 0.160], ambTopDay, day)); // night keeps a soft moonlit ambient
-    U.uAmbBot.value.setRGB(...mix3([0.024, 0.032, 0.062], mix3([0.30, 0.22, 0.17], [0.20, 0.23, 0.24], warm), day));
-    U.uZenith.value.setRGB(...mix3([0.0012, 0.0025, 0.012], mix3([0.06, 0.10, 0.26], [0.07, 0.20, 0.52], warm), day));
-    U.uHorizon.value.setRGB(...mix3([0.006, 0.010, 0.026], mix3([0.50, 0.34, 0.34], [0.50, 0.66, 0.86], warm), day));
+    // night keeps a soft ambient, a little brighter and bluer under a high, full moon
+    const nightTop = [0.060 + 0.030 * moonLit, 0.082 + 0.045 * moonLit, 0.160 + 0.080 * moonLit];
+    U.uAmbTop.value.setRGB(...mix3(nightTop, ambTopDay, day));
+    U.uAmbBot.value.setRGB(...mix3([0.024 + 0.010 * moonLit, 0.032 + 0.014 * moonLit, 0.062 + 0.026 * moonLit], mix3([0.30, 0.22, 0.17], [0.20, 0.23, 0.24], warm), day));
+    U.uZenith.value.setRGB(...mix3([0.0012 + 0.003 * moonLit, 0.0025 + 0.006 * moonLit, 0.012 + 0.016 * moonLit], mix3([0.06, 0.10, 0.26], [0.07, 0.20, 0.52], warm), day));
+    U.uHorizon.value.setRGB(...mix3([0.006 + 0.006 * moonLit, 0.010 + 0.010 * moonLit, 0.026 + 0.020 * moonLit], mix3([0.50, 0.34, 0.34], [0.50, 0.66, 0.86], warm), day));
     U.uGlow.value.setRGB(...mix3([1.0, 0.42, 0.14], [1.0, 0.86, 0.62], warm).map((v) => v * up * (1.0 + 0.8 * gold)));
     U.uGrade.value.setRGB(...mix3([1.0, 1.0, 1.0], [1.05, 1.0, 0.92], warm * day));
     U.uNight.value = 1 - smooth(-12, -3, alt);
+    // stars come out as the sky darkens; a bright moon washes the faint ones out
+    starU.uStarVis.value = (1 - smooth(-14, -4, alt)) * (1 - 0.3 * moonLit);
+    stars.visible = starU.uStarVis.value > 0.003;
     U.uHazeK.value = 0.0036 + 0.0016 * gold;
     U.uExposure.value = 0.82 + 0.42 * (1 - day); // eyes adapt in the dark
     sunLight.position.copy(dir).multiplyScalar(300); sunLight.target.position.set(0, 0, 0);
     sunLight.color.setRGB(...sunCol.map((v) => Math.min(v / 3, 1))); sunLight.intensity = 2.6 * up;
     hemi.intensity = 0.25 + 1.0 * day; hemi.color.setRGB(...mix3([0.3, 0.35, 0.6], [0.75, 0.84, 1.0], day));
   }
+  // The moon's place, size and lighting on the sky. Seen by day too, faintly, as it really is.
+  const _p = new THREE.Vector3(), _m = new THREE.Vector3(), _up = new THREE.Vector3(), _r = new THREE.Vector3(), _t = new THREE.Vector3();
+  function setMoon(moon, sunAlt, day) {
+    _m.fromArray(moon.dir);
+    const vis = smooth(-0.6, 1.2, moon.altitude); // sets behind the sea horizon
+    moonMesh.visible = vis > 0.002;
+    if (!moonMesh.visible) return;
+    // up on the disc is celestial north, so the seas sit as they do in the real sky
+    _p.set(0, Math.sin(ISLAND.lat * Math.PI / 180), -Math.cos(ISLAND.lat * Math.PI / 180));
+    _up.copy(_p).addScaledVector(_m, -_p.dot(_m)).normalize();
+    _t.copy(_m).negate();
+    _r.crossVectors(_up, _t).normalize();
+    const s = new THREE.Vector3().fromArray(moon.sunDir);
+    moonU.uMoonS.value.set(s.dot(_r), s.dot(_up), s.dot(_t));
+    moonU.uMoonC.value.copy(_m).multiplyScalar(SKY_R);
+    moonU.uMoonR.value.copy(_r); moonU.uMoonUp.value.copy(_up);
+    moonU.uMoonRad.value = SKY_R * Math.tan(Math.asin(1737.4 / moon.dist) * MOON_SCALE);
+    moonU.uIllum.value = moon.illum;
+    // low in the sky it rises orange through the thick air, then whitens
+    moonU.uMoonTint.value.setRGB(...mix3([1.0, 0.62, 0.36], [1.0, 0.97, 0.90], smooth(0, 16, moon.altitude)));
+    moonU.uMoonVis.value = vis * (0.30 + 0.62 * (1 - day)); // a pale daytime moon, bright at night
+    moonU.uHaloVis.value = vis * (1 - smooth(-10, -2, sunAlt));
+  }
+  function setStars(m) { starU.uStarM.value.fromArray(m); }
   // Stepping one hour on, the old second hour becomes the first: the two textures swap places and only
   // the new hour is uploaded, which halves the upload while the forecast plays.
   function setVolumes(a, b) {
@@ -675,5 +796,5 @@ export function createScene(canvas, terrain, noise = noiseData()) {
   function setWinds(winds, scale = 1) {
     winds.forEach((w, k) => cloudMat.uniforms.uWind.value[k].set(w[0] * 3.6 * scale, -w[1] * 3.6 * scale));
   }
-  return { renderer, scene, camera, controls, cloudMat, landMat, seaMat, coastAt, surfaceY, overlay, render, setQuality, setSun, setVolumes, setRain, setWinds };
+  return { renderer, scene, camera, controls, cloudMat, landMat, seaMat, coastAt, surfaceY, overlay, render, setQuality, setSun, setStars, setVolumes, setRain, setWinds, sky: { stars, moon: moonMesh, starU, moonU, RenderTarget: THREE.WebGLRenderTarget } };
 }

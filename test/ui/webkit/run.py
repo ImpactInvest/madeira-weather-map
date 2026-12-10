@@ -129,11 +129,13 @@ def run_profile(name, size, phone, sizes, port, shots):
         # the layers open with the temperatures on: the key, and the spots' temperature pills on the map
         for label, js in [('layers', "const t=document.getElementById('lTemps'); if (!t.checked) t.click(); document.getElementById('layersBtn').click()"),
                           ('rainy day guide', "document.getElementById('layersBtn').click(); document.getElementById('rainBtn').click()"),
-                          ('emergency numbers', "document.getElementById('rainBtn').click(); document.getElementById('sosBtn').click()")]:
+                          ('emergency numbers', "document.getElementById('rainBtn').click(); document.getElementById('sosBtn').click()"),
+                          ('cookie card', "document.getElementById('sosBtn').click(); window.__mwm.usage.ask()")]:
             d.execute_script(js); time.sleep(2)
             bad = d.execute_script(LAYOUT_AUDIT)
             results.append((name, f'layout with {label} open: no text overlaps or leaves the screen', not bad, '; '.join(bad)))
             shot(f"4-{label.replace(' ', '-')}")
+        d.execute_script("window.__mwm.usage.close()")
         errs = d.execute_script("return (window.__errs || []).join(' | ')")
         results.append((name, 'no page errors', not errs, errs))
     finally:
