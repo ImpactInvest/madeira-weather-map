@@ -36,6 +36,8 @@ html[data-brand="portobay"] .x { color: var(--dim); }
 html[data-brand="portobay"] .x:hover { background: var(--faint); color: var(--ink-b); }
 html[data-brand="portobay"] .cap, html[data-brand="portobay"] #layers .text { color: var(--acc2-b); }
 html[data-brand="portobay"] .cap { font: 600 11px/14px var(--sans); letter-spacing: 0.12em; text-transform: uppercase; }
+/* on the narrowest phones the timeline's words keep to one row beside the clock */
+@media (max-width: 360px) { html[data-brand="portobay"] #timeline .text { letter-spacing: 0.02em; font-size: 11px; } }
 
 /* ---------- the corner: the logo on a light plate, like their header, legible over any sky */
 html[data-brand="portobay"] .brand { background: rgba(255, 255, 255, 0.88); -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%);
