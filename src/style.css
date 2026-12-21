@@ -615,3 +615,71 @@ body:not(.ready) #rainTip, body.calm #rainTip, body.feeds-open #rainTip, body.po
 /* it steps aside while the panels are hidden or another sheet is open, and comes back after */
 body.calm #consent, body.pop-open #consent, body.feeds-open #consent, #sos:not([hidden]) ~ #consent, #rainCard:not([hidden]) ~ #consent { opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
 #layers #privacy { display: block; }
+
+/* ---------- share on WhatsApp: a quiet round glyph in the timeline, just before SOS */
+.share { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: var(--fg); opacity: 0.85;
+  background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 0 0 0.5px var(--faint); text-decoration: none; touch-action: manipulation;
+  transition: background 0.18s ease, opacity 0.18s ease, transform 0.15s ease; }
+.share:hover { background: rgba(255, 255, 255, 0.16); opacity: 1; }
+.share:active { transform: scale(0.94); }
+.share svg { display: block; }
+#timeline .share { margin-right: -8px; } /* sits with SOS as a pair */
+@media (max-width: 760px) { #timeline .share { margin-right: -4px; } }
+
+/* ---------- feedback: a question mark under the compass opens a short note */
+#feedbackBtn { position: fixed; right: 18px; top: calc(max(18px, env(safe-area-inset-top)) + 100px); z-index: 5; touch-action: manipulation; }
+body:not(.ready) #feedbackBtn { opacity: 0; }
+body.ready #feedbackBtn { animation: fade 1.2s ease 0.9s backwards; }
+#feedbackBtn { transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), background 0.2s ease, opacity 0.32s ease, visibility 0s linear 0s; }
+#feedbackBtn[aria-expanded="true"] { background: rgba(62, 78, 52, 0.74); }
+body.calm #feedbackBtn { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.28s ease, visibility 0s linear 0.36s; }
+/* the wet-day note steps down under the question mark */
+#rainTip { top: calc(max(18px, env(safe-area-inset-top)) + 152px); }
+
+/* it opens just under its button, so the question mark stays in view and a second tap puts it away */
+#feedback { --fb-top: calc(max(18px, env(safe-area-inset-top)) + 148px); top: var(--fb-top); right: 18px; width: 340px; max-width: calc(100vw - 36px);
+  max-height: calc(100dvh - var(--fb-top) - var(--tl-top, 106px) - 12px); overflow: auto;
+  padding: 12px 14px 14px; z-index: 6; touch-action: pan-y; transform-origin: top right; }
+#feedback:not([hidden]) { animation: pop-in 0.36s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+#feedback.leaving { animation: pop-out 0.22s cubic-bezier(0.4, 0, 1, 1) both !important; }
+#feedback .title { font: 600 var(--t-headline); letter-spacing: var(--ls-headline); }
+#feedback .fb-form, #feedback .fb-done { transition: opacity 0.3s ease, transform 0.36s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 0s; }
+#feedback .fb-form > .hint { margin: 2px 0 10px; }
+/* 16px at least, or iOS Safari zooms the page in when the box is tapped */
+#feedback textarea, #feedback input { display: block; width: 100%; box-sizing: border-box; margin: 0 0 8px; padding: 10px 12px; border-radius: 12px;
+  border: 0.5px solid var(--faint); background: rgba(0, 0, 0, 0.18); color: var(--fg); font-family: inherit; font-size: max(16px, 1rem); line-height: 1.35;
+  outline: none; transition: border-color 0.18s ease, background 0.18s ease; -webkit-appearance: none; appearance: none; }
+#feedback textarea { resize: none; min-height: 96px; touch-action: pan-y; }
+#feedback textarea::placeholder, #feedback input::placeholder { color: var(--dim); opacity: 1; }
+#feedback textarea:focus, #feedback input:focus { border-color: rgba(255, 236, 208, 0.55); background: rgba(0, 0, 0, 0.26); }
+#feedback .fb-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 2px; }
+#feedback .fb-row .hint { margin: 0; min-width: 0; }
+#feedback .pill { flex: none; min-height: 40px; min-width: 92px; padding: 8px 18px; border-radius: 999px; font: 600 var(--t-subhead); letter-spacing: var(--ls-subhead);
+  background: var(--cream); color: var(--ink); transition: background 0.18s ease, opacity 0.2s ease, transform 0.15s ease; }
+#feedback .pill:hover { background: #fff8ec; }
+#feedback .pill:active { transform: scale(0.97); }
+#feedback .pill:disabled { opacity: 0.4; cursor: default; transform: none; }
+/* the thanks takes the form's place: both share one spot and cross-fade */
+#feedback .fb-done { position: absolute; left: 14px; right: 14px; top: 50%; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center;
+  opacity: 0; visibility: hidden; transform: translate3d(0, -40%, 0); transition: opacity 0.3s ease, transform 0.36s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 0.36s; }
+#feedback .fb-done b { font: 600 var(--t-title3); letter-spacing: var(--ls-title3); }
+#feedback .fb-done span { color: var(--dim); font: var(--t-footnote); letter-spacing: var(--ls-footnote); }
+#feedback.done .fb-form { opacity: 0; visibility: hidden; transform: translate3d(0, -4px, 0); transition: opacity 0.24s ease, transform 0.3s ease, visibility 0s linear 0.3s; }
+#feedback.done .fb-done { opacity: 1; visibility: visible; transform: translate3d(0, -50%, 0); transition: opacity 0.32s ease 0.12s, transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) 0.12s, visibility 0s; }
+@media (max-width: 760px) { #feedback { left: 12px; right: 12px; width: auto; max-width: none; } }
+/* a short window or a landscape phone: beside the column of round buttons instead, under the top buttons */
+@media (max-height: 620px) and (min-width: 601px) { #feedback { --fb-top: 68px; left: auto; right: 70px; width: 340px; } }
+@media (max-height: 480px) and (min-width: 601px) { #feedback textarea { min-height: 0; height: 64px; } #feedback .fb-form > .hint { display: none; } }
+@media (prefers-reduced-motion: reduce) { #feedback .fb-form, #feedback .fb-done { transition-duration: 0s !important; } }
+/* portrait phones: a little less room round the times and buttons keeps the share glyph and SOS on the first row */
+@media (max-width: 420px) { #timeline { column-gap: 8px; } .when { flex-basis: 64px; } #timeline .jump .text { padding: 6px 6px; } }
+@media (max-width: 360px) { #timeline .jump .text { padding: 6px 5px; } }
+/* the very narrowest phones: everything on the first row draws in a little, so the time track keeps the full width */
+@media (max-width: 350px) {
+  #timeline { column-gap: 6px; padding-left: 6px; padding-right: 8px; width: calc(100vw - 16px); }
+  #timeline .round.solid { width: 34px; height: 34px; }
+  .when { flex-basis: 58px; }
+  #timeline .jump .text { padding: 6px 4px; }
+  #timeline .share { width: 28px; height: 28px; margin-right: -2px; }
+  #timeline .sos { padding: 0 8px; }
+}

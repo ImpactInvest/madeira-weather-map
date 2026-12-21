@@ -130,7 +130,8 @@ def run_profile(name, size, phone, sizes, port, shots):
         for label, js in [('layers', "const t=document.getElementById('lTemps'); if (!t.checked) t.click(); document.getElementById('layersBtn').click()"),
                           ('rainy day guide', "document.getElementById('layersBtn').click(); document.getElementById('rainBtn').click()"),
                           ('emergency numbers', "document.getElementById('rainBtn').click(); document.getElementById('sosBtn').click()"),
-                          ('cookie card', "document.getElementById('sosBtn').click(); window.__mwm.usage.ask()")]:
+                          ('feedback', "document.getElementById('sosBtn').click(); document.getElementById('feedbackBtn').click()"),
+                          ('cookie card', "document.getElementById('feedbackBtn').click(); window.__mwm.usage.ask()")]:
             d.execute_script(js); time.sleep(2)
             bad = d.execute_script(LAYOUT_AUDIT)
             results.append((name, f'layout with {label} open: no text overlaps or leaves the screen', not bad, '; '.join(bad)))

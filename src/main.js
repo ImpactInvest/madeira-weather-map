@@ -18,6 +18,7 @@ import { gradeOf, hikeWeather, lineDay, GRADE_NAME } from './hikes.js';
 import { createRainy } from './rainyui.js';
 import { tempAt, fmtTemp } from './temps.js';
 import { createUsage } from './usage.js';
+import { createFeedback } from './feedback.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -63,10 +64,13 @@ const setPopover = (id, btn, open) => { (open ? show : hide)($(id)); $(btn).setA
 // the rainy day guide: one popover among the others, so opening one puts the rest away
 const rainy = createRainy({ show, hide, isOpen, getData: () => S.data, getTime: () => S.t });
 S.rainy = rainy;
-$('layersBtn').onclick = (e) => { e.stopPropagation(); rainy.close(); setPopover('sos', 'sosBtn', false); setPopover('layers', 'layersBtn', !isOpen($('layers'))); };
-$('rainBtn').addEventListener('click', () => { setPopover('layers', 'layersBtn', false); setPopover('sos', 'sosBtn', false); });
+// feedback: the question mark under the compass, one popover among the others too
+const feedback = createFeedback({ show, hide, isOpen, closeOthers: () => { rainy.close(); setPopover('layers', 'layersBtn', false); setPopover('sos', 'sosBtn', false); } });
+S.feedback = feedback;
+$('layersBtn').onclick = (e) => { e.stopPropagation(); rainy.close(); feedback.close(); setPopover('sos', 'sosBtn', false); setPopover('layers', 'layersBtn', !isOpen($('layers'))); };
+$('rainBtn').addEventListener('click', () => { feedback.close(); setPopover('layers', 'layersBtn', false); setPopover('sos', 'sosBtn', false); });
 // emergency numbers: the SOS pill at the end of the timeline opens and closes its sheet
-$('sosBtn').onclick = (e) => { e.stopPropagation(); rainy.close(); setPopover('layers', 'layersBtn', false); setPopover('sos', 'sosBtn', !isOpen($('sos'))); };
+$('sosBtn').onclick = (e) => { e.stopPropagation(); rainy.close(); feedback.close(); setPopover('layers', 'layersBtn', false); setPopover('sos', 'sosBtn', !isOpen($('sos'))); };
 $('sosClose').onclick = () => setPopover('sos', 'sosBtn', false);
 
 // Any touch or click outside an open popover closes it, the map included. Registered on window in
@@ -77,12 +81,14 @@ window.addEventListener('pointerdown', (e) => {
   if (isOpen($('layers')) && !$('layers').contains(e.target) && !$('layersBtn').contains(e.target)) { setPopover('layers', 'layersBtn', false); closed = true; }
   if (isOpen($('sos')) && !$('sos').contains(e.target) && !$('sosBtn').contains(e.target)) { setPopover('sos', 'sosBtn', false); closed = true; }
   if (rainy.isOpen() && !rainy.contains(e.target)) { rainy.close(); closed = true; }
+  if (feedback.isOpen() && !feedback.contains(e.target)) { feedback.close(); closed = true; }
   if (closed) popClosedAt = performance.now();
 }, { capture: true });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { // closes the top-most thing that is open
     if (isOpen($('pipeModal'))) hide($('pipeModal'));
     else if (isOpen($('sos'))) setPopover('sos', 'sosBtn', false);
+    else if (feedback.isOpen()) feedback.close();
     else if (rainy.isOpen()) rainy.escape();
     else if (isOpen($('layers'))) setPopover('layers', 'layersBtn', false);
     else if (S.selCam) selectCam(null);
@@ -91,6 +97,8 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (!S.data || isOpen($('pipeModal')) || /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(e.target.tagName) && e.key === ' ') return;
+  // typing a note never moves the map or the time
+  if (e.target.tagName === 'TEXTAREA' || (e.target.tagName === 'INPUT' && !/^(range|checkbox)$/.test(e.target.type))) return;
   if (e.key === ' ') { e.preventDefault(); setPlaying(!S.playing); }
   else if (e.target.id !== 'time' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { setPlaying(false); setTime(S.t + (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 60 : 15) * 60000); }
   else if (e.key === '+' || e.key === '=') S.rig.zoom(-3.2);
@@ -323,7 +331,7 @@ const scrollerOf = (el) => {
   return null;
 };
 document.addEventListener('touchmove', (e) => {
-  if (e.touches.length > 1 || (e.target.tagName !== 'INPUT' && !scrollerOf(e.target))) { if (e.cancelable) e.preventDefault(); }
+  if (e.touches.length > 1 || (!/^(INPUT|TEXTAREA)$/.test(e.target.tagName) && !scrollerOf(e.target))) { if (e.cancelable) e.preventDefault(); }
 }, { passive: false });
 // panels above the timeline follow its height (it wraps onto two rows on a phone)
 new ResizeObserver(() => {
@@ -335,7 +343,7 @@ new ResizeObserver(() => {
 function setCalm(on) {
   settleIntro();
   document.body.classList.toggle('calm', on);
-  if (on) { setPopover('layers', 'layersBtn', false); setPopover('sos', 'sosBtn', false); rainy.close(); }
+  if (on) { setPopover('layers', 'layersBtn', false); setPopover('sos', 'sosBtn', false); rainy.close(); feedback.close(); }
 }
 // ---------- temperatures at the sunset spots
 // Each spot's dot opens into a pill with the temperature there, at the spot's own height, for the
@@ -931,7 +939,7 @@ async function init() {
 let liftedAt = 0;
 // The panels' entrance animations are dropped one by one as each finishes (all at once would cost a
 // frame), so showing a panel again later never replays its entrance.
-const introEls = () => [...document.querySelectorAll('#top .statusline, #top .actions'), ...['timeline', 'credits', 'compass'].map($)];
+const introEls = () => [...document.querySelectorAll('#top .statusline, #top .actions'), ...['timeline', 'credits', 'compass', 'feedbackBtn'].map($)];
 const settleIntro = () => introEls().forEach((el) => { el.style.animation = 'none'; });
 // Move `el` by a GPU transform so that its part `from` lands exactly on `to`, scaling about from's corner.
 function glide(el, from, to) {
