@@ -29,5 +29,5 @@ test('the WhatsApp link carries the message and the front page, never a local or
   const u = new URL(whatsappUrl('https://madeira-weather-map.vercel.app/'));
   assert.equal(u.host, 'wa.me');
   assert.equal(u.searchParams.get('text'), `${SHARE_TEXT}\nhttps://madeira-weather-map.vercel.app/`);
-  assert.equal(SHARE_TEXT, 'Have a look at Madeira Map');
+  assert.equal(SHARE_TEXT, "Madeira's hiking and weather app");
 });

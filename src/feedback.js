@@ -7,7 +7,7 @@
 
 const $ = (id) => document.getElementById(id);
 const SITE = 'https://madeira-weather-map.vercel.app/';
-export const SHARE_TEXT = 'Have a look at Madeira Map';
+export const SHARE_TEXT = "Madeira's hiking and weather app";
 
 // the address to share: this site's own front page (a custom domain once there is one), never the
 // address of a local copy and never the current one's query (?demo, ?brand)

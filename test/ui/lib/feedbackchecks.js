@@ -36,7 +36,7 @@ window.__feedbackChecks = async function ({ tap } = {}) {
     const sos = $('sosBtn').getBoundingClientRect(), cy = (b) => (b.top + b.bottom) / 2;
     check('it sits beside SOS, on the same row', Math.abs(cy(s) - cy(sos)) < 4 && s.right <= sos.left && sos.left - s.right < 12, `${box(s)} / SOS ${box(sos)}`);
     const u = new URL(sh.href);
-    check('it opens WhatsApp with the message and the link', u.host === 'wa.me' && u.searchParams.get('text') === 'Have a look at Madeira Map\nhttps://madeira-weather-map.vercel.app/', sh.href);
+    check('it opens WhatsApp with the message and the link', u.host === 'wa.me' && u.searchParams.get('text') === "Madeira's hiking and weather app\nhttps://madeira-weather-map.vercel.app/", sh.href);
     check('…in a new tab, so the map stays open', sh.target === '_blank' && /noopener/.test(sh.rel));
     check('it is named for screen readers', sh.getAttribute('aria-label') === 'Share on WhatsApp');
 
