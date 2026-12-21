@@ -674,5 +674,12 @@ body.calm #feedbackBtn { opacity: 0; visibility: hidden; pointer-events: none; t
 /* portrait phones: a little less room round the times and buttons keeps the share glyph and SOS on the first row */
 @media (max-width: 420px) { #timeline { column-gap: 8px; } .when { flex-basis: 64px; } #timeline .jump .text { padding: 6px 6px; } }
 @media (max-width: 360px) { #timeline .jump .text { padding: 6px 5px; } }
-/* the very narrowest phones: no room left on the first row, so the glyph ends the time track's row instead */
-@media (max-width: 350px) { #timeline .share { order: 4; margin: 0 2px 0 0; } #track { flex-basis: calc(100% - 40px); } }
+/* the very narrowest phones: everything on the first row draws in a little, so the time track keeps the full width */
+@media (max-width: 350px) {
+  #timeline { column-gap: 6px; padding-left: 6px; padding-right: 8px; width: calc(100vw - 16px); }
+  #timeline .round.solid { width: 34px; height: 34px; }
+  .when { flex-basis: 58px; }
+  #timeline .jump .text { padding: 6px 4px; }
+  #timeline .share { width: 28px; height: 28px; margin-right: -2px; }
+  #timeline .sos { padding: 0 8px; }
+}

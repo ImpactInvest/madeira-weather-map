@@ -34,8 +34,7 @@ window.__feedbackChecks = async function ({ tap } = {}) {
     const others = ['play', 'now', 'toSunset', 'sosBtn', 'track'].map((id) => [id, $(id).getBoundingClientRect()]).filter(([, b]) => meets(s, b)).map(([id]) => id);
     check('it overlaps nothing else in the bar', !others.length, others.join(', '));
     const sos = $('sosBtn').getBoundingClientRect(), cy = (b) => (b.top + b.bottom) / 2;
-    if (W > 350) check('it sits beside SOS, on the same row', Math.abs(cy(s) - cy(sos)) < 4 && s.right <= sos.left && sos.left - s.right < 12, `${box(s)} / SOS ${box(sos)}`);
-    else check('on the narrowest phones it ends the time track\'s row', Math.abs(cy(s) - cy($('track').getBoundingClientRect())) < 8, box(s));
+    check('it sits beside SOS, on the same row', Math.abs(cy(s) - cy(sos)) < 4 && s.right <= sos.left && sos.left - s.right < 12, `${box(s)} / SOS ${box(sos)}`);
     const u = new URL(sh.href);
     check('it opens WhatsApp with the message and the link', u.host === 'wa.me' && u.searchParams.get('text') === 'Have a look at Madeira Map\nhttps://madeira-weather-map.vercel.app/', sh.href);
     check('…in a new tab, so the map stays open', sh.target === '_blank' && /noopener/.test(sh.rel));
