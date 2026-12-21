@@ -124,6 +124,18 @@ const SCHEMA = [
      ms int not null,
      error text)`,
   `create index if not exists api_requests_time on api_requests (at desc)`,
+  // notes visitors send from the question mark (api/feedback.js): read in the owner's dashboard
+  `create table if not exists feedback (
+     id bigserial primary key,
+     at timestamptz not null default now(),
+     message text not null,
+     contact text,                   -- an email address, only if the visitor chose to give one
+     device text,
+     browser text,
+     country text,
+     lang text,
+     detail jsonb)`,
+  `create index if not exists feedback_time on feedback (at desc)`,
 ];
 export async function ensureSchema() {
   if (!ready) {
